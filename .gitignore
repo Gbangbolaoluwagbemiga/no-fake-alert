@@ -1,0 +1,46 @@
+# Secrets: never commit. Only .env.example files with placeholders.
+.env
+.env.*
+!.env.example
+!**/.env.example
+*.pem
+*.key
+!fixtures/testbank/**/*.pem
+
+# Real bank emails are private and live outside the repo (~/nfa-private/).
+# Only TESTBANK-generated fixtures may be committed.
+*.eml
+!fixtures/testbank/**/*.eml
+*.mbox
+
+# Rust / Soroban
+target/
+**/test_snapshots/
+*.wasm
+!contracts/**/fixtures/*.wasm
+
+# Noir / Barretenberg build output
+circuits/**/target/
+*.gz
+Prover.toml
+!circuits/**/fixtures/Prover.toml
+
+# Node
+node_modules/
+.pnpm-store/
+dist/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+.turbo/
+
+# Local state
+.stellar/
+.contract_id
+*.log
+.DS_Store
+.idea/
+.vscode/
+postgres-data/
+teller-inbox/
