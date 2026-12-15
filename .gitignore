@@ -46,3 +46,4 @@ postgres-data/
 teller-inbox/
 .vercel
 .env*.local
+*.tmp.mjs
