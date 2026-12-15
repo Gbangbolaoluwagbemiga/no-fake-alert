@@ -1,0 +1,23 @@
+[package]
+name = "nfa-escrow"
+description = "No Fake Alert escrow: ads, deals, both-proofs settlement, bonded disputes, reputation."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+nfa-interface = { path = "../nfa-interface" }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+nfa-registry = { path = "../nfa-registry" }
+nfa-arbitration = { path = "../nfa-arbitration" }
+nfa-verifier = { path = "../nfa-verifier" }
+proptest = "1.12"
