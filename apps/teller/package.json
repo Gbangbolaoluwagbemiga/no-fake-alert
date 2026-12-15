@@ -1,0 +1,26 @@
+{
+  "name": "@nofakealert/teller",
+  "version": "0.1.0",
+  "description": "Teller: watches a merchant's bank alerts, proves them locally and releases matching deals. Rule-based; holds only the scoped teller key.",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "bin": { "teller": "./src/main.ts" },
+  "scripts": {
+    "start": "tsx src/main.ts",
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@noir-lang/noir_js": "1.0.0-beta.9",
+    "@nofakealert/bank-templates": "workspace:*",
+    "@nofakealert/prover": "workspace:*",
+    "@nofakealert/sdk": "workspace:*",
+    "@stellar/stellar-sdk": "^17.5.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@nofakealert/testbank": "workspace:*"
+  }
+}
