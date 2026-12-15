@@ -1,0 +1,65 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  contracts:
+    name: contracts (fmt, clippy, test, wasm)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: contracts
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32v1-none
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: contracts
+      - run: cargo fmt --all --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test --workspace
+      - run: cargo build --release --target wasm32v1-none --workspace --exclude nfa-interface
+
+  circuits:
+    name: circuits (nargo test, compile)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/install-noir-toolchain.sh
+      - run: nargo test --workspace
+        working-directory: circuits
+      - run: nargo compile --workspace
+        working-directory: circuits
+      - uses: actions/upload-artifact@v4
+        with:
+          name: circuits-target
+          path: circuits/target/*.json
+
+  typescript:
+    name: typescript (typecheck, test)
+    needs: circuits
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/install-noir-toolchain.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: circuits-target
+          path: circuits/target
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
