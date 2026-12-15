@@ -4,7 +4,12 @@
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
-  "bin": { "testbank": "./src/cli.ts" },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "bin": {
+    "testbank": "./src/cli.ts"
+  },
   "scripts": {
     "typecheck": "tsc -p .",
     "test": "vitest run",

@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Deploys the No Fake Alert contracts to Stellar testnet and wires them together.
+#
+#   scripts/deploy-testnet.sh            # registry, escrow, arbitration (reuses the live verifier)
+#   DEPLOY_VERIFIER=1 scripts/deploy-testnet.sh   # also a fresh verifier (needs the 5-min timelock again)
+#   REUSE_REGISTRY=1 scripts/deploy-testnet.sh    # keep the live registry and its executed bank keys
+#
+# Uses the dedicated `nfa-deployer` identity by alias only. Writes contract ids to
+# deployments/testnet.json. Timelocks are 300 s on testnet (48 h on mainnet): docs/DECISIONS.md.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+NET=testnet
+SRC=nfa-deployer
+TIMELOCK=300
+WASM=contracts/target/wasm32v1-none/release
+# Circle's testnet USDC (issuer GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5)
+USDC=$(stellar contract id asset --asset USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5 --network $NET)
+ADMIN=$(stellar keys address $SRC)
+
+invoke() { stellar contract invoke --network $NET --source $SRC "$@"; }
+
+(cd contracts && stellar contract build >/dev/null)
+
+if [[ "${DEPLOY_VERIFIER:-0}" == 1 ]]; then
+  stellar contract deploy --network $NET --source $SRC --wasm $WASM/nfa_verifier.wasm --alias nfa-verifier \
+    -- --admin "$ADMIN" --timelock_secs $TIMELOCK
+fi
+VERIFIER=$(stellar contract alias show nfa-verifier --network $NET)
+
+if [[ "${REUSE_REGISTRY:-0}" == 1 ]]; then
+  REGISTRY=$(stellar contract alias show nfa-registry --network $NET)
+else
+  REGISTRY=$(stellar contract deploy --network $NET --source $SRC --wasm $WASM/nfa_registry.wasm --alias nfa-registry \
+    -- --admin "$ADMIN" --timelock_secs $TIMELOCK)
+fi
+
+ESCROW_CONFIG=$(jq -nc --arg admin "$ADMIN" --arg reg "$REGISTRY" --arg ver "$VERIFIER" --arg usdc "$USDC" '{
+  admin: $admin, registry: $reg, verifier: $ver, arbitration: null, assets: [$usdc],
+  window_teller: 7200, window_classic: 14400, auto_flag_after: 1800, pay_window: 3600,
+  escalate_after: 86400, min_bond: "20000000", bond_bps: 500, arbiter_fee_bps: 1000,
+  max_deal: "10000000000"}')
+ESCROW=$(stellar contract deploy --network $NET --source $SRC --wasm $WASM/nfa_escrow.wasm --alias nfa-escrow \
+  -- --config "$ESCROW_CONFIG")
+
+ARB_CONFIG=$(jq -nc --arg admin "$ADMIN" --arg esc "$ESCROW" '{admin: $admin, escrow: $esc, evidence_window: 86400, ruling_window: 172800}')
+ARBITRATION=$(stellar contract deploy --network $NET --source $SRC --wasm $WASM/nfa_arbitration.wasm --alias nfa-arbitration \
+  -- --config "$ARB_CONFIG")
+
+invoke --id "$ESCROW" -- set_config --new_config "$(jq -c --arg arb "$ARBITRATION" '.arbitration = $arb' <<<"$ESCROW_CONFIG")"
+invoke --id "$VERIFIER" -- set_consumer --consumer "$ESCROW" --allowed true
+
+# TESTBANK's DKIM key, hashed from the public key itself (not from a proof).
+# A reused registry already holds it, so nothing is proposed.
+PROPOSAL=null
+if [[ "${REUSE_REGISTRY:-0}" != 1 ]]; then
+  ENTRY=$(pnpm -s --dir scripts registry-entry --key ../fixtures/testbank/keys/nfa2026._domainkey.alerts.testbank.nfa.txt \
+    --dkim-domain alerts.testbank.nfa --from-domain testbank.nfa --selector nfa2026 --binding ToAddress --kinds credit,debit)
+  PROPOSAL=$(invoke --id "$REGISTRY" -- propose_key --bank_id TESTBANK --entry "$ENTRY")
+fi
+
+mkdir -p deployments
+jq -n --arg v "$VERIFIER" --arg r "$REGISTRY" --arg e "$ESCROW" --arg a "$ARBITRATION" --arg u "$USDC" \
+  --arg admin "$ADMIN" --argjson p "$PROPOSAL" --argjson t $TIMELOCK \
+  '{network: "testnet", admin: $admin, usdc: $u, verifier: $v, registry: $r, escrow: $e, arbitration: $a,
+    timelock_secs: $t, pending: {registry_testbank_proposal: $p}}' > deployments/testnet.json
+cat deployments/testnet.json
+[[ "$PROPOSAL" == null ]] && exit 0
+echo "TESTBANK key proposal $PROPOSAL executes after ${TIMELOCK}s:"
+echo "  stellar contract invoke --network $NET --source $SRC --id $REGISTRY -- execute_key --proposal_id $PROPOSAL"

@@ -60,6 +60,9 @@ importers:
       '@nofakealert/prover':
         specifier: workspace:*
         version: link:../packages/prover
+      '@nofakealert/testbank':
+        specifier: workspace:*
+        version: link:../apps/testbank
       '@noir-lang/noir_js':
         specifier: 1.0.0-beta.9
         version: 1.0.0-beta.9
