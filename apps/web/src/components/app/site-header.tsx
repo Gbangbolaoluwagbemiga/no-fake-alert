@@ -1,0 +1,66 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Menu, Moon, Sun } from "lucide-react";
+import { useTheme } from "next-themes";
+import { motion } from "motion/react";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Logo } from "@/components/logo";
+import { ConnectButton } from "./connect-button";
+import { cn } from "@/lib/utils";
+
+export const NAV = [
+  { href: "/market", label: "Market" },
+  { href: "/merchant", label: "Merchant" },
+  { href: "/testbank", label: "TestBank" },
+  { href: "/proofs", label: "Proofs" },
+  { href: "/banks", label: "Banks" },
+  { href: "/developers", label: "Developers" },
+];
+
+export function SiteHeader() {
+  const path = usePathname();
+  const { resolvedTheme, setTheme } = useTheme();
+  return (
+    <header className="glass sticky top-0 z-50 border-b border-border/60">
+      <div className="mx-auto flex h-16 max-w-7xl items-center gap-6 px-4 sm:px-6">
+        <Link href="/" aria-label="No Fake Alert home"><Logo /></Link>
+        <nav className="hidden items-center gap-1 md:flex">
+          {NAV.map((n) => {
+            const active = path.startsWith(n.href);
+            return (
+              <Link key={n.href} href={n.href} className={cn("relative rounded-full px-3 py-1.5 text-sm transition-colors", active ? "text-foreground" : "text-muted-foreground hover:text-foreground")}>
+                {active && <motion.span layoutId="nav-pill" className="absolute inset-0 -z-10 rounded-full bg-secondary" transition={{ type: "spring", bounce: 0.2, duration: 0.5 }} />}
+                {n.label}
+              </Link>
+            );
+          })}
+        </nav>
+        <div className="ml-auto flex items-center gap-2">
+          <span className="hidden items-center gap-1.5 rounded-full border border-naira/30 bg-naira/10 px-2.5 py-1 text-[11px] font-medium text-naira sm:flex">
+            <span className="size-1.5 rounded-full bg-naira" /> Testnet
+          </span>
+          <Button variant="ghost" size="icon" aria-label="Toggle theme" onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}>
+            <Sun className="hidden dark:block" /><Moon className="dark:hidden" />
+          </Button>
+          <ConnectButton />
+          <Sheet>
+            <SheetTrigger asChild>
+              <Button variant="ghost" size="icon" className="md:hidden" aria-label="Menu"><Menu /></Button>
+            </SheetTrigger>
+            <SheetContent side="right" className="w-72">
+              <SheetHeader><SheetTitle><Logo /></SheetTitle></SheetHeader>
+              <nav className="mt-2 flex flex-col px-2">
+                {NAV.map((n) => (
+                  <Link key={n.href} href={n.href} className={cn("rounded-lg px-3 py-3 text-base", path.startsWith(n.href) ? "bg-secondary" : "text-muted-foreground")}>{n.label}</Link>
+                ))}
+              </nav>
+            </SheetContent>
+          </Sheet>
+        </div>
+      </div>
+    </header>
+  );
+}

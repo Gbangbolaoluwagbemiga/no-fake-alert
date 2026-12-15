@@ -1,0 +1,31 @@
+/** Contract ids and endpoints per network. Testnet ids mirror deployments/testnet.json. */
+export interface NfaNetwork {
+  name: "testnet";
+  rpcUrl: string;
+  horizonUrl: string;
+  networkPassphrase: string;
+  explorer: string;
+  contracts: { escrow: string; registry: string; verifier: string; arbitration: string; usdc: string };
+  /** The circuit id TESTBANK credit proofs are verified under. */
+  circuits: { testbankCredit: string };
+}
+
+export const TESTNET: NfaNetwork = {
+  name: "testnet",
+  rpcUrl: "https://soroban-testnet.stellar.org",
+  horizonUrl: "https://horizon-testnet.stellar.org",
+  networkPassphrase: "Test SDF Network ; September 2015",
+  explorer: "https://stellar.expert/explorer/testnet",
+  contracts: {
+    escrow: "CAKEY2ZZKY4QSKKMJJF6SWMWZJDXAL4MVPKO4WI35RZ3ZFQRZRGFKWBH",
+    registry: "CDLIJBI3NTT3WIT54ZUHAWQSZ5OIN2RDHPR4MWGBD4WKDF3J4TS3H6Y6",
+    verifier: "CDQKPXRZM5H6NMRNN5WBJM3S5RBREXCNK2ZDHGCPXH3LYRWB5IFCWHH3",
+    arbitration: "CCUVSGXDMQADJP7XUPXOBH6A7BOXBJPD6VBBRWQ5UV6X5YMZWYMTRSZF",
+    usdc: "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+  },
+  circuits: { testbankCredit: "tb_credit" },
+};
+
+export const txUrl = (n: NfaNetwork, hash: string) => `${n.explorer}/tx/${hash}`;
+export const contractUrl = (n: NfaNetwork, id: string) => `${n.explorer}/contract/${id}`;
+export const accountUrl = (n: NfaNetwork, id: string) => `${n.explorer}/${id.startsWith("C") ? "contract" : "account"}/${id}`;

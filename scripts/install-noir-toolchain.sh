@@ -44,6 +44,6 @@ ensure() { # ensure <tool> <version> <version-parse-sed> <url> <sha256> <dest>
 
 ensure nargo "$NOIR_VERSION" '1s/^nargo version = //p' \
   "https://github.com/noir-lang/noir/releases/download/v${NOIR_VERSION}/noir-${NOIR_ASSET}.tar.gz" "$NOIR_SHA" "$HOME/.nargo/bin"
-ensure bb "v$BB_VERSION" '1p' \
+ensure bb "$BB_VERSION" '1{s/^v//;p;}' \
   "https://github.com/AztecProtocol/aztec-packages/releases/download/v${BB_VERSION}/barretenberg-${BB_ASSET}.tar.gz" "$BB_SHA" "$HOME/.bb/bin"
 echo "add to PATH: \$HOME/.nargo/bin and \$HOME/.bb/bin"

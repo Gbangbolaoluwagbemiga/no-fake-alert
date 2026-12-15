@@ -1,0 +1,66 @@
+import { Client as EscrowClient } from "./generated/escrow";
+import { Client as RegistryClient } from "./generated/registry";
+import { Client as VerifierClient } from "./generated/verifier";
+import { Client as ArbitrationClient } from "./generated/arbitration";
+import type { Ad, Deal, Reputation } from "./generated/escrow";
+import { TESTNET, type NfaNetwork } from "./network";
+
+/** Options for write calls: who signs (`publicKey`) and how (`signTransaction`, e.g. a wallet or passkey kit). */
+export interface Signer {
+  publicKey?: string;
+  signTransaction?: ConstructorParameters<typeof EscrowClient>[0]["signTransaction"];
+  signAuthEntry?: ConstructorParameters<typeof EscrowClient>[0]["signAuthEntry"];
+}
+
+export function clients(net: NfaNetwork = TESTNET, signer: Signer = {}) {
+  const base = { rpcUrl: net.rpcUrl, networkPassphrase: net.networkPassphrase, ...signer };
+  return {
+    escrow: new EscrowClient({ ...base, contractId: net.contracts.escrow }),
+    registry: new RegistryClient({ ...base, contractId: net.contracts.registry }),
+    verifier: new VerifierClient({ ...base, contractId: net.contracts.verifier }),
+    arbitration: new ArbitrationClient({ ...base, contractId: net.contracts.arbitration }),
+  };
+}
+
+/** Unwraps a contract `Result` from a simulated read, throwing its error. */
+function ok<T>(r: { isOk(): boolean; unwrap(): T; unwrapErr(): { message: string } } | T): T {
+  if (r && typeof r === "object" && "isOk" in r && typeof (r as { isOk: unknown }).isOk === "function") {
+    const res = r as { isOk(): boolean; unwrap(): T; unwrapErr(): { message: string } };
+    if (!res.isOk()) throw new Error(res.unwrapErr().message);
+    return res.unwrap();
+  }
+  return r as T;
+}
+
+export interface AdView extends Ad { id: number }
+export interface DealView extends Deal { id: bigint }
+
+/** Read-only views. Each call is a simulation: no signature, no fee. */
+export function reader(net: NfaNetwork = TESTNET) {
+  const { escrow, registry, arbitration } = clients(net);
+  return {
+    async adCount() { return (await escrow.ad_count()).result; },
+    async dealCount() { return (await escrow.deal_count()).result; },
+    async ad(id: number): Promise<AdView> { return { ...ok((await escrow.get_ad({ ad_id: id })).result), id }; },
+    async deal(id: bigint | number): Promise<DealView> {
+      const deal_id = BigInt(id);
+      return { ...ok((await escrow.get_deal({ deal_id })).result), id: deal_id };
+    },
+    async reputation(merchant: string): Promise<Reputation> { return (await escrow.get_reputation({ merchant })).result; },
+    async tellerLastSeen(merchant: string) { return (await escrow.teller_last_seen({ merchant })).result; },
+    async ads(): Promise<AdView[]> {
+      const n = await this.adCount();
+      return Promise.all(Array.from({ length: n }, (_, i) => this.ad(i)));
+    },
+    /** The most recent `limit` deals, newest first. */
+    async recentDeals(limit = 50): Promise<DealView[]> {
+      const n = Number(await this.dealCount());
+      const ids = Array.from({ length: Math.min(n, limit) }, (_, i) => n - 1 - i);
+      return Promise.all(ids.map((i) => this.deal(i)));
+    },
+    async banks() { return (await registry.banks()).result; },
+    async keys(bank_id: string) { return (await registry.keys({ bank_id })).result; },
+    async openDisputes() { return (await arbitration.open_disputes()).result; },
+    async dispute(deal_id: bigint) { return ok((await arbitration.dispute({ deal_id })).result); },
+  };
+}

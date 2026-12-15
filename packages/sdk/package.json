@@ -1,0 +1,17 @@
+{
+  "name": "@nofakealert/sdk",
+  "version": "0.1.0",
+  "description": "Typed clients and helpers for No Fake Alert's Soroban contracts: open deals, read state, release with a bank-alert proof.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "gen": "bash scripts/gen-bindings.sh",
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "^17.5.0",
+    "buffer": "6.0.3"
+  }
+}
