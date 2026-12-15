@@ -1,0 +1,210 @@
+extern crate std;
+
+use super::*;
+use nfa_interface::VerifierError;
+use soroban_sdk::{
+    symbol_short,
+    testutils::{Address as _, Ledger},
+    Address, Bytes, BytesN, Env, Vec,
+};
+
+const VK: &[u8] = include_bytes!("../../fixtures/testbank_credit/vk");
+const PROOF: &[u8] = include_bytes!("../../fixtures/testbank_credit/proof");
+const PUBLIC_INPUTS: &[u8] = include_bytes!("../../fixtures/testbank_credit/public_inputs");
+const TIMELOCK: u64 = 3600;
+
+fn inputs(env: &Env, raw: &[u8]) -> Vec<BytesN<32>> {
+    let mut v = Vec::new(env);
+    for chunk in raw.chunks(32) {
+        let mut a = [0u8; 32];
+        a.copy_from_slice(chunk);
+        v.push_back(BytesN::from_array(env, &a));
+    }
+    v
+}
+
+struct Setup<'a> {
+    env: Env,
+    client: NfaVerifierClient<'a>,
+}
+
+fn setup() -> Setup<'static> {
+    let env = Env::default();
+    env.mock_all_auths();
+    env.cost_estimate().budget().reset_unlimited();
+    let admin = Address::generate(&env);
+    let id = env.register(NfaVerifier, (admin, TIMELOCK));
+    let client = NfaVerifierClient::new(&env, &id);
+    Setup { env, client }
+}
+
+fn register(s: &Setup) {
+    let pid = s.client.propose_circuit(
+        &symbol_short!("tb_credit"),
+        &symbol_short!("TESTBANK"),
+        &AlertKind::Credit,
+        &BindingMethod::ToAddress,
+        &Bytes::from_slice(&s.env, VK),
+    );
+    s.env.ledger().with_mut(|l| l.timestamp += TIMELOCK);
+    s.client.execute_circuit(&pid);
+}
+
+#[test]
+fn timelock_blocks_early_activation() {
+    let s = setup();
+    let pid = s.client.propose_circuit(
+        &symbol_short!("tb_credit"),
+        &symbol_short!("TESTBANK"),
+        &AlertKind::Credit,
+        &BindingMethod::ToAddress,
+        &Bytes::from_slice(&s.env, VK),
+    );
+    assert_eq!(
+        s.client.try_execute_circuit(&pid),
+        Err(Ok(VerifierError::TimelockNotElapsed))
+    );
+    assert_eq!(
+        s.client.try_circuit(&symbol_short!("tb_credit")),
+        Err(Ok(VerifierError::UnknownCircuit))
+    );
+    s.env.ledger().with_mut(|l| l.timestamp += TIMELOCK);
+    s.client.execute_circuit(&pid);
+    assert_eq!(
+        s.client.circuit(&symbol_short!("tb_credit")).bank_id,
+        symbol_short!("TESTBANK")
+    );
+}
+
+#[test]
+fn rejects_a_malformed_verification_key() {
+    let s = setup();
+    let bad = Bytes::from_slice(&s.env, &VK[..100]);
+    let r = s.client.try_propose_circuit(
+        &symbol_short!("x"),
+        &symbol_short!("TESTBANK"),
+        &AlertKind::Credit,
+        &BindingMethod::ToAddress,
+        &bad,
+    );
+    assert_eq!(r, Err(Ok(VerifierError::InvalidVerificationKey)));
+}
+
+#[test]
+fn verifies_a_real_testbank_alert_proof() {
+    let s = setup();
+    register(&s);
+    let facts = s.client.verify(
+        &symbol_short!("tb_credit"),
+        &Bytes::from_slice(&s.env, PROOF),
+        &inputs(&s.env, PUBLIC_INPUTS),
+    );
+    assert_eq!(facts.kind, AlertKind::Credit);
+    assert_eq!(facts.binding, BindingMethod::ToAddress);
+    assert_eq!(facts.bank_id, symbol_short!("TESTBANK"));
+    assert_eq!(facts.amount_kobo, 5_001_300);
+    assert_eq!(facts.account_last4, 3456);
+    assert_eq!(facts.timestamp, 1_797_354_000); // 2026-12-15T17:00:00Z
+    let mut r = [0u8; 32];
+    r[1..11].copy_from_slice(b"NFA-7F3K2Q");
+    assert_eq!(facts.reference.to_array(), r);
+}
+
+#[test]
+fn t9_rejects_a_proof_with_an_edited_amount() {
+    let s = setup();
+    register(&s);
+    let mut pi = PUBLIC_INPUTS.to_vec();
+    pi[6 * 32 + 31] ^= 1; // amount_kobo
+    let r = s.client.try_verify(
+        &symbol_short!("tb_credit"),
+        &Bytes::from_slice(&s.env, PROOF),
+        &inputs(&s.env, &pi),
+    );
+    assert_eq!(r, Err(Ok(VerifierError::InvalidProof)));
+}
+
+#[test]
+fn rejects_a_tampered_proof() {
+    let s = setup();
+    register(&s);
+    let mut proof = PROOF.to_vec();
+    proof[1000] ^= 1;
+    let r = s.client.try_verify(
+        &symbol_short!("tb_credit"),
+        &Bytes::from_slice(&s.env, &proof),
+        &inputs(&s.env, PUBLIC_INPUTS),
+    );
+    assert!(r.is_err());
+}
+
+#[test]
+fn rejects_wrong_public_input_count_and_unknown_or_revoked_circuits() {
+    let s = setup();
+    register(&s);
+    let proof = Bytes::from_slice(&s.env, PROOF);
+    let short = inputs(&s.env, &PUBLIC_INPUTS[..13 * 32]);
+    assert_eq!(
+        s.client
+            .try_verify(&symbol_short!("tb_credit"), &proof, &short),
+        Err(Ok(VerifierError::WrongPublicInputCount))
+    );
+    assert_eq!(
+        s.client.try_verify(
+            &symbol_short!("nope"),
+            &proof,
+            &inputs(&s.env, PUBLIC_INPUTS)
+        ),
+        Err(Ok(VerifierError::UnknownCircuit))
+    );
+    s.client.revoke_circuit(&symbol_short!("tb_credit"));
+    assert_eq!(
+        s.client.try_verify(
+            &symbol_short!("tb_credit"),
+            &proof,
+            &inputs(&s.env, PUBLIC_INPUTS)
+        ),
+        Err(Ok(VerifierError::CircuitRevoked))
+    );
+}
+
+#[test]
+fn t7_nullifiers_are_global_and_single_use() {
+    let s = setup();
+    let consumer = Address::generate(&s.env);
+    let stranger = Address::generate(&s.env);
+    let n = BytesN::from_array(&s.env, &[7u8; 32]);
+    assert_eq!(
+        s.client.try_consume_nullifier(&consumer, &n),
+        Err(Ok(VerifierError::NotAConsumer))
+    );
+    s.client.set_consumer(&consumer, &true);
+    s.client.consume_nullifier(&consumer, &n);
+    assert!(s.client.is_nullifier_used(&n));
+    assert_eq!(
+        s.client.try_consume_nullifier(&consumer, &n),
+        Err(Ok(VerifierError::NullifierUsed))
+    );
+    // a non-allowlisted contract can't burn someone else's alert (front-running grief)
+    let m = BytesN::from_array(&s.env, &[8u8; 32]);
+    assert_eq!(
+        s.client.try_consume_nullifier(&stranger, &m),
+        Err(Ok(VerifierError::NotAConsumer))
+    );
+}
+
+/// Budget numbers go to docs/BENCHMARKS.md. Run: cargo test -p nfa-verifier budget -- --nocapture
+#[test]
+fn budget_verify_testbank_credit() {
+    let s = setup();
+    register(&s);
+    let proof = Bytes::from_slice(&s.env, PROOF);
+    let pi = inputs(&s.env, PUBLIC_INPUTS);
+    s.env.cost_estimate().budget().reset_unlimited();
+    s.client.verify(&symbol_short!("tb_credit"), &proof, &pi);
+    let cpu = s.env.cost_estimate().budget().cpu_instruction_cost();
+    let mem = s.env.cost_estimate().budget().memory_bytes_cost();
+    std::println!("BUDGET verify testbank_credit: cpu_insns={cpu} mem_bytes={mem}");
+    // Soroban's per-transaction limit is 400M instructions; leave room for the escrow.
+    assert!(cpu < 150_000_000, "verification too expensive: {cpu}");
+}

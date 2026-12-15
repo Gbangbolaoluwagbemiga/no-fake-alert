@@ -1,0 +1,17 @@
+[package]
+name = "nfa-interface"
+description = "Types, clients and verify_naira_payment(): accept a Nigerian bank transfer in any Soroban contract, proven from the bank's DKIM-signed alert."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }

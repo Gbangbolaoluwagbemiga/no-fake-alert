@@ -1,0 +1,20 @@
+[package]
+name = "nfa-verifier"
+description = "Verifies No Fake Alert bank-alert proofs (Noir/UltraHonk) and keeps the global nullifier set."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+ultrahonk_soroban_verifier = { workspace = true }
+nfa-interface = { path = "../nfa-interface" }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
