@@ -12,9 +12,6 @@ RUN bash scripts/install-noir-toolchain.sh
 # Compile the circuit from source inside the image (reproducible; no prebuilt artifacts).
 COPY circuits circuits
 RUN cd circuits && nargo compile --workspace
-# Download bb's proving parameters (CRS) at build time so the first proof doesn't wait for them.
-RUN cd /tmp && bb gates --scheme ultra_honk -b /app/circuits/target/testbank_credit.json >/dev/null && \
-    echo '{}' >/dev/null
 
 RUN corepack enable
 COPY . .
