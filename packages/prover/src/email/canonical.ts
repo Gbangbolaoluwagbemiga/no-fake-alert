@@ -1,4 +1,4 @@
-import type { RawHeader } from "./parse.js";
+import type { RawHeader } from "./parse";
 
 /** DKIM "relaxed" header canonicalisation (RFC 6376 section 3.4.2). */
 export function relaxedHeader(h: RawHeader): string {

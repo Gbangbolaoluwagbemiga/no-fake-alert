@@ -1,1 +1,1 @@
-{ "extends": "../../tsconfig.base.json", "compilerOptions": { "module": "ESNext", "moduleResolution": "Bundler" }, "include": ["src", "test"] }
+{ "extends": "../../tsconfig.base.json", "include": ["src", "test"] }

@@ -1,16 +1,16 @@
-import { createPublicKey } from "node:crypto";
-import { barrettRedc, bitLength, hex, toLimbs } from "./limbs.js";
-import { hashFields, TAG } from "./hash.js";
+import { base64ToBytes, rsaFromSpki } from "./bytes";
+import { barrettRedc, bitLength, hex, toLimbs } from "./limbs";
+import { hashFields, TAG } from "./hash";
 
 /** RSA modulus from a PEM public key, or from a DKIM DNS TXT record ("v=DKIM1; k=rsa; p=..."). */
 export function modulusFromKey(key: string): bigint {
   const p = /(?:^|;)\s*p=([^;]+)/.exec(key);
-  const der = p ? Buffer.from(p[1]!.replace(/\s+/g, ""), "base64") : undefined;
-  const pub = der ? createPublicKey({ key: der, format: "der", type: "spki" }) : createPublicKey(key);
-  const jwk = pub.export({ format: "jwk" });
-  if (jwk.kty !== "RSA" || !jwk.n) throw new Error("not an RSA key");
-  if (jwk.e !== "AQAB") throw new Error("DKIM key must use exponent 65537");
-  return BigInt("0x" + Buffer.from(jwk.n, "base64url").toString("hex"));
+  const pem = /-----BEGIN PUBLIC KEY-----([\s\S]+?)-----END PUBLIC KEY-----/.exec(key);
+  const b64 = p?.[1] ?? pem?.[1];
+  if (!b64) throw new Error("expected a PEM public key or a DKIM TXT record with p=");
+  const { n, e } = rsaFromSpki(base64ToBytes(b64));
+  if (e !== 65537n) throw new Error("DKIM key must use exponent 65537");
+  return n;
 }
 
 export interface KeyLimbs {

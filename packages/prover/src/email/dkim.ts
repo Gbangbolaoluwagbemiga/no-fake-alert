@@ -1,5 +1,5 @@
-import { relaxedHeader } from "./canonical.js";
-import type { ParsedMessage, RawHeader } from "./parse.js";
+import { relaxedHeader } from "./canonical";
+import type { ParsedMessage, RawHeader } from "./parse";
 
 /**
  * Shared email-service signing domains. A signature by one of these proves the service

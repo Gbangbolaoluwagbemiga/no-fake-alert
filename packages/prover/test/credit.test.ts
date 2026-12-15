@@ -15,7 +15,7 @@ import {
   utf8,
   hashString,
   TAG,
-} from "../src/index.js";
+} from "../src/index";
 
 const root = join(import.meta.dirname, "../../..");
 const eml = readFileSync(join(root, "fixtures/testbank/credit-50013.eml"), "utf8");

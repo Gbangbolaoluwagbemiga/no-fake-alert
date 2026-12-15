@@ -59,7 +59,7 @@ export async function startDesk(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
       salts: { to: toSalt, name: nameSalt },
     },
     rpcChain(net, merchant.publicKey(), env.TELLER_SECRET),
-    nativeProver(env.BB_PATH),
+    nativeProver(env.BB_PATH, log),
     log,
   );
 

@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CopyButton } from "@/components/app/copy";
-import { useDeal } from "@/lib/chain";
+import { useDeal, useReleaseTx } from "@/lib/chain";
 import { api, useDealJobs, useDesk, type JobStep, type TellerJob } from "@/lib/api";
 import { useWallet } from "@/lib/wallet";
 import { NET } from "@/lib/config";
@@ -48,6 +48,7 @@ export function DealView({ id }: { id: string }) {
   const realJob = [...allJobs].reverse().find((j) => !j.tampered && j.outcome !== "rejected") ?? null;
   const fakes = allJobs.filter((j) => j.tampered || j.outcome === "rejected");
   const reference = d ? decodeReference(d.reference) : null;
+  const releaseTx = useReleaseTx(d, realJob?.tx);
 
   const pay = async (tamper: boolean) => {
     setPaying(tamper ? "fake" : "real");
@@ -85,7 +86,7 @@ export function DealView({ id }: { id: string }) {
             <div className="space-y-6">
               <AnimatePresence mode="wait">
                 {d.state === 3 ? (
-                  <Released key="rel" amount={formatAsset(d.amount)} id={id} tx={realJob?.tx ?? null} secs={Number(d.settled_at - d.created_at)} />
+                  <Released key="rel" amount={formatAsset(d.amount)} id={id} tx={releaseTx} secs={Number(d.settled_at - d.created_at)} />
                 ) : (
                   <motion.div key="pay" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.98 }}
                     className="relative overflow-hidden rounded-3xl border border-naira/25 bg-card/80 p-6 sm:p-8">
@@ -235,7 +236,7 @@ function Timeline({ deal, job, fakes }: { deal: NonNullable<ReturnType<typeof us
     { icon: Inbox, title: "Bank alert arrives", body: received ? "The merchant's Teller received the bank's email." : "Waiting for your transfer's alert at the merchant's inbox…", p: phase(!!received, !received && deal.state === 0) },
     { icon: ShieldCheck, title: "Bank signature checked", body: dkim ? (dkim.ok ? "DKIM signature valid: the bank really sent this." : dkim.reason) : "The DKIM signature must match every signed header.", p: dkim ? (dkim.ok ? "done" : "bad") : phase(false, !!received) },
     { icon: Search, title: "Matched to this deal", body: matched ? `Exactly ${formatNaira(deal.naira_kobo)} to the right account, after the deal opened.` : stop ? stop.reason : "Unique amount, recipient and time must all match.", p: matched ? "done" : stop ? "bad" : phase(false, !!dkim?.ok) },
-    { icon: Cpu, title: "Zero-knowledge proof", body: proved ? `Proved in ${((proved.witnessMs + proved.proveMs) / 1000).toFixed(1)}s. Only amount, reference, recipient hash and time leave the inbox.` : proving ? "Proving the alert without revealing the email…" : "Generated locally by Teller.", p: phase(!!proved, !!proving) },
+    { icon: Cpu, title: "Zero-knowledge proof", body: proved ? `Proved in ${((proved.witnessMs + proved.proveMs) / 1000).toFixed(1)}s. Only amount, reference, recipient hash and time leave the inbox.` : matched && stop ? `Teller couldn't finish: ${stop.reason}` : proving ? "Proving the alert without revealing the email…" : "Generated locally by Teller.", p: proved ? "done" : matched && stop ? "bad" : phase(false, !!proving) },
     { icon: BadgeCheck, title: "Verified on Stellar, USDC released", body: released ? <>Released to the buyer.{submitted && <> <a className="inline-flex items-center gap-0.5 text-verified underline-offset-4 hover:underline" href={txUrl(NET, submitted.tx)} target="_blank" rel="noreferrer">View tx <ArrowUpRight className="size-3" /></a></>}</> : "The escrow checks the proof, the bank key in the registry and the nullifier.", p: phase(released, !!proved || (!!submitted && !released)) },
   ];
 

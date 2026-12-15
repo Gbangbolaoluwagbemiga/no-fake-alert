@@ -1,0 +1,58 @@
+import { expect, test } from "@playwright/test";
+import { Asset, BASE_FEE, Horizon, Keypair, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
+import { basicNodeSigner } from "@stellar/stellar-sdk/contract";
+import { clients, reader, TESTNET } from "@nofakealert/sdk";
+
+const API = process.env.E2E_API_URL ?? "https://api-production-01a06e64.up.railway.app";
+const USDC = new Asset("USDC", "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5");
+
+/** A throwaway testnet buyer: created by friendbot, given a USDC trustline. Its key lives only in this process. */
+async function freshBuyer() {
+  const kp = Keypair.random();
+  const r = await fetch(`https://friendbot.stellar.org/?addr=${kp.publicKey()}`);
+  expect(r.ok).toBe(true);
+  const horizon = new Horizon.Server(TESTNET.horizonUrl);
+  const acct = await horizon.loadAccount(kp.publicKey());
+  const tx = new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: TESTNET.networkPassphrase }).addOperation(Operation.changeTrust({ asset: USDC })).setTimeout(60).build();
+  tx.sign(kp);
+  await horizon.submitTransaction(tx);
+  return kp;
+}
+
+test("full buy flow on testnet: take the demo desk's ad, a forged alert is blocked, the real alert releases USDC", async ({ page }) => {
+  const desk = (await (await fetch(`${API}/desk`)).json()) as { adId: number; ready: boolean };
+  expect(desk.ready).toBe(true);
+
+  const buyer = await freshBuyer();
+  const { escrow } = clients(TESTNET, { publicKey: buyer.publicKey(), ...basicNodeSigner(buyer, TESTNET.networkPassphrase) });
+  const before = Number(await reader().dealCount());
+  await (await escrow.take_ad({ ad_id: desk.adId, taker: buyer.publicKey(), amount: 20_000_000n, recipient: undefined })).signAndSend();
+  const n = Number(await reader().dealCount());
+  let dealId = -1;
+  for (let i = n - 1; i >= before; i--) if ((await reader().deal(i)).payer === buyer.publicKey()) { dealId = i; break; }
+  expect(dealId).toBeGreaterThanOrEqual(0);
+
+  await page.goto(`/deal/${dealId}`);
+  await expect(page.getByText("Waiting for payment")).toBeVisible();
+  await expect(page.getByText("NFA DEMO DESK")).toBeVisible();
+
+  await page.getByRole("button", { name: "Try a fake alert" }).click();
+  await expect(page.getByText("Fake alert blocked")).toBeVisible({ timeout: 60_000 });
+
+  await page.getByRole("button", { name: /^Send ₦/ }).click();
+  await expect(page.getByText("Proof receipt")).toBeVisible({ timeout: 180_000 });
+  await expect(page.getByText("Released").first()).toBeVisible();
+  const d = await reader().deal(dealId);
+  expect(d.state).toBe(3);
+
+  await page.getByRole("link", { name: "Proof receipt" }).click();
+  await expect(page.getByText("VERIFIED")).toBeVisible();
+  await expect(page.getByText("₦", { exact: false }).first()).toBeVisible();
+});
+
+test("@mobile landing and market render on a phone", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Fake");
+  await page.goto("/market");
+  await expect(page.getByText("NFA Demo Desk")).toBeVisible({ timeout: 30_000 });
+});

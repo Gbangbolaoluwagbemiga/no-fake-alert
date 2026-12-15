@@ -1,9 +1,10 @@
+import { base64ToBytes } from "./bytes";
 import type { BankTemplate } from "@nofakealert/bank-templates";
 import { nairaToKobo } from "@nofakealert/bank-templates";
-import { dkimSignatures, isSharedProviderDomain, signedHeaderString, type DkimSignature } from "./email/dkim.js";
-import { parseMessage } from "./email/parse.js";
-import { bytesToBigint, hex, toLimbs } from "./limbs.js";
-import { keyLimbs } from "./pubkey.js";
+import { dkimSignatures, isSharedProviderDomain, signedHeaderString, type DkimSignature } from "./email/dkim";
+import { parseMessage } from "./email/parse";
+import { bytesToBigint, hex, toLimbs } from "./limbs";
+import { keyLimbs } from "./pubkey";
 
 export interface Seq {
   index: number;
@@ -133,7 +134,7 @@ export function buildCreditInputs(
 
   const k = keyLimbs(modulus);
   if (k.bits !== template.keyBits) throw new Error(`key is ${k.bits}-bit; template expects ${template.keyBits}`);
-  const sigBytes = Buffer.from(sig.tags.get("b") ?? "", "base64");
+  const sigBytes = base64ToBytes(sig.tags.get("b") ?? "");
   const limbCount = k.modulus.length;
   const from_address = addressSeq(text, from_field, "from:".length);
   const to_address = addressSeq(text, to_field, "to:".length);

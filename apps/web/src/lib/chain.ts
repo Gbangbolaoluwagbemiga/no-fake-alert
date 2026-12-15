@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { reader, type AdView, type DealView, type escrow } from "@nofakealert/sdk";
+import { findDealEventTx, reader, type AdView, type DealView, type escrow } from "@nofakealert/sdk";
 
 type Reputation = escrow.Reputation;
 import { NET } from "./config";
@@ -71,4 +71,15 @@ export function useStats() {
     error: deals.error ?? ads.error ?? reps.error,
     data: deals.data && ads.data && reps.data ? computeStats(deals.data, ads.data, reps.data) : undefined,
   };
+}
+
+/** The release tx: from Teller's job if we have it, otherwise from the escrow's DealReleased event. */
+export function useReleaseTx(deal: DealView | undefined, known: string | null | undefined) {
+  const q = useQuery({
+    queryKey: ["release-tx", deal?.id.toString()],
+    queryFn: () => findDealEventTx(deal!.id, "deal_released", Number(deal!.settled_at)),
+    enabled: !!deal && deal.state === 3 && !known,
+    staleTime: Infinity,
+  });
+  return known ?? q.data ?? null;
 }
