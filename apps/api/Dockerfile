@@ -1,7 +1,7 @@
 # API + hosted demo Teller. Build from the repo root:
 #   docker build -f apps/api/Dockerfile .
 FROM node:22-trixie-slim
-RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates libstdc++6 && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates libstdc++6 jq gzip && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 ENV HOME=/root PATH=/root/.nargo/bin:/root/.bb/bin:$PATH
 
@@ -12,6 +12,9 @@ RUN bash scripts/install-noir-toolchain.sh
 # Compile the circuit from source inside the image (reproducible; no prebuilt artifacts).
 COPY circuits circuits
 RUN cd circuits && nargo compile --workspace
+# Download bb's proving parameters (CRS) at build time so the first proof doesn't wait for them.
+RUN cd /tmp && bb gates --scheme ultra_honk -b /app/circuits/target/testbank_credit.json >/dev/null && \
+    echo '{}' >/dev/null
 
 RUN corepack enable
 COPY . .
