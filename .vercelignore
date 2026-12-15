@@ -1,0 +1,11 @@
+# Keep every workspace manifest (pnpm's frozen lockfile needs them); drop build output.
+**/node_modules
+**/.next
+**/target
+contracts
+docs
+.github
+**/.env
+**/.env.*
+!**/.env.example
+*.log

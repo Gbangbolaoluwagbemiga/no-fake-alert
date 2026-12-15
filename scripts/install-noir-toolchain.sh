@@ -28,17 +28,18 @@ esac
 export PATH="${HOME}/.nargo/bin:${HOME}/.bb/bin:${PATH}"
 
 ensure() { # ensure <tool> <version> <version-parse-sed> <url> <sha256> <dest>
-  local tool=$1 version=$2 parse=$3 url=$4 sha=$5 dest=$6 tmp found
+  local tool=$1 version=$2 parse=$3 url=$4 sha=$5 dest=$6 tmp found got
   if ! command -v "$tool" >/dev/null 2>&1; then
     echo "installing $tool $version"
     tmp=$(mktemp)
     curl -fsSL "$url" -o "$tmp"
-    echo "$sha  $tmp" | shasum -a 256 -c - >/dev/null || { rm -f "$tmp"; echo "sha256 mismatch for $url" >&2; exit 1; }
+    if command -v sha256sum >/dev/null 2>&1; then got=$(sha256sum "$tmp" | cut -d' ' -f1); else got=$(shasum -a 256 "$tmp" | cut -d' ' -f1); fi
+    [[ "$got" == "$sha" ]] || { rm -f "$tmp"; echo "sha256 mismatch for $url" >&2; exit 1; }
     mkdir -p "$dest" && tar -xzf "$tmp" -C "$dest" && rm -f "$tmp"
     [[ -n "${GITHUB_PATH:-}" ]] && echo "$dest" >> "$GITHUB_PATH"
   fi
   found=$("$tool" --version 2>/dev/null | sed -n "$parse" || true)
-  [[ "$found" == "$version" ]] || { echo "$tool at $(command -v "$tool") is '$found', need '$version'" >&2; exit 1; }
+  [[ "$found" == "$version" ]] || { echo "$tool at $(command -v "$tool") is '$found', need '$version'" >&2; "$tool" --version >&2 || true; exit 1; }
   echo "$tool $found ok"
 }
 

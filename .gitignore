@@ -44,3 +44,5 @@ coverage/
 .vscode/
 postgres-data/
 teller-inbox/
+.vercel
+.env*.local

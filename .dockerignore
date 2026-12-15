@@ -1,0 +1,13 @@
+**/node_modules
+**/.next
+**/target
+contracts
+.git
+.github
+**/.env
+**/.env.*
+!**/.env.example
+**/*.log
+teller-inbox
+docs
+apps/web/.env.local
