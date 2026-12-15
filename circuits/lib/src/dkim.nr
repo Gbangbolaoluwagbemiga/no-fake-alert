@@ -93,3 +93,136 @@ pub fn assert_algorithm_and_canonicalization<let N: u32>(
     }
 }
 
+
+// ---------------------------------------------------------------- tests (T4, T5, T6, T27)
+
+#[test]
+fn test_dkim_without_length_tag_ok() {
+    let raw = "dkim-signature:v=1; h=from:subject; bh=al=; b=".as_bytes();
+    let hv: BoundedVec<u8, 64> = BoundedVec::from_array(raw);
+    assert_no_length_tag::<64, 64>(hv, Sequence { index: 0, length: raw.len() });
+}
+
+#[test(should_fail_with = "DKIM l= tag is not accepted")]
+fn test_t4_length_tag_rejected() {
+    let raw = "dkim-signature:v=1; l=100; d=x.y; b=".as_bytes();
+    let hv: BoundedVec<u8, 64> = BoundedVec::from_array(raw);
+    assert_no_length_tag::<64, 64>(hv, Sequence { index: 0, length: raw.len() });
+}
+
+#[test(should_fail_with = "DKIM l= tag is not accepted")]
+fn test_t4_length_tag_first_rejected() {
+    let raw = "dkim-signature:l=5; v=1; b=".as_bytes();
+    let hv: BoundedVec<u8, 64> = BoundedVec::from_array(raw);
+    assert_no_length_tag::<64, 64>(hv, Sequence { index: 0, length: raw.len() });
+}
+
+#[test(should_fail_with = "DKIM l= tag is not accepted")]
+fn test_t4_length_tag_without_space_rejected() {
+    let raw = "dkim-signature:v=1;l=5;b=".as_bytes();
+    let hv: BoundedVec<u8, 64> = BoundedVec::from_array(raw);
+    assert_no_length_tag::<64, 64>(hv, Sequence { index: 0, length: raw.len() });
+}
+
+#[test]
+fn test_signed_headers_ok() {
+    let raw = "from:a\r\nto:b\r\nsubject:c\r\ndate:d\r\ndkim-signature:v=1".as_bytes();
+    let hv: BoundedVec<u8, 64> = BoundedVec::from_array(raw);
+    assert_signed_headers(hv, true);
+}
+
+#[test(should_fail_with = "To must be signed exactly once")]
+fn test_to_missing_from_signed_headers_rejected() {
+    // h= without "to": the To line isn't in the signed bytes (ToAddress templates need it)
+    let raw = "from:a\r\nsubject:c\r\ndate:d\r\ndkim-signature:h=from:subject:date".as_bytes();
+    let hv: BoundedVec<u8, 96> = BoundedVec::from_array(raw);
+    assert_signed_headers(hv, true);
+}
+
+#[test]
+fn test_to_not_required_for_body_account_templates() {
+    let raw = "from:a\r\nsubject:c\r\ndate:d\r\ndkim-signature:v=1".as_bytes();
+    let hv: BoundedVec<u8, 64> = BoundedVec::from_array(raw);
+    assert_signed_headers(hv, false);
+}
+
+#[test(should_fail_with = "From must be signed exactly once")]
+fn test_t5_duplicate_from_rejected() {
+    let raw = "from:bank\r\nfrom:evil\r\nto:b\r\nsubject:c\r\ndate:d\r\ndkim-signature:v=1".as_bytes();
+    let hv: BoundedVec<u8, 96> = BoundedVec::from_array(raw);
+    assert_signed_headers(hv, true);
+}
+
+#[test(should_fail_with = "Subject must be signed exactly once")]
+fn test_t5_duplicate_subject_rejected() {
+    let raw = "from:a\r\nto:b\r\nsubject:NGN 1.00\r\nsubject:NGN 50,013.00\r\ndate:d\r\ndkim-signature:v=1".as_bytes();
+    let hv: BoundedVec<u8, 96> = BoundedVec::from_array(raw);
+    assert_signed_headers(hv, true);
+}
+
+#[test(should_fail_with = "Date must be signed exactly once")]
+fn test_t5_duplicate_date_rejected() {
+    let raw = "from:a\r\nto:b\r\nsubject:c\r\ndate:d1\r\ndate:d2\r\ndkim-signature:v=1".as_bytes();
+    let hv: BoundedVec<u8, 96> = BoundedVec::from_array(raw);
+    assert_signed_headers(hv, true);
+}
+
+#[test(should_fail_with = "To must be signed exactly once")]
+fn test_t30_duplicate_to_rejected() {
+    let raw = "from:a\r\nto:merchant\r\nto:buyer\r\nsubject:c\r\ndate:d\r\ndkim-signature:v=1".as_bytes();
+    let hv: BoundedVec<u8, 96> = BoundedVec::from_array(raw);
+    assert_signed_headers(hv, true);
+}
+
+#[test(should_fail_with = "DKIM-Signature must be the last signed line")]
+fn test_dkim_signature_must_be_last_line() {
+    let raw = "dkim-signature:v=1\r\nfrom:a".as_bytes();
+    let hv: BoundedVec<u8, 32> = BoundedVec::from_array(raw);
+    let pre = crate::header::line_break_prefix(hv.storage());
+    let _ = assert_dkim_field(hv, pre, Sequence { index: 0, length: 18 });
+}
+
+// "dkim-signature:v=1; xd=evil.com; d=bank.com; b="
+//  0              15   20 23       31  35       43  47
+global SPOOF: [u8; 47] = "dkim-signature:v=1; xd=evil.com; d=bank.com; b=".as_bytes();
+
+#[test]
+fn test_d_tag_at_boundary_ok() {
+    let hv: BoundedVec<u8, 64> = BoundedVec::from_array(SPOOF);
+    assert_tag::<64, 2, 64>(hv, Sequence { index: 0, length: 47 }, Sequence { index: 35, length: 8 }, [100, 61]);
+}
+
+#[test(should_fail_with = "DKIM tag not at a tag boundary")]
+fn test_t6_t27_d_tag_inside_another_tag_rejected() {
+    // pointing d= at "xd=evil.com" must not pass as the signing domain
+    let hv: BoundedVec<u8, 64> = BoundedVec::from_array(SPOOF);
+    assert_tag::<64, 2, 64>(hv, Sequence { index: 0, length: 47 }, Sequence { index: 23, length: 8 }, [100, 61]);
+}
+
+#[test(should_fail_with = "tag value not terminated")]
+fn test_t6_d_value_truncated_rejected() {
+    // "bank.co" is a prefix of the real d= value ("bank.com")
+    let hv: BoundedVec<u8, 64> = BoundedVec::from_array(SPOOF);
+    assert_tag::<64, 2, 64>(hv, Sequence { index: 0, length: 47 }, Sequence { index: 35, length: 7 }, [100, 61]);
+}
+
+#[test]
+fn test_algorithm_and_canonicalization_ok() {
+    let raw = "dkim-signature:v=1; a=rsa-sha256; c=relaxed/relaxed; b=".as_bytes();
+    let hv: BoundedVec<u8, 64> = BoundedVec::from_array(raw);
+    assert_algorithm_and_canonicalization(hv, Sequence { index: 0, length: 55 }, Sequence { index: 22, length: 10 }, Sequence { index: 36, length: 15 });
+}
+
+#[test(should_fail_with = "algorithm must be rsa-sha256")]
+fn test_rsa_sha1_rejected() {
+    let raw = "dkim-signature:v=1; a=rsa-sha1; c=relaxed/relaxed; b=".as_bytes();
+    let hv: BoundedVec<u8, 64> = BoundedVec::from_array(raw);
+    assert_algorithm_and_canonicalization(hv, Sequence { index: 0, length: 53 }, Sequence { index: 22, length: 8 }, Sequence { index: 34, length: 15 });
+}
+
+#[test(should_fail_with = "unexpected bytes")]
+fn test_simple_header_canonicalization_rejected() {
+    let raw = "dkim-signature:v=1; a=rsa-sha256; c=simple/simple; b=".as_bytes();
+    let hv: BoundedVec<u8, 64> = BoundedVec::from_array(raw);
+    assert_algorithm_and_canonicalization(hv, Sequence { index: 0, length: 53 }, Sequence { index: 22, length: 10 }, Sequence { index: 36, length: 13 });
+}
