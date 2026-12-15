@@ -1118,6 +1118,21 @@ fn t36_open_deals_never_share_an_amount() {
     }
 }
 
+/// Simulation and execution run with different host PRNG seeds. The amount is a storage
+/// key, so it must not depend on them, or the transaction reads outside its footprint
+/// (found on testnet: `take_ad` trapped with "contract data key outside of the footprint").
+#[test]
+fn deal_amount_is_independent_of_host_prng_seed() {
+    let draw = |seed: u8| {
+        let t = setup();
+        t.env.host().set_base_prng_seed([seed; 32]).unwrap();
+        let ad = t.buy_ad(true);
+        let d = t.escrow.get_deal(&t.take(ad));
+        (d.naira_kobo, d.reference.to_array())
+    };
+    assert_eq!(draw(1), draw(2));
+}
+
 #[test]
 fn t36_no_free_amount_after_collisions() {
     let t = setup();
@@ -1394,7 +1409,16 @@ fn real_testbank_proof_releases_deal() {
         Error::ProofRejected
     );
 
+    env.cost_estimate().budget().reset_default();
     escrow.release_with_proof(&deal, &circuit, &proof, &inputs);
+    let (cpu, mem) = (
+        env.cost_estimate().budget().cpu_instruction_cost(),
+        env.cost_estimate().budget().memory_bytes_cost(),
+    );
+    std::println!("BENCH release_with_proof (verify + registry + nullifier + transfer): cpu_insns={cpu} mem_bytes={mem}");
+    // Soroban per-transaction limits: 400M instructions, 40 MiB memory.
+    assert!(cpu < 400_000_000 && mem < 41_943_040);
+    env.cost_estimate().budget().reset_unlimited();
     assert_eq!(escrow.get_deal(&deal).state, DealState::Released);
     assert_eq!(TokenClient::new(&env, &token).balance(&buyer), DEAL);
     assert!(verifier.is_nullifier_used(&pi[4]));

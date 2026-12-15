@@ -30,3 +30,32 @@ Every non-obvious choice, with the date, the options considered and why. Newest 
 
 ## D-007 Header canonicalisation: relaxed only, for now (2026-12-15)
 - Header-only proofs parse `name:value` lines, which is the relaxed form. The circuit enforces `c=relaxed...` so a simple-canonicalised signature can't be misparsed. If Gate 0 finds a bank using `c=simple` headers, its template will need a simple-mode parser (case-preserving names, `Name: value`).
+
+## D-008 All money stays in the escrow; arbitration only decides (2026-12-15)
+- **Options:** (a) arbitration holds both bonds and pays the winner and the arbiter; (b) the escrow holds principal and bonds, and arbitration calls `escrow.apply_ruling(deal, winner, arbiter)`.
+- **Chosen:** (b). One contract moves funds, so funds conservation is checked in one place (property test `escrow_state_machine_invariants`), and a late credit can refund both bonds without a cross-contract refund dance. Arbitration is a pure decision contract: queue, random assignment, deadlines, evidence hashes.
+
+## D-009 Bond and fee rules (2026-12-15)
+- Flag bond = max(`min_bond`, `bond_bps` of the deal). Testnet: 2 USDC minimum, 5%.
+- Teller-mode bonds come from the ad's `bond_reserve` and go back there; Classic-mode bonds come from and go back to the locker's wallet.
+- Ruling: the winner gets their own bond back plus the loser's bond minus the arbiter fee (`arbiter_fee_bps`, 10% on testnet). A **default ruling** (payer never matched) and an **escalation** (no bonds) pay no fee.
+- If no arbiter is eligible when the bond is matched, the dispute waits unassigned (anyone can call `reassign` later) instead of failing; failing would block the payer from matching and hand the locker a default win.
+
+## D-010 Escrow unit tests use a mock verifier; one test uses the real one (2026-12-15)
+- The debit circuit doesn't exist yet and each real proof takes seconds to generate, so the 45+ state-machine and threat-model tests drive `release_with_proof` / `claim_paid` through `MockVerifier`, which returns the facts a test registers for a proof blob. The registry and arbitration in those tests are real.
+- `real_testbank_proof_releases_deal` runs the real UltraHonk verifier on a real proof of a DKIM-signed TESTBANK alert, and the testnet E2E (`scripts/e2e-testnet.ts`) proves a fresh alert for a contract-chosen amount. The verifier's own tests cover tampered proofs and edited public inputs.
+
+## D-011 Testnet USDC comes from the testnet DEX (2026-12-15)
+- Circle's testnet faucet is a captcha web form, which a script (or a judge's one-command run) can't use. The testnet DEX has XLM/USDC liquidity for Circle's testnet USDC (issuer `GBBD47IF…LFLA5`), so test merchants swap friendbot XLM for USDC with a path payment. Real Circle testnet USDC, no mock token.
+
+## D-012 Name hashes are salted per ad for buy deals (2026-12-15)
+- CLAUDE.md asks for a per-deal salt on name hashes. In buy deals the recipient (merchant) commits its name hash when creating the ad, before any deal exists, so the salt is per ad; the app shares it with each taker alongside the bank details. In sell deals the user supplies the hash per deal, so it is per deal. Debit binding by name is only used when a bank's debit alert shows no account digits.
+
+## D-013 Testnet timelocks are 300 s (2026-12-15)
+- Registry key additions and verifier circuit registrations are timelocked. 48 h on mainnet (`docs/MAINNET.md`); 300 s on testnet so the demo and judges' redeploys don't wait two days. Revocation is immediate in both. The deployed values are in `deployments/testnet.json`.
+
+## D-014 The escrow reseeds the PRNG per deal before choosing the amount (2026-12-15)
+- **Found on testnet:** the first `take_ad` against the deployed escrow trapped with "contract data key outside of the footprint". Soroban seeds `env.prng()` differently in simulation and in execution, so the random naira offset (and with it the `OpenAmount(merchant, kobo)` storage key) differed between the two runs. The footprint built during simulation didn't contain the key execution touched.
+- **Options:** (a) pick the offset off-chain and pass it in, which gives the taker control of the amount; (b) reseed the PRNG from deal-specific data, so simulation and execution draw the same numbers; (c) commit-reveal across two transactions.
+- **Chosen:** (b). `seed_for_deal` hashes `"nfa-deal" ‖ deal_id ‖ ad_id ‖ taker` with SHA-256 and seeds the PRNG with it before `unique_amount` and the reference are drawn. The offset only has to be unpredictable enough to avoid collisions with other open deals (16 retries, then `NoFreeAmount`); it is not a security secret, since the payer sees it anyway. A taker could grind addresses to influence the offset, but gains nothing: any amount is still checked against the uniqueness index and the proof must match it exactly.
+- **Test:** `deal_amount_is_independent_of_host_prng_seed` sets two different base PRNG seeds and asserts the same deal gets the same amount and reference. It fails on the old code. On testnet the fixed escrow's `take_ad` succeeded (tx `978d99bb…0c80`) and the deal released with a real proof (`docs/EVIDENCE.md`).

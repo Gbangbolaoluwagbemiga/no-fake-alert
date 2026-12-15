@@ -22,8 +22,8 @@ use nfa_interface::{
     VerifierClient,
 };
 use soroban_sdk::{
-    contract, contractevent, contractimpl, token::TokenClient, Address, Bytes, BytesN, Env, Symbol,
-    Vec,
+    contract, contractevent, contractimpl, token::TokenClient, xdr::ToXdr, Address, Bytes, BytesN,
+    Env, Symbol, Vec,
 };
 
 const DAY_LEDGERS: u32 = 17_280;
@@ -241,6 +241,23 @@ fn reference(env: &Env) -> BytesN<32> {
         r[5 + i] = REF_ALPHABET[idx as usize];
     }
     BytesN::from_array(env, &r)
+}
+
+/// Reseeds the PRNG from the deal's identity before choosing its amount and reference.
+///
+/// The amount is part of a storage key (`OpenAmount`), and Soroban runs a transaction with
+/// the storage footprint found in simulation. The host PRNG is seeded differently in
+/// simulation and execution, so an unseeded draw reads a key outside the footprint and the
+/// transaction traps. A per-deal seed makes the draw identical in both. The offset only has
+/// to be unique, not secret: self-transfers are stopped by recipient binding (T30), and
+/// uniqueness by the `OpenAmount` index (T36).
+fn seed_for_deal(env: &Env, deal_id: u64, ad_id: u32, taker: &Address) {
+    let mut b = Bytes::from_slice(env, b"nfa-deal");
+    b.extend_from_array(&deal_id.to_be_bytes());
+    b.extend_from_array(&ad_id.to_be_bytes());
+    b.append(&taker.clone().to_xdr(env));
+    let seed: BytesN<32> = env.crypto().sha256(&b).into();
+    env.prng().seed(seed.into());
 }
 
 /// Picks a whole-naira amount no other open deal to the same recipient uses (T26, T36).
@@ -614,11 +631,12 @@ impl NfaEscrow {
         if base_kobo < 100 {
             return Err(Error::InvalidAmount);
         }
+        let id: u64 = env.storage().instance().get(&Key::NextDeal).unwrap_or(0);
+        env.storage().instance().set(&Key::NextDeal, &(id + 1));
+        seed_for_deal(&env, id, ad_id, &taker);
         let naira_kobo = unique_amount(&env, &owner, base_kobo)?;
         ad.locked += amount;
         let created_at = now(&env);
-        let id: u64 = env.storage().instance().get(&Key::NextDeal).unwrap_or(0);
-        env.storage().instance().set(&Key::NextDeal, &(id + 1));
         let deal = Deal {
             ad_id,
             side: ad.side,
