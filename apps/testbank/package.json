@@ -1,0 +1,20 @@
+{
+  "name": "@nofakealert/testbank",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "bin": { "testbank": "./src/cli.ts" },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run",
+    "testbank": "tsx src/cli.ts"
+  },
+  "dependencies": {
+    "@nofakealert/prover": "workspace:*",
+    "@nofakealert/bank-templates": "workspace:*"
+  },
+  "devDependencies": {
+    "mailauth": "^8.2.1"
+  }
+}

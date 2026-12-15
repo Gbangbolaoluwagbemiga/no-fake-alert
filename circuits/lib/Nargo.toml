@@ -1,0 +1,11 @@
+[package]
+name = "nfa_lib"
+type = "lib"
+authors = ["No Fake Alert"]
+compiler_version = ">=1.0.0"
+
+[dependencies]
+rsa = { path = "../vendor/noir_rsa" }
+bignum = { path = "../vendor/bignum" }
+sha256 = { path = "../vendor/sha256" }
+poseidon = { path = "../vendor/poseidon" }

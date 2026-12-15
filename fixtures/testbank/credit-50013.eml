@@ -1,0 +1,18 @@
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=alerts.testbank.nfa; s=nfa2026; t=1797354000; h=from:to:subject:date:message-id:mime-version:content-type; bh=as5+kLqlva7zqXKdxppUD4w9Dv09a9rScq9GgVatImo=; b=TghAQKJEiFkpKqBOrgggCLV9PM618LBpj/GlN+NpbLE+LKuTcDGAhu9c4DQLOA/TLeh3mw3n5sB5aQpabCyllPqJUkK1iljBm1WCiMumk3CZ50kM/mjGGuizHV8Lv9Nlwc66OBp11EqLhgCD3JIZhsxpLQatQFbIrfiMjPYXJpxJIXLZkHKZxhQ1jrA3xWmwUuo638js8elsjZq/Cu424YDhexTBP1hr1/guQ/BoP8YwNLqPQGZXBquH6Uy4nuV5PKneuz/Ru919egpm+GH9WCMfup5tVkRGyLM1fmnueS6g13pM8hzfrFNYetIKCxuA+XHb8X1r60InUX+1Sb7bOA==
+From: TestBank Alerts <alerts@testbank.nfa>
+To: ade.merchant@example.com
+Subject: TestBank Credit: NGN 50,013.00 to ****3456 from ADEBAYO TUNDE; narr: NFA-7F3K2Q
+Date: Tue, 15 Dec 2026 18:00:00 +0100
+Message-ID: <469d8d0dbd28f5d631a2c0ce@alerts.testbank.nfa>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Dear Customer,
+
+TestBank Electronic Notification Service
+
+Credit of NGN 50,013.00 to account ****3456.
+From: ADEBAYO TUNDE
+Narration: NFA-7F3K2Q
+
+TestBank is a fictional bank used to test No Fake Alert. It holds no real money.

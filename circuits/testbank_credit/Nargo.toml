@@ -1,0 +1,8 @@
+[package]
+name = "testbank_credit"
+type = "bin"
+authors = ["No Fake Alert"]
+compiler_version = ">=1.0.0"
+
+[dependencies]
+nfa_lib = { path = "../lib" }

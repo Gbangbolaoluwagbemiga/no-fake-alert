@@ -1,0 +1,64 @@
+/**
+ * One definition per supported bank alert. A template says which DKIM domain to trust,
+ * how the bank binds the recipient, which circuit proves it, and how to find the fields
+ * the circuit needs. Adding a bank = adding a template + a circuit package (docs/ADD_A_BANK.md).
+ */
+
+export type AlertKind = "credit" | "debit";
+/** How a proof shows who was paid (CLAUDE.md 1.1a): the signed To: address, or account digits in the signed body. */
+export type BindingMethod = "ToAddress" | "BodyAccount";
+
+export interface SubjectFields {
+  amount: string; // as printed, e.g. "50,013.00"
+  last4: string;
+  name: string;
+  narration: string;
+}
+
+export interface BankTemplate {
+  /** Registry bank id (a short symbol on-chain). */
+  bankId: string;
+  kind: AlertKind;
+  /** Noir package under circuits/ and the verifier circuit id. */
+  circuit: string;
+  dkimDomain: string;
+  fromDomain: string;
+  binding: BindingMethod;
+  maxHeaderLength: number;
+  keyBits: 1024 | 2048;
+  /** Parses the signed Subject; returns null when it isn't this template's alert. */
+  parseSubject(subject: string): SubjectFields | null;
+}
+
+const TESTBANK_CREDIT_SUBJECT = /^TestBank Credit: NGN ([0-9][0-9,]*\.[0-9]{2}) to \*\*\*\*([0-9]{4}) from ([A-Z .'-]+); narr: (.*)$/;
+
+/** TESTBANK: a fictional bank run locally so anyone can test the full flow without a Nigerian account. */
+export const TESTBANK_CREDIT: BankTemplate = {
+  bankId: "TESTBANK",
+  kind: "credit",
+  circuit: "testbank_credit",
+  dkimDomain: "alerts.testbank.nfa",
+  fromDomain: "testbank.nfa",
+  binding: "ToAddress",
+  maxHeaderLength: 1024,
+  keyBits: 2048,
+  parseSubject(subject) {
+    const m = TESTBANK_CREDIT_SUBJECT.exec(subject);
+    if (!m) return null;
+    return { amount: m[1]!, last4: m[2]!, name: m[3]!, narration: m[4]! };
+  },
+};
+
+export const TEMPLATES: BankTemplate[] = [TESTBANK_CREDIT];
+
+/** Naira text ("50,013.00") to kobo, with the same strictness as the circuit. */
+export function nairaToKobo(amount: string): bigint {
+  if (!/^[0-9]{1,3}(,[0-9]{3})*\.[0-9]{2}$/.test(amount)) throw new Error(`not a strict naira amount: ${amount}`);
+  return BigInt(amount.replace(/[,.]/g, ""));
+}
+
+export function koboToNaira(kobo: bigint): string {
+  const naira = kobo / 100n;
+  const k = (kobo % 100n).toString().padStart(2, "0");
+  return `${naira.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${k}`;
+}

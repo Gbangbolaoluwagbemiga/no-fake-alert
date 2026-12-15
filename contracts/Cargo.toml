@@ -1,0 +1,29 @@
+[workspace]
+resolver = "2"
+members = ["nfa-*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+repository = "https://github.com/Gbangbolaoluwagbemiga/no-fake-alert"
+
+[workspace.dependencies]
+soroban-sdk = "30.0.0"
+# Nethermind's UltraHonk verifier: v0.1.1 (OpenZeppelin-audited line) plus only the
+# Soroban SDK 30 bump. crates.io 0.1.1 still targets SDK 28. See docs/VERSIONS.md.
+ultrahonk_soroban_verifier = { git = "https://github.com/NethermindEth/rs-soroban-ultrahonk", rev = "84a8ced89bb9019a768166ad9d1e5fa4722bef5e" }
+
+[profile.release]
+opt-level = "z"
+overflow-checks = true
+debug = 0
+strip = "symbols"
+debug-assertions = false
+panic = "abort"
+codegen-units = 1
+lto = true
+
+[profile.release-with-logs]
+inherits = "release"
+debug-assertions = true

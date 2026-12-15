@@ -1,0 +1,3 @@
+[workspace]
+members = ["lib", "testbank_credit"]
+default-member = "testbank_credit"

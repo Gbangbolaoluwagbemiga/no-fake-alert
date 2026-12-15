@@ -1,0 +1,82 @@
+import { createHash, createPrivateKey, randomBytes, sign } from "node:crypto";
+import { koboToNaira } from "@nofakealert/bank-templates";
+import { parseMessage, relaxedBody, relaxedHeader, signedHeaderString, dkimSignatures } from "@nofakealert/prover";
+
+export const TESTBANK_DOMAIN = "testbank.nfa";
+export const TESTBANK_DKIM_DOMAIN = "alerts.testbank.nfa";
+export const TESTBANK_FROM = `TestBank Alerts <alerts@${TESTBANK_DOMAIN}>`;
+
+export interface CreditAlert {
+  /** The account holder's alert address (the merchant, for buy deals). */
+  to: string;
+  amountKobo: bigint;
+  /** Last 4 digits of the credited account. */
+  last4: string;
+  /** Payer's name as the bank prints it (uppercase). */
+  senderName: string;
+  /** What the payer typed as narration, e.g. the deal reference. */
+  narration: string;
+  date?: Date;
+}
+
+export interface SigningKey {
+  privateKeyPem: string;
+  selector: string;
+}
+
+/** RFC 5322 date in Lagos time (+0100), the way Nigerian banks stamp alerts. */
+export function rfc5322Date(d: Date): string {
+  const lagos = new Date(d.getTime() + 3600_000);
+  const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const p = (n: number) => n.toString().padStart(2, "0");
+  return `${days[lagos.getUTCDay()]}, ${p(lagos.getUTCDate())} ${months[lagos.getUTCMonth()]} ${lagos.getUTCFullYear()} ${p(lagos.getUTCHours())}:${p(lagos.getUTCMinutes())}:${p(lagos.getUTCSeconds())} +0100`;
+}
+
+export function creditSubject(a: CreditAlert): string {
+  if (!/^[0-9]{4}$/.test(a.last4)) throw new Error("last4 must be 4 digits");
+  if (!/^[A-Z .'-]{2,64}$/.test(a.senderName)) throw new Error("sender name must be 2-64 uppercase letters, spaces, . ' -");
+  if (/[\r\n]/.test(a.narration)) throw new Error("narration can't contain line breaks");
+  return `TestBank Credit: NGN ${koboToNaira(a.amountKobo)} to ****${a.last4} from ${a.senderName}; narr: ${a.narration}`;
+}
+
+/**
+ * Builds and DKIM-signs (rsa-sha256, relaxed/relaxed) a TESTBANK credit alert.
+ * The signature is real: anything that verifies DKIM (mailauth, Gmail, our circuit)
+ * accepts it against the TESTBANK public key, and editing one byte breaks it.
+ */
+export function signCreditAlert(a: CreditAlert, key: SigningKey): string {
+  const date = a.date ?? new Date();
+  const headers = [
+    `From: ${TESTBANK_FROM}`,
+    `To: ${a.to}`,
+    `Subject: ${creditSubject(a)}`,
+    `Date: ${rfc5322Date(date)}`,
+    `Message-ID: <${randomBytes(12).toString("hex")}@${TESTBANK_DKIM_DOMAIN}>`,
+    "MIME-Version: 1.0",
+    "Content-Type: text/plain; charset=utf-8",
+  ];
+  const body = [
+    "Dear Customer,",
+    "",
+    "TestBank Electronic Notification Service",
+    "",
+    `Credit of NGN ${koboToNaira(a.amountKobo)} to account ****${a.last4}.`,
+    `From: ${a.senderName}`,
+    `Narration: ${a.narration}`,
+    "",
+    "TestBank is a fictional bank used to test No Fake Alert. It holds no real money.",
+    "",
+  ].join("\r\n");
+  const bh = createHash("sha256").update(relaxedBody(body)).digest("base64");
+  const t = Math.floor(date.getTime() / 1000);
+  const dkimValue = `v=1; a=rsa-sha256; c=relaxed/relaxed; d=${TESTBANK_DKIM_DOMAIN}; s=${key.selector}; t=${t}; h=from:to:subject:date:message-id:mime-version:content-type; bh=${bh}; b=`;
+  const unsigned = [`DKIM-Signature: ${dkimValue}`, ...headers].join("\r\n") + "\r\n\r\n" + body;
+  const msg = parseMessage(unsigned);
+  const sig = dkimSignatures(msg)[0]!;
+  const { text } = signedHeaderString(msg, sig);
+  const b = sign("sha256", Buffer.from(text, "utf8"), createPrivateKey(key.privateKeyPem)).toString("base64");
+  return [`DKIM-Signature: ${dkimValue}${b}`, ...headers].join("\r\n") + "\r\n\r\n" + body;
+}
+
+export { relaxedHeader };
