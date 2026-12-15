@@ -1,0 +1,19 @@
+[package]
+name = "nfa-arbitration"
+description = "No Fake Alert arbitration: bonded disputes, randomly assigned arbiters, deadlines and reassignment."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+nfa-interface = { path = "../nfa-interface" }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
