@@ -1,0 +1,149 @@
+import { createHmac } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { Keypair } from "@stellar/stellar-sdk";
+import { basicNodeSigner } from "@stellar/stellar-sdk/contract";
+import type { CompiledCircuit } from "@noir-lang/noir_js";
+import { TESTBANK_CREDIT } from "@nofakealert/bank-templates";
+import { commitments } from "@nofakealert/prover";
+import { clients, reader, type AdView, type NfaNetwork } from "@nofakealert/sdk";
+import { Teller, nativeProver, rpcChain, sentHash } from "@nofakealert/teller";
+import type { AppEnv } from "./env";
+import { UNIT, type StellarOps } from "./stellar";
+
+/**
+ * The hosted demo desk: a TestBank merchant whose Teller runs on this server, so anyone
+ * can try the whole flow from a browser. A real merchant runs Teller on their own machine
+ * with only the scoped teller key; here both demo keys live in the server's env because
+ * the desk is a testnet demo of a fictional bank account. Documented in the README.
+ */
+export const DESK = {
+  name: "NFA DEMO DESK",
+  alertAddress: "desk@merchant.testbank.nfa",
+  bank: "TestBank",
+  accountNumber: "0012343456",
+  last4: 3456,
+  rateKobo: 160_000n, // ₦1,600 per USDC
+  minAmount: 1n * UNIT,
+  maxAmount: 100n * UNIT,
+  targetLiquidity: 250n * UNIT,
+  lowLiquidity: 80n * UNIT,
+  bondReserve: 20n * UNIT,
+};
+
+/** Salts derived from the merchant key: stable across restarts, never stored or logged. */
+function salt(secret: string, label: string) {
+  return BigInt("0x" + createHmac("sha256", secret).update(label).digest("hex").slice(0, 32));
+}
+
+const hex32 = (v: bigint) => Buffer.from(v.toString(16).padStart(64, "0"), "hex");
+
+export type Log = (msg: string, data?: Record<string, unknown>) => void;
+
+export async function startDesk(env: AppEnv, net: NfaNetwork, ops: StellarOps, log: Log) {
+  const merchant = Keypair.fromSecret(env.DEMO_MERCHANT_SECRET);
+  const tellerKp = Keypair.fromSecret(env.TELLER_SECRET);
+  const toSalt = salt(env.DEMO_MERCHANT_SECRET, "nfa-desk-to-salt");
+  const nameSalt = salt(env.DEMO_MERCHANT_SECRET, "nfa-desk-name-salt");
+  const read = reader(net);
+  const { escrow } = clients(net, { publicKey: merchant.publicKey(), ...basicNodeSigner(merchant, net.networkPassphrase) });
+
+  const state = { adId: null as number | null, ready: false, error: null as string | null };
+
+  const teller = new Teller(
+    {
+      template: TESTBANK_CREDIT,
+      circuitId: net.circuits.testbankCredit,
+      circuit: JSON.parse(readFileSync(env.CIRCUIT_PATH, "utf8")) as CompiledCircuit,
+      bankPublicKeyPem: readFileSync(env.BANK_KEY_PEM, "utf8"),
+      alertAddress: DESK.alertAddress,
+      salts: { to: toSalt, name: nameSalt },
+    },
+    rpcChain(net, merchant.publicKey(), env.TELLER_SECRET),
+    nativeProver(env.BB_PATH),
+    log,
+  );
+
+  async function findAd(): Promise<AdView | null> {
+    const ads = await read.ads();
+    return ads.reverse().find((a) => a.merchant === merchant.publicKey() && a.active && a.teller_signer === tellerKp.publicKey()) ?? null;
+  }
+
+  /** Keeps enough USDC in the merchant wallet, buying it on the testnet DEX when low. */
+  async function ensureUsdc(min: bigint) {
+    await ops.ensureUsdcTrustline(merchant);
+    let bal = await ops.usdcBalance(merchant.publicKey());
+    if (bal >= min) return bal;
+    const xlm = await ops.xlmBalance(merchant.publicKey());
+    const spend = Math.min(2_000, Math.floor(xlm - 50));
+    if (spend > 10) {
+      await ops.buyUsdc(merchant, spend, 1);
+      bal = await ops.usdcBalance(merchant.publicKey());
+      log("desk bought testnet USDC on the DEX", { usdc: Number(bal) / 1e7 });
+    }
+    return bal;
+  }
+
+  async function bootstrap() {
+    await ops.ensureFunded(merchant.publicKey());
+    await ops.ensureFunded(tellerKp.publicKey());
+    await ensureUsdc(DESK.targetLiquidity + DESK.bondReserve);
+    let ad = await findAd();
+    if (!ad) {
+      const tx = await escrow.create_ad({
+        merchant: merchant.publicKey(),
+        side: 0,
+        asset: net.contracts.usdc,
+        rate_kobo: DESK.rateKobo,
+        min_amount: DESK.minAmount,
+        max_amount: DESK.maxAmount,
+        recipient: {
+          bank_id: "TESTBANK",
+          email_hash: hex32(commitments.toAddress(DESK.alertAddress, toSalt)),
+          last4: DESK.last4,
+          name_hash: hex32(commitments.name(DESK.name, nameSalt)),
+        },
+        teller_signer: tellerKp.publicKey(),
+      });
+      const sent = await tx.signAndSend();
+      log("desk ad created", { tx: sentHash(sent) });
+      ad = await findAd();
+      if (!ad) throw new Error("ad not found after create_ad");
+      await (await escrow.deposit_bond_reserve({ ad_id: ad.id, amount: DESK.bondReserve })).signAndSend();
+    }
+    state.adId = ad.id;
+    await topUp();
+    state.ready = true;
+    state.error = null;
+  }
+
+  async function topUp() {
+    if (state.adId === null) return;
+    const ad = await read.ad(state.adId);
+    if (ad.liquidity >= DESK.lowLiquidity) return;
+    const want = DESK.targetLiquidity - ad.liquidity;
+    const bal = await ensureUsdc(want);
+    const amount = bal < want ? bal : want;
+    if (amount <= 0n) return;
+    const sent = await (await escrow.deposit_liquidity({ ad_id: state.adId, amount })).signAndSend();
+    log("desk liquidity topped up", { usdc: Number(amount) / 1e7, tx: sentHash(sent) });
+  }
+
+  const boot = async () => {
+    try { await bootstrap(); log("desk ready", { ad: state.adId, merchant: merchant.publicKey(), teller: tellerKp.publicKey() }); }
+    catch (e) { state.error = (e as Error).message.slice(0, 300); log("desk bootstrap failed; retrying in 60s", { error: state.error }); setTimeout(boot, 60_000); }
+  };
+  await boot();
+  teller.startHeartbeat(() => (state.adId === null ? [] : [state.adId]), env.HEARTBEAT_SECS);
+  setInterval(() => topUp().catch((e) => log("top-up failed", { error: String(e).slice(0, 200) })), 5 * 60_000);
+
+  return {
+    teller,
+    state,
+    merchant: merchant.publicKey(),
+    tellerAddress: tellerKp.publicKey(),
+    keypair: merchant,
+    topUp,
+  };
+}
+
+export type Desk = Awaited<ReturnType<typeof startDesk>>;

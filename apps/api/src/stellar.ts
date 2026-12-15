@@ -1,0 +1,78 @@
+import { Asset, BASE_FEE, Contract, Horizon, Keypair, Operation, TransactionBuilder, nativeToScVal, rpc } from "@stellar/stellar-sdk";
+import type { NfaNetwork } from "@nofakealert/sdk";
+
+/** Circle's testnet USDC (D-011). */
+export const USDC = new Asset("USDC", "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5");
+export const UNIT = 10_000_000n;
+
+export function stellarOps(net: NfaNetwork) {
+  const horizon = new Horizon.Server(net.horizonUrl);
+  const soroban = new rpc.Server(net.rpcUrl);
+
+  async function exists(pub: string) {
+    try { await horizon.loadAccount(pub); return true; } catch { return false; }
+  }
+
+  async function classic(kp: Keypair, ops: ReturnType<typeof Operation.payment>[]) {
+    const acct = await horizon.loadAccount(kp.publicKey());
+    const tx = new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: net.networkPassphrase }).setTimeout(60);
+    ops.forEach((o) => tx.addOperation(o));
+    const built = tx.build();
+    built.sign(kp);
+    const res = await horizon.submitTransaction(built);
+    return res.hash;
+  }
+
+  return {
+    horizon,
+    soroban,
+    exists,
+    /** Testnet only: creates and funds an account with friendbot if it doesn't exist. */
+    async ensureFunded(pub: string) {
+      if (await exists(pub)) return false;
+      const r = await fetch(`https://friendbot.stellar.org/?addr=${pub}`);
+      if (!r.ok && !(await exists(pub))) throw new Error(`friendbot failed: ${r.status}`);
+      return true;
+    },
+    async xlmBalance(pub: string) {
+      const a = await horizon.loadAccount(pub);
+      return Number(a.balances.find((b) => b.asset_type === "native")?.balance ?? 0);
+    },
+    async usdcBalance(pub: string): Promise<bigint> {
+      const a = await horizon.loadAccount(pub);
+      const b = a.balances.find((x) => "asset_code" in x && x.asset_code === "USDC" && x.asset_issuer === USDC.getIssuer());
+      return b ? BigInt(Math.round(Number(b.balance) * 1e7)) : -1n;
+    },
+    async ensureUsdcTrustline(kp: Keypair) {
+      const a = await horizon.loadAccount(kp.publicKey());
+      if (a.balances.some((x) => "asset_code" in x && x.asset_code === "USDC" && x.asset_issuer === USDC.getIssuer())) return null;
+      return classic(kp, [Operation.changeTrust({ asset: USDC })]);
+    },
+    /** Buys testnet USDC on the DEX with XLM (path payment to self). */
+    async buyUsdc(kp: Keypair, sendXlm: number, minUsdc: number) {
+      return classic(kp, [Operation.pathPaymentStrictSend({
+        sendAsset: Asset.native(), sendAmount: sendXlm.toFixed(7), destination: kp.publicKey(), destAsset: USDC, destMin: minUsdc.toFixed(7), path: [],
+      })]);
+    },
+    /** SAC transfer, which works for G- and C-addresses (passkey smart accounts need no trustline). */
+    async sacTransfer(kp: Keypair, token: string, to: string, amount: bigint) {
+      const acct = await soroban.getAccount(kp.publicKey());
+      const op = new Contract(token).call("transfer",
+        nativeToScVal(kp.publicKey(), { type: "address" }), nativeToScVal(to, { type: "address" }), nativeToScVal(amount, { type: "i128" }));
+      const tx = new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: net.networkPassphrase }).addOperation(op).setTimeout(60).build();
+      const prepared = await soroban.prepareTransaction(tx);
+      prepared.sign(kp);
+      const sent = await soroban.sendTransaction(prepared);
+      if (sent.status === "ERROR") throw new Error("transfer rejected by the network");
+      for (let i = 0; i < 30; i++) {
+        const r = await soroban.getTransaction(sent.hash);
+        if (r.status === "SUCCESS") return sent.hash;
+        if (r.status === "FAILED") throw new Error("transfer failed on-chain");
+        await new Promise((ok) => setTimeout(ok, 1000));
+      }
+      throw new Error("transfer not confirmed in time");
+    },
+  };
+}
+
+export type StellarOps = ReturnType<typeof stellarOps>;
