@@ -51,6 +51,8 @@ jobs:
           for c in testbank_credit testbank_debit; do
             diff <(jq -r .bytecode circuits/target/$c.json) <(jq -r .bytecode apps/web/public/circuits/$c.json)
           done
+          # and the TestBank public key the browser checks DKIM against (a fresh clone must have it)
+          diff fixtures/testbank/keys/nfa2026.public.pem apps/web/public/circuits/testbank-nfa2026.pem
       - uses: actions/upload-artifact@v4
         with:
           name: circuits-target

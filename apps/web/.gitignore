@@ -23,6 +23,8 @@
 # misc
 .DS_Store
 *.pem
+# TestBank's public key for the in-browser DKIM check (not a secret)
+!public/circuits/testbank-nfa2026.pem
 
 # debug
 npm-debug.log*
