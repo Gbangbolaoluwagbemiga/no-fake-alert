@@ -55,6 +55,15 @@ export interface FundInfo {
   school: { address: string; name: string; bank: string; accountNumber: string; alertAddress: string };
 }
 
+/** The demo desk paying a sell deal: TestBank transfer, then its debit proof on-chain. */
+export interface SellJob {
+  outcome: "waiting" | "running" | "paid" | "failed" | "finalized";
+  steps: Array<{ at: number; text: string; tx?: string }>;
+  /** The TestBank credit alert in the seller's demo inbox. */
+  creditEml: string | null;
+  error: string | null;
+}
+
 export const api = {
   fund: () => call<FundInfo>("/fund"),
   fundDonate: (pledgeId: string) => call<{ tx: string; matched: string; proveMs: number }>("/fund/donate", { method: "POST", body: JSON.stringify({ pledgeId }) }),
@@ -76,8 +85,17 @@ export const api = {
   rule: (dealId: string, winner: "payer" | "locker") => call<{ tx: string }>("/arbiter/rule", { method: "POST", body: JSON.stringify({ dealId, winner }) }),
   events: (q: { dealId?: string; contract?: string; topic?: string; limit?: number }) =>
     call<{ events: Array<{ id: string; ledger: number; tx: string; contract: string; topic: string; dealId: string | null; value: Record<string, unknown>; at: string }> }>(`/events?${new URLSearchParams(Object.entries(q).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)]))}`),
+  rate: () => call<{ source: string; url: string; date: string; centralKobo: number; indicative: true }>("/rate"),
+  sell: () => call<{ ready: boolean; adId: number | null; error: string | null; rateKobo: string; payerLast4: string; inboxDomain: string }>("/sell"),
+  sellJob: (dealId: string) => call<SellJob>(`/sell/${dealId}`),
+  sellNudge: (dealId: string) => call<{ ok: boolean }>(`/sell/${dealId}/nudge`, { method: "POST" }),
   offchain: () => call<{ forgedBlocked: number; released: number; held: number; proofs: number; avgProveMs: number | null; note: string }>("/stats/offchain"),
 };
+
+/** Indicative naira rate (CBN official). Display only; null when unavailable. */
+export function useRate() {
+  return useQuery({ queryKey: ["rate"], queryFn: () => api.rate().catch(() => null), staleTime: 30 * 60_000, retry: 0 });
+}
 
 export function useDesk() {
   return useQuery({ queryKey: ["desk"], queryFn: api.desk, refetchInterval: 30_000, retry: 1 });

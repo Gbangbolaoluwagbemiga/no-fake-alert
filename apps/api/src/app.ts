@@ -12,6 +12,8 @@ import { clients, findDealEvent } from "@nofakealert/sdk";
 import type { Job } from "@nofakealert/teller";
 import { DESK, type Desk } from "./desk";
 import type { Fund } from "./fund";
+import { SELL, type SellDesk } from "./sell";
+import type { RateService } from "./rate";
 import type { Kyc } from "./kyc";
 import { limiter } from "./ratelimit";
 import type { Store } from "./store";
@@ -27,6 +29,8 @@ export interface Deps {
   relayer?: { addresses: string[]; handle(body: unknown, ip: string): Promise<{ status: number; json: Record<string, unknown> }> };
   net: NfaNetwork;
   desk: Desk;
+  sell?: SellDesk;
+  rate?: RateService;
   fund?: Fund;
   kyc?: Kyc;
   store: Store;
@@ -35,7 +39,7 @@ export interface Deps {
   faucetUsdc: number;
 }
 
-export function buildApp({ net, desk, fund, kyc, store, ops, corsOrigins, faucetUsdc, relayer, indexer }: Deps) {
+export function buildApp({ net, desk, sell, rate, fund, kyc, store, ops, corsOrigins, faucetUsdc, relayer, indexer }: Deps) {
   const app = new Hono();
   const read = reader(net);
   const bankKey = loadOrCreateKey();
@@ -57,7 +61,7 @@ export function buildApp({ net, desk, fund, kyc, store, ops, corsOrigins, faucet
   app.use("*", cors({ origin: (o) => (corsOrigins.includes(o) || corsOrigins.includes("*") ? o : null), allowMethods: ["GET", "POST"] }));
   app.onError((e, c) => c.json({ error: humanError(e) }, 500));
 
-  app.get("/healthz", (c) => c.json({ ok: true, desk: { ready: desk.state.ready, adId: desk.state.adId, error: desk.state.error }, indexer: indexer ?? null }));
+  app.get("/healthz", (c) => c.json({ ok: true, desk: { ready: desk.state.ready, adId: desk.state.adId, error: desk.state.error }, sell: sell ? { ready: sell.state.ready, adId: sell.state.adId, error: sell.state.error } : null, indexer: indexer ?? null }));
 
   /** Public facts about the demo desk: what a taker needs to pay it. */
   app.get("/desk", (c) =>
@@ -241,8 +245,7 @@ export function buildApp({ net, desk, fund, kyc, store, ops, corsOrigins, faucet
     if (d.arbiter !== desk.arbiter.publicKey()) return c.json({ error: "This dispute isn't assigned to the demo arbiter." }, 403);
     const { arbitration } = clients(net, { publicKey: desk.arbiter.publicKey(), ...basicNodeSigner(desk.arbiter, net.networkPassphrase) });
     try {
-      const tx = await arbitration.rule({ deal_id: b.data.dealId, winner: b.data.winner === "payer" ? 0 : 1 });
-      const sent = await ops.serial(desk.arbiter.publicKey(), () => tx.signAndSend());
+      const sent = await ops.submit(desk.arbiter.publicKey(), () => arbitration.rule({ deal_id: b.data.dealId, winner: b.data.winner === "payer" ? 0 : 1 }));
       void store.incr(`rulings.${b.data.winner}`);
       return c.json({ tx: sentHash(sent) });
     } catch (e) {
@@ -273,6 +276,37 @@ export function buildApp({ net, desk, fund, kyc, store, ops, corsOrigins, faucet
   });
 
   /** Naira Match Fund demo (contracts/nfa-match-fund): the live campaign and the demo school's bank details. */
+  /** Indicative naira rate (CBN official), display only and never used on-chain. */
+  app.get("/rate", (c) => {
+    const r = rate?.get();
+    return r ? c.json({ ...r, indicative: true }) : c.json({ error: "The indicative rate isn't available right now." }, 503);
+  });
+
+  /** The desk's buy-USDC side: what a seller needs to know before locking USDC. */
+  app.get("/sell", (c) => (sell ? c.json({ ready: sell.state.ready, adId: sell.state.adId, error: sell.state.error, rateKobo: SELL.rateKobo.toString(), payerLast4: SELL.payerLast4, inboxDomain: "user.testbank.nfa" }) : c.json({ error: "The sell desk isn't running here." }, 503)));
+
+  /**
+   * Progress of the desk paying a sell deal, plus the TestBank credit alert sent to the
+   * seller's demo inbox. It is fictional TestBank mail (public test key, D-006); proving it
+   * also needs the seller's own salt, which never leaves their browser.
+   */
+  app.get("/sell/:id", (c) => {
+    if (!sell) return c.json({ error: "The sell desk isn't running here." }, 503);
+    const id = c.req.param("id");
+    if (!/^\d+$/.test(id)) return c.json({ error: "bad deal id" }, 400);
+    const j = sell.job(id);
+    return c.json(j ? { outcome: j.outcome, steps: j.steps, creditEml: j.creditEml ?? null, error: j.error ?? null } : { outcome: "waiting", steps: [], creditEml: null, error: null });
+  });
+
+  const nudgeLimit = limiter(60, 60 * 60_000);
+  /** Asks the desk to pay now rather than at its next poll. Idempotent: a deal is paid once. */
+  app.post("/sell/:id/nudge", async (c) => {
+    if (!sell) return c.json({ error: "The sell desk isn't running here." }, 503);
+    if (!nudgeLimit(ip(c)).ok) return c.json({ error: "Too many requests." }, 429);
+    void sell.nudge().catch(() => undefined);
+    return c.json({ ok: true });
+  });
+
   app.get("/fund", (c) => (fund ? c.json(fund.info()) : c.json({ error: "The match fund demo isn't running here." }, 503)));
 
   /**

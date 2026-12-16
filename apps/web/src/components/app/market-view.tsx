@@ -14,10 +14,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ConnectButton } from "@/components/app/connect-button";
-import { chain, useAds } from "@/lib/chain";
-import { useDesk } from "@/lib/api";
+import { chain, useAds, usdcBalance } from "@/lib/chain";
+import { api, useDesk, useRate } from "@/lib/api";
 import { useWallet } from "@/lib/wallet";
 import { takeAd } from "@/lib/actions";
+import { sellerProfile, sellerRecipient } from "@/lib/seller";
 import { cn } from "@/lib/utils";
 
 function useMerchantInfo(merchants: string[]) {
@@ -41,13 +42,17 @@ function useMerchantInfo(merchants: string[]) {
 export function MarketView() {
   const ads = useAds();
   const desk = useDesk();
+  const rate = useRate();
   const [q, setQ] = useState("");
   // Default: only merchants whose Teller proved it's running recently. An ad whose Teller is
   // offline (e.g. a laptop that ran `docker compose` and was shut) can't auto-release.
   const [showOffline, setShowOffline] = useState(false);
   const [buying, setBuying] = useState<AdView | null>(null);
+  const [selling, setSelling] = useState<AdView | null>(null);
+  // 0 = the user buys USDC (merchant's liquidity is locked); 1 = the user sells USDC (they lock it, the merchant pays naira).
+  const [side, setSide] = useState<0 | 1>(0);
 
-  const active = useMemo(() => (ads.data ?? []).filter((a) => a.active && a.side === 0 && a.liquidity >= a.min_amount), [ads.data]);
+  const active = useMemo(() => (ads.data ?? []).filter((a) => a.active && a.side === side && (side === 1 || a.liquidity >= a.min_amount)), [ads.data, side]);
   const merchants = useMemo(() => [...new Set(active.map((a) => a.merchant))].sort(), [active]);
   const info = useMerchantInfo(merchants);
 
@@ -63,10 +68,20 @@ export function MarketView() {
         <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
           <div>
             <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-verified">Market · testnet</p>
-            <h1 className="font-display text-4xl font-semibold sm:text-5xl">Buy USDC. Pay naira. Get proof.</h1>
+            <h1 className="font-display text-4xl font-semibold sm:text-5xl">{side === 0 ? "Buy USDC. Pay naira. Get proof." : "Sell USDC. Get naira. Keep control."}</h1>
             <p className="mt-3 max-w-2xl text-muted-foreground">
-              Every ad is backed by USDC already locked in the escrow. You send naira; the merchant&apos;s bank alert is proven on Stellar and the USDC is released to you. Nobody can fake it.
+              {side === 0
+                ? "Every ad is backed by USDC already locked in the escrow. You send naira; the merchant's bank alert is proven on Stellar and the USDC is released to you. Nobody can fake it."
+                : "You lock USDC in the escrow; the merchant pays naira to your account and must prove the debit on-chain. You release when the money lands. If you say it didn't, the merchant has to win before an arbiter."}
             </p>
+            <div role="tablist" aria-label="Direction" className="mt-5 inline-flex rounded-full border bg-card/70 p-1">
+              {(["Buy USDC", "Sell USDC"] as const).map((label, i) => (
+                <button key={label} role="tab" aria-selected={side === i} onClick={() => setSide(i as 0 | 1)}
+                  className={cn("rounded-full px-4 py-1.5 text-sm font-medium transition-colors", side === i ? "bg-verified text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
           <div className="flex gap-2">
             <div className="relative">
@@ -76,6 +91,13 @@ export function MarketView() {
             <Button variant={showOffline ? "default" : "outline"} onClick={() => setShowOffline((v) => !v)} className="gap-2" aria-pressed={showOffline}><Bot /> {showOffline ? "Showing offline Tellers" : "Live Tellers only"}</Button>
           </div>
         </div>
+
+        {rate.data && (
+          <p className="mt-6 text-xs text-muted-foreground">
+            Indicative only: CBN official rate <span className="font-medium text-foreground">{formatNaira(BigInt(rate.data.centralKobo))}</span> per US dollar ({rate.data.date}),{" "}
+            <a className="underline hover:text-foreground" href={rate.data.url} target="_blank" rel="noreferrer">Central Bank of Nigeria</a>. Not a quote, and never used on-chain.
+          </p>
+        )}
 
         <div className="mt-10 grid gap-4">
           {ads.isLoading && Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-36 rounded-3xl" />)}
@@ -117,10 +139,13 @@ export function MarketView() {
                         </div>
                       </div>
                     </div>
-                    <Stat label="Rate" value={<><span className="text-naira">{formatNaira(ad.rate_kobo)}</span><span className="text-xs text-muted-foreground"> / USDC</span></>} />
-                    <Stat label="Available" value={`${formatAsset(ad.liquidity)} USDC`} />
+                    <Stat label="Rate" value={<><span className="text-naira">{formatNaira(ad.rate_kobo)}</span><span className="text-xs text-muted-foreground"> / USDC</span></>}
+                      sub={rate.data ? `${vsOfficial(ad.rate_kobo, rate.data.centralKobo)} vs official` : undefined} />
+                    {side === 0 ? <Stat label="Available" value={`${formatAsset(ad.liquidity)} USDC`} /> : <Stat label="Pays with" value="Debit proof" sub="Classic protection" />}
                     <Stat label="Limits" value={`${formatAsset(ad.min_amount).replace(/\.00$/, "")}–${formatAsset(ad.max_amount).replace(/\.00$/, "")} USDC`} sub={`Bank: ${ad.recipient.bank_id}`} />
-                    <Button size="lg" className="gap-2" onClick={() => setBuying(ad)}>Buy <ArrowRight /></Button>
+                    {side === 0
+                      ? <Button size="lg" className="gap-2" onClick={() => setBuying(ad)}>Buy <ArrowRight /></Button>
+                      : <Button size="lg" variant="outline" className="gap-2 border-naira/40" onClick={() => setSelling(ad)}>Sell <ArrowRight /></Button>}
                   </div>
                 </motion.div>
               );
@@ -143,8 +168,15 @@ export function MarketView() {
         </div>
       </div>
       <BuyDialog ad={buying} onClose={() => setBuying(null)} isDesk={buying?.merchant === desk.data?.merchant} />
+      <SellDialog ad={selling} onClose={() => setSelling(null)} isDesk={selling?.merchant === desk.data?.merchant} />
     </div>
   );
+}
+
+/** How far an ad's rate is from the official rate, e.g. "+14.2%". USDC is treated as one US dollar. */
+function vsOfficial(rateKobo: bigint, officialKobo: number) {
+  const pct = (Number(rateKobo) / officialKobo - 1) * 100;
+  return `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%`;
 }
 
 function Stat({ label, value, sub }: { label: string; value: React.ReactNode; sub?: string }) {
@@ -223,6 +255,101 @@ function BuyDialog({ ad, onClose, isDesk }: { ad: AdView | null; onClose: () => 
             ) : (
               <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed p-4 text-center text-sm text-muted-foreground">
                 Sign in with a passkey to open a deal. No seed phrase, no XLM.
+                <ConnectButton size="default" />
+              </div>
+            )}
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function SellDialog({ ad, onClose, isDesk }: { ad: AdView | null; onClose: () => void; isDesk: boolean }) {
+  const w = useWallet();
+  const router = useRouter();
+  const [amount, setAmount] = useState("5");
+  const [busy, setBusy] = useState(false);
+  const profile = w.address && typeof window !== "undefined" ? sellerProfile(w.address) : null;
+  const bal = useQuery({ queryKey: ["usdc", w.address], queryFn: () => usdcBalance(w.address!), enabled: !!w.address && !!ad, refetchInterval: 8_000 });
+  const [funding, setFunding] = useState(false);
+  const faucet = async () => {
+    if (!w.address) return;
+    setFunding(true);
+    try { const r = await api.faucet(w.address); toast.success(`${r.usdc} test USDC sent to your wallet`); await bal.refetch(); }
+    catch (e) { toast.error((e as Error).message); }
+    finally { setFunding(false); }
+  };
+
+  let parsed: bigint | null = null;
+  let err: string | null = null;
+  try { parsed = parseAsset(amount); } catch (e) { err = (e as Error).message; }
+  if (ad && parsed !== null && (parsed < ad.min_amount || parsed > ad.max_amount)) err = `Between ${formatAsset(ad.min_amount)} and ${formatAsset(ad.max_amount)} USDC`;
+  else if (parsed !== null && bal.data !== undefined && parsed > bal.data) err = `Your wallet has ${formatAsset(bal.data)} USDC`;
+  const naira = ad && parsed ? nairaFor(parsed, ad.rate_kobo) : null;
+
+  const go = async () => {
+    if (!ad || !parsed || !w.address) return;
+    setBusy(true);
+    const t = toast.loading("Confirm with your passkey…");
+    try {
+      const { recipient } = await sellerRecipient(w.address);
+      const { dealId, hash } = await takeAd(w.submit as never, ad.id, w.address, parsed, recipient);
+      toast.success("Deal opened. Your USDC is locked until you release it.", { id: t, action: { label: "View tx", onClick: () => window.open(`https://stellar.expert/explorer/testnet/tx/${hash}`, "_blank") } });
+      router.push(`/deal/${dealId}`);
+    } catch (e) {
+      toast.error((e as Error).message, { id: t });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog open={!!ad} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="font-display text-2xl">Sell USDC</DialogTitle>
+          <DialogDescription>
+            {isDesk ? "To the NFA Demo Desk. It pays your TestBank demo account: no real money." : "The merchant pays naira to your account and proves the debit on-chain."}
+          </DialogDescription>
+        </DialogHeader>
+        {ad && (
+          <div className="space-y-4">
+            <div className="rounded-2xl border bg-background/60 p-4">
+              <label className="text-xs text-muted-foreground" htmlFor="sell-amt">You lock</label>
+              <div className="flex items-center gap-2">
+                <input id="sell-amt" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} autoFocus
+                  className="w-full bg-transparent font-display text-4xl font-semibold tabular outline-none" />
+                <span className="font-display text-xl text-verified">USDC</span>
+              </div>
+              {err && <p className="mt-1 text-xs text-forged">{err}</p>}
+              {w.status === "connected" && (
+                <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
+                  <span>In your wallet: <span className="tabular">{bal.data !== undefined ? `${formatAsset(bal.data)} USDC` : "…"}</span></span>
+                  <button type="button" className="font-medium text-verified hover:underline disabled:opacity-50" disabled={funding} onClick={faucet}>{funding ? "Sending…" : "Get test USDC"}</button>
+                </div>
+              )}
+            </div>
+            <div className="flex items-center justify-between rounded-2xl border border-naira/25 bg-naira/5 p-4">
+              <div>
+                <p className="text-xs text-muted-foreground">You receive about</p>
+                <p className="font-display text-2xl font-semibold tabular text-naira">{naira !== null && !err ? formatNaira(naira) : "–"}</p>
+              </div>
+              <p className="max-w-[48%] text-right text-[11px] leading-snug text-muted-foreground">Plus a unique ₦1–₦999 the contract adds so the payment matches your deal exactly.</p>
+            </div>
+            {profile && (
+              <div className="rounded-2xl border p-4 text-xs text-muted-foreground">
+                <p className="font-medium text-foreground">Paid to your TestBank demo account ****{profile.last4}</p>
+                <p className="mt-1">Alerts go to <span className="font-mono">{profile.inbox}</span>. Only a salted hash of it goes on-chain; the salt stays in this browser.</p>
+              </div>
+            )}
+            {w.status === "connected" ? (
+              <Button size="lg" className="w-full gap-2" disabled={!!err || busy} onClick={go}>
+                {busy ? <Loader2 className="animate-spin" /> : <ShieldCheck />} Lock USDC and open deal
+              </Button>
+            ) : (
+              <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed p-4 text-center text-sm text-muted-foreground">
+                Sign in with a passkey to sell. No seed phrase, no XLM.
                 <ConnectButton size="default" />
               </div>
             )}

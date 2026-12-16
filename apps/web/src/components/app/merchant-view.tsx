@@ -14,7 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ConnectButton } from "@/components/app/connect-button";
 import { CopyButton } from "@/components/app/copy";
-import { chain, useAds } from "@/lib/chain";
+import { chain, useAds, usdcBalance } from "@/lib/chain";
 import { api } from "@/lib/api";
 import { writer } from "@/lib/actions";
 import { useWallet } from "@/lib/wallet";
@@ -42,14 +42,6 @@ function useProfile(address: string | null) {
   return [state.address === address ? state.p : null, save] as const;
 }
 
-async function usdcBalance(addr: string) {
-  const { Contract, nativeToScVal, rpc, scValToNative, TransactionBuilder, Account } = await import("@stellar/stellar-sdk");
-  const server = new rpc.Server(NET.rpcUrl);
-  const tx = new TransactionBuilder(new Account("GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF", "0"), { fee: "100", networkPassphrase: NET.networkPassphrase })
-    .addOperation(new Contract(NET.contracts.usdc).call("balance", nativeToScVal(addr, { type: "address" }))).setTimeout(30).build();
-  const sim = await server.simulateTransaction(tx);
-  return rpc.Api.isSimulationSuccess(sim) && sim.result ? BigInt(scValToNative(sim.result.retval)) : 0n;
-}
 
 const hex32 = (v: bigint) => Buffer.from(v.toString(16).padStart(64, "0"), "hex");
 

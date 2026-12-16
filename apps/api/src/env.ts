@@ -18,6 +18,7 @@ const Env = z.object({
   TELLER_SECRET: secret("TELLER_SECRET"),
   DATABASE_URL: z.string().optional(),
   CIRCUIT_PATH: z.string().default(join(root, "circuits/target/testbank_credit.json")),
+  DEBIT_CIRCUIT_PATH: z.string().default(join(root, "circuits/target/testbank_debit.json")),
   BANK_KEY_PEM: z.string().default(join(root, "fixtures/testbank/keys/nfa2026.public.pem")),
   BB_PATH: z.string().optional(),
   HEARTBEAT_SECS: z.coerce.number().default(600),

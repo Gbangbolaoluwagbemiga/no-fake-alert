@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { CopyButton } from "@/components/app/copy";
 import { useDeal, useReleaseTx } from "@/lib/chain";
 import { ProtectionPanel } from "@/components/app/protection-panel";
+import { SellDeal } from "@/components/app/sell-deal";
 import { api, useDealJobs, useDesk, type JobStep, type TellerJob } from "@/lib/api";
 import { useWallet } from "@/lib/wallet";
 import { NET } from "@/lib/config";
@@ -77,11 +78,20 @@ export function DealView({ id }: { id: string }) {
           <span className="text-muted-foreground">/</span>
           <h1 className="font-display text-3xl font-semibold sm:text-4xl">Deal #{id}</h1>
           {state && <StateBadge state={state} />}
-          {d && w.address === d.payer && <Badge variant="outline">You&apos;re the buyer</Badge>}
+          {d && d.side === 0 && w.address === d.payer && <Badge variant="outline">You&apos;re the buyer</Badge>}
+          {d && d.side === 1 && w.address === d.locker && <Badge variant="outline">You&apos;re the seller</Badge>}
         </div>
 
         {!d ? (
           <div className="grid gap-6 lg:grid-cols-[1fr_1.1fr]"><Skeleton className="h-[480px] rounded-3xl" /><Skeleton className="h-[480px] rounded-3xl" /></div>
+        ) : d.side === 1 ? (
+          <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
+            <SellDeal deal={d} isDesk={isDesk} />
+            <div className="space-y-6">
+              {d.state >= 2 && <ProtectionPanel deal={d} />}
+              <DealFacts d={d} />
+            </div>
+          </div>
         ) : (
           <div className="grid gap-6 lg:grid-cols-[1fr_1.1fr]">
             {/* Left: what to pay, or the outcome */}
@@ -200,7 +210,7 @@ function DealFacts({ d }: { d: NonNullable<ReturnType<typeof useDeal>["data"]> }
   const facts: Array<[string, React.ReactNode]> = [
     ["Escrow", <a key="e" className="font-mono hover:text-foreground" href={`${NET.explorer}/contract/${NET.contracts.escrow}`} target="_blank" rel="noreferrer">{shortAddress(NET.contracts.escrow, 6)}</a>],
     ["Merchant", <span key="m" className="font-mono">{shortAddress(d.merchant, 6)}</span>],
-    ["Buyer", <span key="b" className="font-mono">{shortAddress(d.payer, 6)}</span>],
+    [d.side === 1 ? "Seller" : "Buyer", <span key="b" className="font-mono">{shortAddress(d.side === 1 ? d.locker : d.payer, 6)}</span>],
     ["Protection", d.protection_mode === 0 ? "Teller (auto-flag, liveness-gated default)" : "Classic"],
     ["Opened", new Date(Number(d.created_at) * 1000).toLocaleString()],
   ];

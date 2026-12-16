@@ -83,3 +83,13 @@ export function useReleaseTx(deal: DealView | undefined, known: string | null | 
   });
   return known ?? q.data ?? null;
 }
+
+/** USDC balance of any address (C-addresses included), read by simulation: no account or fee needed. */
+export async function usdcBalance(addr: string) {
+  const { Contract, nativeToScVal, rpc, scValToNative, TransactionBuilder, Account } = await import("@stellar/stellar-sdk");
+  const server = new rpc.Server(NET.rpcUrl);
+  const tx = new TransactionBuilder(new Account("GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF", "0"), { fee: "100", networkPassphrase: NET.networkPassphrase })
+    .addOperation(new Contract(NET.contracts.usdc).call("balance", nativeToScVal(addr, { type: "address" }))).setTimeout(30).build();
+  const sim = await server.simulateTransaction(tx);
+  return rpc.Api.isSimulationSuccess(sim) && sim.result ? BigInt(scValToNative(sim.result.retval)) : 0n;
+}
