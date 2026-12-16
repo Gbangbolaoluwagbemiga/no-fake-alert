@@ -1,0 +1,21 @@
+{
+  "name": "@nofakealert/template-kit",
+  "version": "0.1.0",
+  "description": "nfa template test <file.eml>: checks whether a bank's alert email can be proven by No Fake Alert. Runs locally; the email never leaves your machine.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "bin": { "nfa": "./src/cli.ts" },
+  "scripts": {
+    "nfa": "tsx src/cli.ts",
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@nofakealert/bank-templates": "workspace:*",
+    "@nofakealert/prover": "workspace:*"
+  },
+  "devDependencies": {
+    "@nofakealert/testbank": "workspace:*"
+  }
+}
