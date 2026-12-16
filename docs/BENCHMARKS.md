@@ -18,7 +18,15 @@ Machine for native timings: the owner's Mac (Apple Silicon), bb 0.87.0, nargo 1.
 | Proof size | 14,592 bytes | |
 | Verification key | 1,760 bytes | |
 
-Browser proving (bb.js in a Web Worker): **not measured yet** (phase 5).
+Other provers, same circuit and same proof bytes format (all accepted by the deployed verifier):
+
+| Prover | Time | Where |
+|---|---|---|
+| bb.js 0.87 in a browser Web Worker, 8 threads (cross-origin isolated) | 13.8 s total (load + witness + proof) | headless Chromium on the owner's Mac, `/testbank`, e2e `T20` |
+| bb.js 0.87 in Node, 8 threads | witness 1.3 s + proof 8.4 s | owner's Mac (fallback path for Teller) |
+| native `bb` 0.87 in the Railway container | witness 1.5 s + proof 3.9–5.8 s | hosted desk, deals 8–10 |
+
+Peak browser memory: not measured yet.
 
 ## On-chain verification (Soroban)
 
@@ -36,13 +44,13 @@ Test environment (`soroban-sdk` 30 test host, same metering as the network):
 | `release_with_proof` (real UltraHonk proof, 14 public outputs, USDC transfer) | 3,565,161 stroops (0.357 XLM) | `21fb234cde1a2fc02e028ae9553ea132a64268d39969aaf7fc326f69edbecb87` |
 | `take_ad` (creates the deal and its persistent entries, so most of the fee is rent) | 8,378,683 stroops (0.838 XLM) | `001da315d09bdbc80136cf3a2a597c012472834d7b1a0357402916b54b2b0ac5` |
 
-Alert to release in the scripted E2E: **19 s**, including witness generation (1.4 s), native proving (2.3 s) and two RPC round trips (`pnpm --filter @nofakealert/scripts e2e:testnet`).
+Alert to release on the hosted desk (Railway, native bb): **8.5 s** (deal 8). Alert to release in the scripted E2E: **19 s**, including witness generation (1.4 s), native proving (2.3 s) and two RPC round trips (`pnpm --filter @nofakealert/scripts e2e:testnet`).
 
 ## Contract sizes (release wasm, `stellar contract build`)
 
 | Contract | Bytes |
 |---|---|
-| nfa_escrow | 40,829 |
+| nfa_escrow | 41,149 |
 | nfa_verifier | 33,406 |
 | nfa_arbitration | 13,910 |
 | nfa_registry | 10,432 |

@@ -43,6 +43,27 @@ Run with `pnpm --filter @nofakealert/scripts e2e:testnet` on 2026-12-15. Fresh t
 | `take_ad` 31.25 USDC → deal 1, contract-chosen amount ₦50,190.00, ref NFA-KKMMZG | `978d99bb2a7a3ebb5fd5c96894e4d844ac53b252f980597add95ea6384370c80` |
 | `release_with_proof` → deal Released, buyer +31.25 USDC, 19 s after the alert was signed | `21fb234cde1a2fc02e028ae9553ea132a64268d39969aaf7fc326f69edbecb87` |
 
+## Hosted demo desk (Railway) and browser e2e
+
+The desk is a TestBank merchant whose Teller runs in the API on Railway (`apps/api`). It provisioned itself on testnet:
+
+| Step | Tx |
+|---|---|
+| Desk `create_ad` (ad 2, Teller mode, ₦1,600/USDC) | `a48817756276bc118a38200d4ce0cc9267f2a3a9d3796e7c268be99fa39f1bc3` |
+| Desk `deposit_liquidity` 250 USDC | `7e1d8a0a56dad16cc5d0eedb0b31dcf223fb3b96a78c8c0e67d52e0d3e2a40d4` |
+| Teller `heartbeat` from Railway | `8e759f572ab5fd79397dea8b91c1622cc23f473844fe4729d3cda7668ba798de` |
+
+Releases by the hosted Teller, each preceded in the e2e by a forged alert that was rejected at the DKIM check and never submitted:
+
+| Deal | Release tx | Alert → release |
+|---|---|---|
+| 2 (local API run) | `87bdc652e680d29534cd05e394f9704d93ee6cb814232be278ed3e715f26ce81` | 7.1 s |
+| 8 | `ac4f99f38d22c5864faa26a8b2184cecce26868390c94a3c961b172e25c90a06` | 8.5 s |
+| 9 | `7c3e482b40b2a3a6f6d1353b794a8832864c3df0f3291ccd58aa1d7b05103341` | – |
+| 10 | `68f5497c529d40108502de27fdce31206edda446d73fe9d8f30ca883fa1fe588` | – |
+
+The Playwright suite (`apps/web/e2e`, run against https://no-fake-alert.vercel.app) also creates passkey smart accounts through our relayer, opens deals with them, and releases a merchant's deal with a proof generated in the browser. Every run produces fresh transactions; they show up on the escrow's page on stellar.expert.
+
 ## Real bank proof
 
 Not yet. It waits on Gate 0 (the owner checks real GTBank/Opay alert headers). When it exists, only the transaction hash and public outputs go here.

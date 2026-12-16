@@ -59,3 +59,22 @@ Every non-obvious choice, with the date, the options considered and why. Newest 
 - **Options:** (a) pick the offset off-chain and pass it in, which gives the taker control of the amount; (b) reseed the PRNG from deal-specific data, so simulation and execution draw the same numbers; (c) commit-reveal across two transactions.
 - **Chosen:** (b). `seed_for_deal` hashes `"nfa-deal" ‖ deal_id ‖ ad_id ‖ taker` with SHA-256 and seeds the PRNG with it before `unique_amount` and the reference are drawn. The offset only has to be unpredictable enough to avoid collisions with other open deals (16 retries, then `NoFreeAmount`); it is not a security secret, since the payer sees it anyway. A taker could grind addresses to influence the offset, but gains nothing: any amount is still checked against the uniqueness index and the proof must match it exactly.
 - **Test:** `deal_amount_is_independent_of_host_prng_seed` sets two different base PRNG seeds and asserts the same deal gets the same amount and reference. It fails on the old code. On testnet the fixed escrow's `take_ad` succeeded (tx `978d99bb…0c80`) and the deal released with a real proof (`docs/EVIDENCE.md`).
+
+## D-015 Our own fee relayer instead of SDF's public proxy (2026-12-16)
+- Passkey smart accounts need someone to pay fees. SDF's testnet relayer proxy rejects requests from our origin (CORS allowlist), so `apps/api` exposes `/relayer`, speaking Smart Account Kit's `{ func, auth }` protocol.
+- The relayer can't change what was authorised (the passkey signatures cover the call), so the risk is its own XLM and spam (T22). Defences: only escrow/arbitration user functions and smart-wallet deploys of the audited stellar-accounts v0.8.0 WASM; never token transfers or admin calls; per-IP, per-account and per-deal limits; a 2 XLM fee cap; one submission at a time. Tests: `apps/api/test/relayer.test.ts`.
+- Its key is derived from the desk key with HMAC, so there is one fewer secret to manage. Testnet only.
+
+## D-016 A hosted demo desk with its own Teller (2026-12-16)
+- Judges can't run Teller against a Nigerian inbox, so the API hosts one TestBank merchant ("NFA Demo Desk") and its Teller. TestBank "transfers" email the desk a signed alert, which goes through exactly the same pipeline a merchant runs locally.
+- Trade-off, stated in the README: the demo desk's merchant and Teller keys live in Railway env vars (never logged). A real merchant runs Teller locally with only the scoped teller key. The desk provisions itself (friendbot, DEX-bought USDC, ad, bond, liquidity), refunds its expired deals and tops up liquidity.
+
+## D-017 Bundler module resolution for the TypeScript workspace (2026-12-16)
+- Next.js (Turbopack) can't map `./x.js` specifiers to `.ts` sources in workspace packages. Everything runs through tsx, vitest or a bundler, so `tsconfig.base.json` uses `module: ESNext` and `moduleResolution: Bundler`, and imports are extensionless.
+
+## D-018 Teller falls back to bb.js when the native prover fails (2026-12-16)
+- On Railway, `bb` failed at first (it shells out to `jq` while fetching its CRS). The cause was fixed by installing `jq` in the image. Teller also now falls back to bb.js (WASM, same proof bytes, about 10 s), and logs the native error, so a deployment quirk delays a release instead of blocking it.
+
+## D-019 The browser prover runs cross-origin isolated (2026-12-16)
+- bb.js needs SharedArrayBuffer for threads, which needs COOP/COEP. `/testbank` and `/merchant` send `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: credentialless`, and so do Next's static chunks (workers must match). This took a browser proof from single-threaded to 8 threads (13.8 s end to end).
+- The circuit served to browsers (`apps/web/public/circuits`) is a copy without debug data; CI fails if its bytecode differs from a fresh `nargo compile`.

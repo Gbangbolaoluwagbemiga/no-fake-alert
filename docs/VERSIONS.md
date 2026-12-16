@@ -48,3 +48,16 @@ brew install stellar-cli            # or: cargo install --locked stellar-cli@30.
 rustup target add wasm32v1-none
 ./scripts/install-noir-toolchain.sh # nargo 1.0.0-beta.9 + bb 0.87.0, SHA-256 checked
 ```
+
+## Web, API and agents
+
+| Package | Version | Why |
+|---|---|---|
+| next | 16.5.2 | web app (Turbopack, React Compiler) |
+| react | 19.3.1 | |
+| tailwindcss | 4.3 | with shadcn 4.24.1 (radix-nova) components |
+| motion | 15.0.3 | animations |
+| @stellar/stellar-sdk | 17.5.0 | same copy as smart-account-kit (its README requires ^17.4) |
+| smart-account-kit | 0.11.1 | passkey smart accounts; stellar-accounts v0.8.0 account WASM `c514d35e…` |
+| hono | 5.0.3 | API server |
+| @playwright/test | 1.66.0 | browser e2e, including WebAuthn virtual authenticators |

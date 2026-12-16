@@ -7,19 +7,21 @@ dedicated test isn't yet. Run them with:
 ```sh
 cd contracts && cargo test --workspace      # contract tests (escrow, registry, verifier, arbitration)
 cd circuits && nargo test --workspace       # circuit tests
-pnpm -r test                                # prover and TESTBANK tests
+pnpm -r test                                # prover, TESTBANK, Teller (T), API and SDK tests
+pnpm --filter @nofakealert/web e2e          # browser e2e on testnet (W)
 ```
 
 Test locations: `E` = `contracts/nfa-escrow/src/test.rs`, `EP` = `contracts/nfa-escrow/src/test/props.rs`,
 `R` = `contracts/nfa-registry/src/test.rs`, `V` = `contracts/nfa-verifier/src/test.rs`,
 `A` = `contracts/nfa-arbitration/src/test.rs`, `P` = `packages/prover/test/credit.test.ts`,
-`TB` = `apps/testbank/test/alert.test.ts`, `C` = `circuits/lib/src/*.nr`.
+`TB` = `apps/testbank/test/alert.test.ts`, `C` = `circuits/lib/src/*.nr`,
+`T` = `apps/teller/test/pipeline.test.ts`, `API` = `apps/api/test/*.test.ts`, `W` = `apps/web/e2e/*.spec.ts` (Playwright, real testnet).
 
 | # | Attack | Defence | Tests | Status |
 |---|---|---|---|---|
-| T1 | Photoshopped screenshot | Funds move only on a verified proof of a DKIM-signed email; there is no image or text input path | E `t03_rejected_proof_releases_nothing`; V `rejects_a_tampered_proof` | tested |
+| T1 | Photoshopped screenshot | Funds move only on a verified proof of a DKIM-signed email; there is no image or text input path | E `t03_rejected_proof_releases_nothing`; V `rejects_a_tampered_proof`; W `T1/T3: a forged TestBank alert fails the DKIM check in the browser` | tested |
 | T2 | Spoofed bank SMS | SMS isn't an accepted input (same as T1: only DKIM email proofs) | as T1 | tested (structural) |
-| T3 | Real email, one digit edited | DKIM RSA signature fails in the circuit | P `T3: rejects an alert with one digit edited`; TB `breaks when one digit of the amount is edited (T3)`; C `test_parse_naira_rejects_edited_digit` | tested |
+| T3 | Real email, one digit edited | DKIM RSA signature fails in the circuit; Teller rejects it before proving | T `T3: rejects an alert with one digit edited before proving anything`; API `tamperAmount edits exactly one digit of the amount, and the signature breaks`; W `full buy flow on testnet` (forged alert blocked on the live desk); P `T3: rejects an alert with one digit edited`; TB `breaks when one digit of the amount is edited (T3)`; C `test_parse_naira_rejects_edited_digit` | tested |
 | T4 | Unsigned text appended (`l=`) | Circuit rejects any `l=` tag; header-only proofs never read the body | C `test_t4_length_tag_rejected`, `test_t4_length_tag_first_rejected`, `test_t4_length_tag_without_space_rejected` | tested |
 | T5 | Duplicate headers | Exactly one signed line per required header (D-004) | C `test_t5_duplicate_from_rejected`, `test_t5_duplicate_subject_rejected`, `test_t5_duplicate_date_rejected`, `test_t30_duplicate_to_rejected`, `test_to_missing_from_signed_headers_rejected` | tested |
 | T6 | Email from a marketing or other domain | `d=` and `From:` domains are output as hashes and must match the same registry entry | R `t6_t27_both_domains_must_match_the_same_entry`; E `t06_t27_unpinned_domains_rejected`; C `test_t6_t27_d_tag_inside_another_tag_rejected`, `test_t6_d_value_truncated_rejected`, `test_dkim_signature_must_be_last_line` | tested |
@@ -36,9 +38,9 @@ Test locations: `E` = `contracts/nfa-escrow/src/test.rs`, `EP` = `contracts/nfa-
 | T17 | Payer doesn't answer a dispute | Default ruling to the locker after the evidence window | A `t17_payer_silent_defaults_to_locker`, `t17_no_default_once_bond_matched`; E `t17_unanswered_dispute_defaults_to_locker_without_fee`, `t17_default_ruling_with_real_arbitration` | tested |
 | T18 | Arbiter misses the deadline | Anyone can reassign to a different arbiter | A `t18_missed_deadline_reassigns_to_someone_else` | tested |
 | T19 | Stolen-account payment | KYC-backed sender name match, hold on mismatch | — | pending (Teller + KYC) |
-| T20 | Inbox data leak | Local proving; only hashes and deal-public values are public outputs | P `proves exactly the facts in the signed alert` | partial (no-network check for the browser prover pending; proofs are non-ZK, D-001) |
-| T21 | Prompt injection against Teller | LLM has no signing power; deterministic pipeline | — | pending (Teller) |
-| T22 | Relayer abuse | Rate limits, function allowlist, per-deal cap | — | pending (API relayer) |
+| T20 | Inbox data leak | Local proving (browser Web Worker or Teller); only hashes and deal-public values are public outputs | P `proves exactly the facts in the signed alert`; W `T20: proves a genuine alert in the browser, no request carries the email, and nfa_verifier accepts the proof` | partial (proofs are non-ZK UltraHonk, D-001: private inputs are protected by the circuit design, not by zero knowledge) |
+| T21 | Prompt injection against Teller | The money path is a fixed pipeline with no LLM; email text is only parsed by templates and proven | T `T21: instructions inside an email change nothing; only the amount-matched deal is released` | tested (the Teller chat LLM isn't built yet; when it is, it gets no keys) |
+| T22 | Relayer abuse | Contract and function allowlist (no token transfers, no admin calls), smart-wallet deploys only of the audited account WASM, per-IP / per-account / per-deal rate limits, 2 XLM fee cap | API `relayer allowlist (T22)` (4 tests); API `rate limiter` | tested |
 | T23 | Withdrawing liquidity locked in deals | Only unlocked liquidity is withdrawable | E `t23_cannot_withdraw_locked_liquidity`; EP invariants | tested |
 | T24 | Reentrancy or double finalisation | State written before transfers; terminal states are final | E `t24_no_double_finalisation`, `no_release_after_refund`; EP `escrow_state_machine_invariants` | tested |
 | T25 | Debit proven, merchant asleep, transfer reverses later | Teller auto-flags; the default timer only counts if Teller was provably live | E `t14_t25_teller_mode_default_needs_live_teller`, `t15_t25_teller_auto_flag_takes_bond_from_reserve` | tested (Teller auto-flag logic: pending) |
