@@ -20,6 +20,7 @@ import { rpcChain } from "./chain";
 import { nativeProver } from "./prover";
 import { Teller } from "./teller";
 import { watchInbox } from "./inbox";
+import { watchImap } from "./imap";
 import { startTelegram } from "./telegram";
 import { claudeAssistant } from "./assistant";
 
@@ -41,7 +42,17 @@ const Env = z.object({
   TELEGRAM_BOT_TOKEN: z.string().optional(),
   TELEGRAM_CHAT_ID: z.string().optional(),
   DASHBOARD_URL: z.string().default("https://no-fake-alert.vercel.app/merchant"),
-});
+  /** Optional IMAP source (an app password; ideally a mailbox used only for bank alerts). */
+  IMAP_HOST: z.string().optional(),
+  IMAP_PORT: z.coerce.number().default(993),
+  IMAP_SECURE: z.enum(["true", "false"]).default("true").transform((v) => v === "true"),
+  IMAP_USER: z.string().optional(),
+  IMAP_PASS: z.string().optional(),
+  IMAP_MAILBOX: z.string().default("INBOX"),
+  /** Comma-separated bank sender addresses or domains. Teller never fetches other mail. */
+  IMAP_FROM: z.string().default("alerts@testbank.nfa").transform((s) => s.split(",").map((x) => x.trim()).filter(Boolean)),
+  IMAP_POLL_SECS: z.coerce.number().default(30),
+}).refine((e) => !e.IMAP_HOST || (e.IMAP_USER && e.IMAP_PASS), { message: "IMAP_HOST needs IMAP_USER and IMAP_PASS (an app password)" });
 const parsed = Env.safeParse(process.env);
 if (!parsed.success) {
   // Names and messages only: values (secrets) are never printed.
@@ -69,6 +80,13 @@ const teller = new Teller(
 teller.startHeartbeat(() => env.AD_IDS, env.HEARTBEAT_SECS);
 
 watchInbox(env.INBOX_DIR, (eml) => teller.submit(eml));
+if (env.IMAP_HOST && env.IMAP_USER && env.IMAP_PASS) {
+  await watchImap(
+    { host: env.IMAP_HOST, port: env.IMAP_PORT, secure: env.IMAP_SECURE, user: env.IMAP_USER, pass: env.IMAP_PASS, mailbox: env.IMAP_MAILBOX, from: env.IMAP_FROM, pollSecs: env.IMAP_POLL_SECS },
+    (eml, id) => log("imap alert", { id, job: teller.submit(eml) }),
+    log,
+  );
+}
 
 if (env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID) {
   const read = reader(TESTNET);
