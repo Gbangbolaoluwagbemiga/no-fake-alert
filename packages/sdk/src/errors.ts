@@ -4,7 +4,7 @@ import { TESTNET, type NfaNetwork } from "./network";
  * Contract error codes mapped to sentences a buyer or merchant can act on.
  * Each contract numbers its errors from 1, so a bare "#13" is ambiguous: humanError
  * reads the failing contract's id from the diagnostic events and picks the right table.
- * Codes 1–35 are nfa_escrow (contracts/nfa-escrow/src/types.rs); 101–110 are
+ * Codes 1–37 are nfa_escrow (contracts/nfa-escrow/src/types.rs); 101–110 are
  * nfa-interface's PaymentError, surfaced by contracts that call verify_naira_payment.
  */
 export const ESCROW_ERRORS: Record<number, string> = {
@@ -43,6 +43,8 @@ export const ESCROW_ERRORS: Record<number, string> = {
   33: "The bond has already been matched.",
   34: "You can't take your own ad.",
   35: "That's above the maximum deal size.",
+  36: "The verifier, registry and arbitration contracts can't be swapped.",
+  37: "That configuration is outside the escrow's safe bounds.",
 };
 
 export const PAYMENT_ERRORS: Record<number, string> = {

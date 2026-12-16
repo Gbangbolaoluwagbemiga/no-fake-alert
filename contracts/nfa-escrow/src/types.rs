@@ -40,6 +40,10 @@ pub enum Error {
     BondAlreadyMatched = 33,
     SelfTrade = 34,
     DealTooLarge = 35,
+    /// `set_config` may not change the verifier, the registry, or an arbitration contract once set.
+    ConfigLocked = 36,
+    /// A window, bond or fee outside the safe bounds (see `check_config`).
+    BadConfig = 37,
 }
 
 /// Which way the stablecoin moves, from the taker's point of view.

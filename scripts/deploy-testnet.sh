@@ -4,6 +4,7 @@
 #   scripts/deploy-testnet.sh            # registry, escrow, arbitration (reuses the live verifier)
 #   DEPLOY_VERIFIER=1 scripts/deploy-testnet.sh   # also a fresh verifier (needs the 5-min timelock again)
 #   REUSE_REGISTRY=1 scripts/deploy-testnet.sh    # keep the live registry and its executed bank keys
+#   DEMO_ARBITER=G... scripts/deploy-testnet.sh   # register the API's hosted demo arbiter (public address)
 #
 # Uses the dedicated `nfa-deployer` identity by alias only. Writes contract ids to
 # deployments/testnet.json. Timelocks are 300 s on testnet (48 h on mainnet): docs/DECISIONS.md.
@@ -49,6 +50,14 @@ ARBITRATION=$(stellar contract deploy --network $NET --source $SRC --wasm $WASM/
 
 invoke --id "$ESCROW" -- set_config --new_config "$(jq -c --arg arb "$ARBITRATION" '.arbitration = $arb' <<<"$ESCROW_CONFIG")"
 invoke --id "$VERIFIER" -- set_consumer --consumer "$ESCROW" --allowed true
+# The escrow this replaces may no longer consume alerts.
+OLD_ESCROW=$(jq -r '.escrow // empty' deployments/testnet.json 2>/dev/null || true)
+if [[ -n "$OLD_ESCROW" && "$OLD_ESCROW" != "$ESCROW" ]]; then
+  invoke --id "$VERIFIER" -- set_consumer --consumer "$OLD_ESCROW" --allowed false
+fi
+if [[ -n "${DEMO_ARBITER:-}" ]]; then
+  invoke --id "$ARBITRATION" -- add_arbiter --arbiter "$DEMO_ARBITER"
+fi
 
 # TESTBANK's DKIM key, hashed from the public key itself (not from a proof).
 # A reused registry already holds it, so nothing is proposed.
@@ -60,10 +69,12 @@ if [[ "${REUSE_REGISTRY:-0}" != 1 ]]; then
 fi
 
 mkdir -p deployments
-jq -n --arg v "$VERIFIER" --arg r "$REGISTRY" --arg e "$ESCROW" --arg a "$ARBITRATION" --arg u "$USDC" \
+PREV=$(cat deployments/testnet.json 2>/dev/null || echo '{}')
+# Merge, so ids written by other scripts (e.g. match_fund) survive.
+jq --arg v "$VERIFIER" --arg r "$REGISTRY" --arg e "$ESCROW" --arg a "$ARBITRATION" --arg u "$USDC" \
   --arg admin "$ADMIN" --argjson p "$PROPOSAL" --argjson t $TIMELOCK \
-  '{network: "testnet", admin: $admin, usdc: $u, verifier: $v, registry: $r, escrow: $e, arbitration: $a,
-    timelock_secs: $t, pending: {registry_testbank_proposal: $p}}' > deployments/testnet.json
+  '. + {network: "testnet", admin: $admin, usdc: $u, verifier: $v, registry: $r, escrow: $e, arbitration: $a,
+    timelock_secs: $t, pending: {registry_testbank_proposal: $p}}' <<<"$PREV" > deployments/testnet.json
 cat deployments/testnet.json
 [[ "$PROPOSAL" == null ]] && exit 0
 echo "TESTBANK key proposal $PROPOSAL executes after ${TIMELOCK}s:"

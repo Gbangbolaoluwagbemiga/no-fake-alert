@@ -49,6 +49,13 @@ fn op() -> impl Strategy<Value = Op> {
     ]
 }
 
+fn fuzz_cases() -> u32 {
+    std::env::var("NFA_FUZZ_CASES")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(96)
+}
+
 fn terminal(s: DealState) -> bool {
     matches!(
         s,
@@ -72,7 +79,8 @@ fn allowed(from: DealState, to: DealState) -> bool {
 }
 
 proptest! {
-    #![proptest_config(ProptestConfig { cases: 96, ..ProptestConfig::default() })]
+    // 96 sequences on every `cargo test`; deep runs set NFA_FUZZ_CASES (docs/SECURITY_REVIEW.md).
+    #![proptest_config(ProptestConfig { cases: fuzz_cases(), ..ProptestConfig::default() })]
 
     #[test]
     fn escrow_state_machine_invariants(ops in proptest::collection::vec(op(), 1..40)) {

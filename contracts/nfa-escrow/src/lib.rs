@@ -233,6 +233,27 @@ fn default_ok(env: &Env, cfg: &Config, deal: &Deal) -> bool {
     }
 }
 
+/// Lower bounds keep every party's reaction time meaningful; upper bounds keep bonds and
+/// fees from swallowing a deal. Testnet uses the minimum windows (D-020).
+fn check_config(c: &Config) -> Result<(), Error> {
+    let ok = c.window_teller >= 600
+        && c.window_classic >= 600
+        && c.auto_flag_after >= 60
+        && c.auto_flag_after < c.window_teller
+        && c.pay_window >= 300
+        && c.escalate_after >= c.window_teller
+        && c.min_bond >= 0
+        && c.bond_bps <= 5_000
+        && c.arbiter_fee_bps <= 5_000
+        && c.max_deal > 0
+        && !c.assets.is_empty();
+    if ok {
+        Ok(())
+    } else {
+        Err(Error::BadConfig)
+    }
+}
+
 fn reference(env: &Env) -> BytesN<32> {
     let mut r = [0u8; 32];
     r[1..5].copy_from_slice(b"NFA-");
@@ -415,8 +436,10 @@ pub struct NfaEscrow;
 
 #[contractimpl]
 impl NfaEscrow {
-    pub fn __constructor(env: Env, config: Config) {
+    pub fn __constructor(env: Env, config: Config) -> Result<(), Error> {
+        check_config(&config)?;
         env.storage().instance().set(&Key::Config, &config);
+        Ok(())
     }
 
     pub fn config(env: Env) -> Result<Config, Error> {
@@ -425,9 +448,23 @@ impl NfaEscrow {
 
     /// Admin: replace the configuration (e.g. set the arbitration contract after deploying it).
     /// Changes apply to how deals are settled, so on mainnet the admin must be a timelocked multisig.
+    /// Tunes windows, bonds, fees, limits and assets, and can hand the admin role over.
+    ///
+    /// It can never swap what decides who gets paid: the verifier and the registry are fixed
+    /// at deployment, and the arbitration contract can be set once (it starts unset while
+    /// the two contracts are deployed against each other). Otherwise an admin could point
+    /// the escrow at a verifier that accepts anything and take locked funds. Parameters are
+    /// bounded so a config change can't make defaults instant or bonds confiscatory.
     pub fn set_config(env: Env, new_config: Config) -> Result<(), Error> {
         let cfg = config(&env)?;
         cfg.admin.require_auth();
+        if new_config.verifier != cfg.verifier || new_config.registry != cfg.registry {
+            return Err(Error::ConfigLocked);
+        }
+        if cfg.arbitration.is_some() && new_config.arbitration != cfg.arbitration {
+            return Err(Error::ConfigLocked);
+        }
+        check_config(&new_config)?;
         env.storage().instance().set(&Key::Config, &new_config);
         Ok(())
     }

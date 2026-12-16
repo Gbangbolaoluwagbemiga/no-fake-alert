@@ -1211,7 +1211,10 @@ fn with_real_arbitration(t: &T) -> (nfa_arbitration::NfaArbitrationClient<'stati
     let arbiter = Address::generate(&t.env);
     arb.add_arbiter(&arbiter);
     cfg.arbitration = Some(id);
-    t.escrow.set_config(&cfg);
+    // Fixture only: set_config refuses to swap an arbitration contract once set.
+    t.env.as_contract(&t.escrow.address, || {
+        t.env.storage().instance().set(&Key::Config, &cfg);
+    });
     (arb, arbiter)
 }
 
@@ -1441,3 +1444,48 @@ fn real_testbank_proof_releases_deal() {
 }
 
 mod props;
+
+#[test]
+fn admin_cannot_swap_the_verifier_registry_or_arbitration() {
+    let t = setup();
+    let cfg = t.escrow.config();
+    let evil = Address::generate(&t.env);
+    let mut c = cfg.clone();
+    c.verifier = evil.clone();
+    assert_eq!(err(t.escrow.try_set_config(&c)), Error::ConfigLocked);
+    let mut c = cfg.clone();
+    c.registry = evil.clone();
+    assert_eq!(err(t.escrow.try_set_config(&c)), Error::ConfigLocked);
+    let mut c = cfg.clone();
+    c.arbitration = Some(evil);
+    assert_eq!(err(t.escrow.try_set_config(&c)), Error::ConfigLocked);
+    let mut c = cfg.clone();
+    c.arbitration = None;
+    assert_eq!(err(t.escrow.try_set_config(&c)), Error::ConfigLocked);
+    // Tuning within bounds is allowed.
+    let mut c = cfg.clone();
+    c.window_teller = 3 * H;
+    t.escrow.set_config(&c);
+    assert_eq!(t.escrow.config().window_teller, 3 * H);
+}
+
+#[test]
+fn config_bounds_keep_windows_and_bonds_sane() {
+    let t = setup();
+    let cfg = t.escrow.config();
+    let cases: [fn(&mut Config); 7] = [
+        |c| c.window_teller = 0, // instant default
+        |c| c.window_classic = 10,
+        |c| c.auto_flag_after = c.window_teller, // Teller could never flag in time
+        |c| c.pay_window = 0,
+        |c| c.escalate_after = 1,
+        |c| c.bond_bps = 9_000, // confiscatory bond
+        |c| c.arbiter_fee_bps = 10_000,
+    ];
+    for f in cases {
+        let mut c = cfg.clone();
+        f(&mut c);
+        assert_eq!(err(t.escrow.try_set_config(&c)), Error::BadConfig);
+    }
+    assert_eq!(t.escrow.config(), cfg);
+}
