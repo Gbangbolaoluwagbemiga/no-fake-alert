@@ -6,16 +6,23 @@ import { clients, reader, TESTNET } from "@nofakealert/sdk";
 const API = process.env.E2E_API_URL ?? "https://api-production-01a06e64.up.railway.app";
 const USDC = new Asset("USDC", "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5");
 
+/** Test setup talks to public testnet services (friendbot, Horizon), which drop the odd request under load. */
+async function retry<T>(fn: () => Promise<T>, tries = 4): Promise<T> {
+  for (let i = 1; ; i++) {
+    try { return await fn(); } catch (e) { if (i >= tries) throw e; await new Promise((r) => setTimeout(r, 2_000 * i)); }
+  }
+}
+
 /** A throwaway testnet buyer: created by friendbot, given a USDC trustline. Its key lives only in this process. */
 async function freshBuyer() {
   const kp = Keypair.random();
-  const r = await fetch(`https://friendbot.stellar.org/?addr=${kp.publicKey()}`);
+  const r = await retry(() => fetch(`https://friendbot.stellar.org/?addr=${kp.publicKey()}`));
   expect(r.ok).toBe(true);
   const horizon = new Horizon.Server(TESTNET.horizonUrl);
-  const acct = await horizon.loadAccount(kp.publicKey());
+  const acct = await retry(() => horizon.loadAccount(kp.publicKey()));
   const tx = new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: TESTNET.networkPassphrase }).addOperation(Operation.changeTrust({ asset: USDC })).setTimeout(60).build();
   tx.sign(kp);
-  await horizon.submitTransaction(tx);
+  await retry(() => horizon.submitTransaction(tx));
   return kp;
 }
 

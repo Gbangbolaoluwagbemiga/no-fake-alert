@@ -21,7 +21,7 @@ export function ConnectButton({ size = "sm" }: { size?: "sm" | "default" | "lg" 
     return (
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" size={size} className="gap-2 font-mono text-xs">
+          <Button variant="outline" size={size} className="gap-2 font-mono text-xs" data-testid="wallet-button">
             <span className="relative flex size-2">
               <span className="absolute inline-flex size-full animate-ping rounded-full bg-verified opacity-60" />
               <span className="relative inline-flex size-2 rounded-full bg-verified" />

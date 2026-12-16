@@ -25,7 +25,7 @@ test("passkey buyer: create a smart wallet, open a deal, pay with TestBank, rece
   await page.getByPlaceholder(/Ada/).fill("e2e passkey");
   await page.getByRole("button", { name: "Create a new wallet" }).click();
   await expect(page.getByText("Wallet created")).toBeVisible({ timeout: 120_000 });
-  const address = (await page.locator("button.font-mono").first().textContent())?.trim();
+  const address = (await page.getByTestId("wallet-button").first().textContent())?.trim();
   expect(address).toMatch(/^C/);
 
   await page.locator("text=NFA Demo Desk").locator("xpath=ancestor::div[contains(@class,'rounded-3xl')][1]").getByRole("button", { name: "Buy" }).click();

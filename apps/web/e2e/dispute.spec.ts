@@ -40,7 +40,7 @@ test("T15/T17/T25: debit proof, Teller auto-flags, payer matches the bond, revea
   const { dealId } = await claimWithDebit(page, context);
 
   // The desk's Teller sees no credit and flags "not received" (bond from its reserve).
-  await expect(page.getByText("In dispute")).toBeVisible({ timeout: 420_000 });
+  await expect(page.getByText("In dispute", { exact: true }).first()).toBeVisible({ timeout: 420_000 });
   await page.getByRole("button", { name: /^Match .* USDC$/ }).click();
   await expect(page.getByText("Bond matched. An arbiter has been assigned.")).toBeVisible({ timeout: 120_000 });
 
@@ -64,7 +64,7 @@ test("T15/T17/T25: debit proof, Teller auto-flags, payer matches the bond, revea
 test("T29/T37: after an auto-flag, a late genuine credit releases to the payer and closes the dispute", async ({ page, context }) => {
   test.setTimeout(900_000);
   const { dealId } = await claimWithDebit(page, context);
-  await expect(page.getByText("In dispute")).toBeVisible({ timeout: 420_000 });
+  await expect(page.getByText("In dispute", { exact: true }).first()).toBeVisible({ timeout: 420_000 });
   await page.getByRole("button", { name: /^Send ₦/ }).click();
   await expect(page.getByText("Proof receipt")).toBeVisible({ timeout: 240_000 });
   expect((await reader().deal(dealId)).state).toBe(3);
