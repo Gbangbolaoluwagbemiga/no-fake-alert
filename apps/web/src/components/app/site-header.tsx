@@ -10,21 +10,34 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/co
 import { Logo } from "@/components/logo";
 import { ConnectButton } from "./connect-button";
 import { cn } from "@/lib/utils";
+import { setLang, useLang, useT, type Key } from "@/lib/i18n";
 
-export const NAV = [
-  { href: "/market", label: "Market" },
-  { href: "/merchant", label: "Merchant" },
-  { href: "/testbank", label: "TestBank" },
-  { href: "/proofs", label: "Proofs" },
-  { href: "/disputes", label: "Disputes" },
-  { href: "/banks", label: "Banks" },
-  { href: "/fund", label: "Fund" },
-  { href: "/developers", label: "Developers" },
+export const NAV: Array<{ href: string; key: Key }> = [
+  { href: "/market", key: "nav.market" },
+  { href: "/merchant", key: "nav.merchant" },
+  { href: "/testbank", key: "nav.testbank" },
+  { href: "/proofs", key: "nav.proofs" },
+  { href: "/disputes", key: "nav.disputes" },
+  { href: "/banks", key: "nav.banks" },
+  { href: "/fund", key: "nav.fund" },
+  { href: "/developers", key: "nav.developers" },
 ];
+
+/** English / Pidgin switch. */
+function LangToggle() {
+  const lang = useLang();
+  const t = useT();
+  return (
+    <Button variant="ghost" size="sm" className="px-2 font-mono text-xs" aria-label={t("lang.label")} title={t("lang.label")} onClick={() => setLang(lang === "en" ? "pcm" : "en")}>
+      {lang === "en" ? "EN" : "PCM"}
+    </Button>
+  );
+}
 
 export function SiteHeader() {
   const path = usePathname();
   const { resolvedTheme, setTheme } = useTheme();
+  const t = useT();
   return (
     <header className="glass sticky top-0 z-50 border-b border-border/60">
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-6 px-4 sm:px-6">
@@ -35,7 +48,7 @@ export function SiteHeader() {
             return (
               <Link key={n.href} href={n.href} className={cn("relative rounded-full px-3 py-1.5 text-sm transition-colors", active ? "text-foreground" : "text-muted-foreground hover:text-foreground")}>
                 {active && <motion.span layoutId="nav-pill" className="absolute inset-0 -z-10 rounded-full bg-secondary" transition={{ type: "spring", bounce: 0.2, duration: 0.5 }} />}
-                {n.label}
+                {t(n.key)}
               </Link>
             );
           })}
@@ -44,6 +57,7 @@ export function SiteHeader() {
           <span className="hidden items-center gap-1.5 rounded-full border border-naira/30 bg-naira/10 px-2.5 py-1 text-[11px] font-medium text-naira sm:flex">
             <span className="size-1.5 rounded-full bg-naira" /> Testnet
           </span>
+          <LangToggle />
           <Button variant="ghost" size="icon" aria-label="Toggle theme" onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}>
             <Sun className="hidden dark:block" /><Moon className="dark:hidden" />
           </Button>
@@ -56,7 +70,7 @@ export function SiteHeader() {
               <SheetHeader><SheetTitle><Logo /></SheetTitle></SheetHeader>
               <nav className="mt-2 flex flex-col px-2">
                 {NAV.map((n) => (
-                  <Link key={n.href} href={n.href} className={cn("rounded-lg px-3 py-3 text-base", path.startsWith(n.href) ? "bg-secondary" : "text-muted-foreground")}>{n.label}</Link>
+                  <Link key={n.href} href={n.href} className={cn("rounded-lg px-3 py-3 text-base", path.startsWith(n.href) ? "bg-secondary" : "text-muted-foreground")}>{t(n.key)}</Link>
                 ))}
               </nav>
             </SheetContent>

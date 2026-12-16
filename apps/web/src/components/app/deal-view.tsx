@@ -18,6 +18,7 @@ import { useDeal, useReleaseTx } from "@/lib/chain";
 import { ProtectionPanel } from "@/components/app/protection-panel";
 import { SellDeal } from "@/components/app/sell-deal";
 import { NotifyButton } from "@/components/app/notify-button";
+import { useT } from "@/lib/i18n";
 import { api, useDealJobs, useDesk, type JobStep, type TellerJob } from "@/lib/api";
 import { useWallet } from "@/lib/wallet";
 import { NET } from "@/lib/config";
@@ -38,6 +39,7 @@ export function DealView({ id }: { id: string }) {
   const deal = useDeal(dealId);
   const desk = useDesk();
   const w = useWallet();
+  const t = useT();
   const d = deal.data;
   const state = d ? stateName(d.state) : null;
   const isDesk = !!d && desk.data?.merchant === d.merchant;
@@ -107,7 +109,7 @@ export function DealView({ id }: { id: string }) {
                     <div className="absolute -right-24 -top-24 size-72 rounded-full bg-naira/10 blur-3xl" />
                     <div className="relative">
                       <div className="flex items-center justify-between">
-                        <p className="text-sm text-muted-foreground">Send exactly</p>
+                        <p className="text-sm text-muted-foreground">{t("deal.send")}</p>
                         {d.state === 0 && <Countdown until={Number(d.pay_by)} />}
                       </div>
                       <div className="mt-1 flex items-center gap-3">
@@ -115,8 +117,7 @@ export function DealView({ id }: { id: string }) {
                         <CopyButton value={(Number(d.naira_kobo) / 100).toFixed(2)} label="Amount" />
                       </div>
                       <p className="mt-2 text-sm text-muted-foreground">
-                        for <span className="font-medium text-foreground">{formatAsset(d.amount)} USDC</span>, already locked in the escrow for you.
-                        The odd naira is on purpose: it&apos;s how your payment is matched.
+                        {t("deal.for")} <span className="font-medium text-foreground">{formatAsset(d.amount)} USDC</span>, {t("deal.locked")}
                       </p>
 
                       <div className="mt-6 grid gap-3 rounded-2xl border bg-background/50 p-4 text-sm">
@@ -128,7 +129,7 @@ export function DealView({ id }: { id: string }) {
                       </div>
                       <p className="mt-3 flex items-start gap-2 text-xs text-muted-foreground">
                         <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-naira" />
-                        Paste the reference into your transfer&apos;s narration. If your bank cuts it off, the exact amount still matches your deal.
+                        {t("deal.narration")}
                       </p>
                     </div>
                   </motion.div>
@@ -140,7 +141,7 @@ export function DealView({ id }: { id: string }) {
                   <div className="flex items-center gap-3">
                     <div className="flex size-10 items-center justify-center rounded-xl bg-naira/15 font-display font-bold text-naira">TB</div>
                     <div>
-                      <p className="font-semibold">{d.state === 0 ? "Pay with TestBank" : "The credit lands late"}</p>
+                      <p className="font-semibold">{d.state === 0 ? t("deal.payTitle") : "The credit lands late"}</p>
                       <p className="text-xs text-muted-foreground">A fictional bank with a real DKIM key in the on-chain registry. No real money moves.</p>
                     </div>
                   </div>
@@ -149,7 +150,7 @@ export function DealView({ id }: { id: string }) {
                       {paying === "real" ? <Loader2 className="animate-spin" /> : <Sparkles />} Send {formatNaira(d.naira_kobo)}
                     </Button>
                     <Button size="lg" variant="outline" className="gap-2 border-forged/40 text-forged hover:bg-forged/10 hover:text-forged" disabled={!!paying} onClick={() => pay(true)}>
-                      {paying === "fake" ? <Loader2 className="animate-spin" /> : <MailWarning />} Try a fake alert
+                      {paying === "fake" ? <Loader2 className="animate-spin" /> : <MailWarning />} {t("deal.fake")}
                     </Button>
                   </div>
                   <p className="mt-3 text-xs text-muted-foreground">&ldquo;Try a fake alert&rdquo; sends the merchant a real TestBank alert with one digit edited, exactly what a fraudster does.</p>

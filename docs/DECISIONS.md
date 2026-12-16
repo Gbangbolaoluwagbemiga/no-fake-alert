@@ -113,3 +113,13 @@ Every non-obvious choice, with the date, the options considered and why. Newest 
 - **Name binding is left out (zero) for sell deals.** The debit proof binds by the recipient's last 4 digits (T31). A salted name hash needs the payer to know the name and the salt, which the demo doesn't share.
 - **Classic mode always:** the seller has no Teller. A desk that proves a debit and then waits out the window (15 minutes on testnet, D-020) gets the USDC only if the seller never objects.
 - **Verified live:** `pnpm --filter @nofakealert/api e2e:sell` against a local API on testnet passed in 91 s. Deal 6: the desk proved its debit (tx `ba4b8b4e…`) and the seller's own credit proof released it (tx `1f912293…`). Deal 7: the seller flagged with a bond (tx `0c173485…`) and the desk matched it (2 USDC each side). Deal 5 was left unanswered: after the 15-minute window the desk called `finalize_default` (tx `5862b02e…`). The browser flow (`apps/web/e2e/sell.spec.ts`) also passes against a local stack.
+
+## D-026 Pidgin English, and a PWA (2026-12-16)
+- **i18n:** a small in-house dictionary (`apps/web/src/lib/i18n.tsx`) rather than a framework.
+  - **Covered:** the header, landing hero, market, buy/sell dialogs and the deal page's pay panel, which is the path a first-time buyer walks. Other screens fall back to English per string, never to a raw key.
+  - **Persistence:** the choice is stored on the device. The server always renders English, and the saved choice applies after hydration (`useSyncExternalStore`), so there is no mismatch.
+  - **Review needed:** the Pidgin strings were written for the app and **need review by a native speaker (the owner)** before anyone calls them final.
+- **PWA:**
+  - **Service worker:** hand-written (`public/sw.js`), about 100 lines whose caching rules can be read and checked: pages network-first with an 8 s budget and an offline page; hashed bundles cache-first; circuits revalidated (a stale circuit would make proofs the verifier rejects); API and RPC never cached.
+  - **Push:** Web Push per deal, triggered by the indexer. VAPID keys are derived from the server secret.
+- Found on the way: the hero headline's words were separate spans with CSS spacing, so its text, and what a screen reader reads, was "Fakealertsendhere." Real spaces now.
