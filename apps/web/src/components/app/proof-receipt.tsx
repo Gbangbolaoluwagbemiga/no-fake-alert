@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { motion } from "motion/react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, BadgeCheck, Check, EyeOff, Printer, ShieldCheck } from "lucide-react";
+import { ArrowUpRight, BadgeCheck, Check, Download, EyeOff, Printer, ShieldCheck } from "lucide-react";
 import { bytesToHex, decodeReference, formatAsset, formatDuration, formatNaira, shortAddress, stateName, txUrl } from "@nofakealert/sdk";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -12,6 +12,7 @@ import { LogoMark } from "@/components/logo";
 import { chain, useDeal, useReleaseTx } from "@/lib/chain";
 import { useDealJobs } from "@/lib/api";
 import { NET } from "@/lib/config";
+import { receiptPdf } from "@/lib/receipt-pdf";
 
 const hex = (b: Uint8Array) => bytesToHex(b);
 
@@ -49,7 +50,26 @@ export function ProofReceipt({ id }: { id: string }) {
       <div className="mx-auto max-w-3xl px-4 py-10 sm:py-14">
         <div className="mb-6 flex items-center justify-between print:hidden">
           <Link href={`/deal/${id}`} className="text-sm text-muted-foreground hover:text-foreground">← Deal #{id}</Link>
-          <Button variant="outline" size="sm" className="gap-2" onClick={() => window.print()}><Printer /> Save as PDF</Button>
+          <div className="flex gap-2">
+            {byProof && (
+              <Button variant="outline" size="sm" className="gap-2" onClick={async () => {
+                const bytes = await receiptPdf({
+                  dealId: id, usdc: formatAsset(d.amount), nairaKobo: d.naira_kobo,
+                  bank: d.recipient.bank_id === "TESTBANK" ? "TestBank (fictional test bank), key in the on-chain registry" : d.recipient.bank_id,
+                  last4: String(d.recipient.last4).padStart(4, "0"), reference: decodeReference(d.reference), payer: d.payer,
+                  releaseTx: releaseTx ?? null, nullifier, circuit: `${NET.circuits.testbankCredit} (UltraHonk, nfa_verifier)`, escrow: NET.contracts.escrow,
+                  releasedAfter: d.settled_at > 0n ? formatDuration(Number(d.settled_at - d.created_at)) : null,
+                  url: `${window.location.origin}/proof/${id}`, explorerTx: releaseTx ? txUrl(NET, releaseTx) : null,
+                });
+                const a = document.createElement("a");
+                a.href = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "application/pdf" }));
+                a.download = `nfa-receipt-deal-${id}.pdf`;
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(a.href), 5_000);
+              }}><Download /> Download PDF</Button>
+            )}
+            <Button variant="ghost" size="sm" className="gap-2" onClick={() => window.print()}><Printer /> Print</Button>
+          </div>
         </div>
 
         <motion.article initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="relative overflow-hidden rounded-[2rem] border bg-card shadow-2xl print:shadow-none">
