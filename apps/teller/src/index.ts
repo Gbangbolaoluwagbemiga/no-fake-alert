@@ -4,3 +4,6 @@ export * from "./chain";
 export * from "./prover";
 export * from "./dkim-check";
 export * from "./inbox";
+export * from "./chat";
+export * from "./assistant";
+export * from "./telegram";

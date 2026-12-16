@@ -15,11 +15,13 @@ import { z } from "zod";
 import type { CompiledCircuit } from "@noir-lang/noir_js";
 import { TESTBANK_CREDIT } from "@nofakealert/bank-templates";
 import { initHasher } from "@nofakealert/prover";
-import { TESTNET } from "@nofakealert/sdk";
+import { reader, TESTNET, txUrl } from "@nofakealert/sdk";
 import { rpcChain } from "./chain";
 import { nativeProver } from "./prover";
 import { Teller } from "./teller";
 import { watchInbox } from "./inbox";
+import { startTelegram } from "./telegram";
+import { claudeAssistant } from "./assistant";
 
 const root = resolve(import.meta.dirname, "../../..");
 const Env = z.object({
@@ -35,6 +37,10 @@ const Env = z.object({
   BB_PATH: z.string().optional(),
   PORT: z.coerce.number().default(8788),
   HEARTBEAT_SECS: z.coerce.number().default(600),
+  /** Optional Telegram: the bot token and the merchant's own chat id (the only chat allowed merchant commands). */
+  TELEGRAM_BOT_TOKEN: z.string().optional(),
+  TELEGRAM_CHAT_ID: z.string().optional(),
+  DASHBOARD_URL: z.string().default("https://no-fake-alert.vercel.app/merchant"),
 });
 const parsed = Env.safeParse(process.env);
 if (!parsed.success) {
@@ -63,6 +69,27 @@ const teller = new Teller(
 teller.startHeartbeat(() => env.AD_IDS, env.HEARTBEAT_SECS);
 
 watchInbox(env.INBOX_DIR, (eml) => teller.submit(eml));
+
+if (env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID) {
+  const read = reader(TESTNET);
+  // The LLM is optional and read-only; without ANTHROPIC_API_KEY (or an `ant auth login` profile) the bot answers commands only.
+  const llm = process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN || process.env.ANTHROPIC_PROFILE ? claudeAssistant() : null;
+  startTelegram({
+    token: env.TELEGRAM_BOT_TOKEN,
+    teller,
+    log,
+    assistant: llm,
+    cfg: { merchantChatId: env.TELEGRAM_CHAT_ID, dashboardUrl: env.DASHBOARD_URL, explorerTx: (h) => txUrl(TESTNET, h) },
+    read: {
+      merchant: env.MERCHANT_ADDRESS,
+      metrics: () => teller.metrics,
+      recentJobs: () => [...teller.jobs.values()],
+      deal: (id) => read.deal(id),
+      merchantDeals: async () => (await read.recentDeals(100)).filter((d) => d.merchant === env.MERCHANT_ADDRESS),
+      reputation: () => read.reputation(env.MERCHANT_ADDRESS),
+    },
+  });
+}
 
 createServer((req, res) => {
   if (req.url === "/healthz") {
