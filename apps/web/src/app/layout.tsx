@@ -17,6 +17,8 @@ export const metadata: Metadata = {
     "USDC releases only when a zero-knowledge proof of the bank's own DKIM-signed alert email verifies on Stellar. No screenshots, no spoofed SMS, no shared bank logins.",
   openGraph: { title: "No Fake Alert", description: "Fake alerts end here. Naira payments, proven on Stellar.", type: "website" },
   applicationName: "No Fake Alert",
+  icons: { icon: "/icons/icon-192.png", apple: "/icons/apple-touch-icon.png" },
+  appleWebApp: { capable: true, title: "No Fake Alert", statusBarStyle: "black-translucent" },
 };
 
 export const viewport: Viewport = {

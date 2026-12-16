@@ -85,6 +85,9 @@ export const api = {
   rule: (dealId: string, winner: "payer" | "locker") => call<{ tx: string }>("/arbiter/rule", { method: "POST", body: JSON.stringify({ dealId, winner }) }),
   events: (q: { dealId?: string; contract?: string; topic?: string; limit?: number }) =>
     call<{ events: Array<{ id: string; ledger: number; tx: string; contract: string; topic: string; dealId: string | null; value: Record<string, unknown>; at: string }> }>(`/events?${new URLSearchParams(Object.entries(q).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)]))}`),
+  pushKey: () => call<{ publicKey: string }>("/push/key"),
+  pushSubscribe: (dealId: string, subscription: { endpoint: string; keys: { p256dh: string; auth: string } }) =>
+    call<{ ok: boolean }>("/push/subscribe", { method: "POST", body: JSON.stringify({ dealId, subscription }) }),
   rate: () => call<{ source: string; url: string; date: string; centralKobo: number; indicative: true }>("/rate"),
   sell: () => call<{ ready: boolean; adId: number | null; error: string | null; rateKobo: string; payerLast4: string; inboxDomain: string }>("/sell"),
   sellJob: (dealId: string) => call<SellJob>(`/sell/${dealId}`),

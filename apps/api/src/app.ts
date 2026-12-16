@@ -14,6 +14,7 @@ import { DESK, type Desk } from "./desk";
 import type { Fund } from "./fund";
 import { SELL, type SellDesk } from "./sell";
 import type { RateService } from "./rate";
+import type { PushService } from "./push";
 import type { Kyc } from "./kyc";
 import { limiter } from "./ratelimit";
 import type { Store } from "./store";
@@ -31,6 +32,7 @@ export interface Deps {
   desk: Desk;
   sell?: SellDesk;
   rate?: RateService;
+  push?: PushService;
   fund?: Fund;
   kyc?: Kyc;
   store: Store;
@@ -39,7 +41,7 @@ export interface Deps {
   faucetUsdc: number;
 }
 
-export function buildApp({ net, desk, sell, rate, fund, kyc, store, ops, corsOrigins, faucetUsdc, relayer, indexer }: Deps) {
+export function buildApp({ net, desk, sell, rate, push, fund, kyc, store, ops, corsOrigins, faucetUsdc, relayer, indexer }: Deps) {
   const app = new Hono();
   const read = reader(net);
   const bankKey = loadOrCreateKey();
@@ -276,6 +278,21 @@ export function buildApp({ net, desk, sell, rate, fund, kyc, store, ops, corsOri
   });
 
   /** Naira Match Fund demo (contracts/nfa-match-fund): the live campaign and the demo school's bank details. */
+  /** Web Push: the public VAPID key, and per-deal subscriptions. */
+  app.get("/push/key", (c) => (push ? c.json({ publicKey: push.publicKey }) : c.json({ error: "Push isn't enabled here." }, 503)));
+  const subLimit = limiter(30, 60 * 60_000);
+  app.post("/push/subscribe", async (c) => {
+    if (!push) return c.json({ error: "Push isn't enabled here." }, 503);
+    if (!subLimit(ip(c)).ok) return c.json({ error: "Too many subscriptions. Try again later." }, 429);
+    const b = z.object({
+      dealId: z.string().regex(/^\d+$/),
+      subscription: z.object({ endpoint: z.string().url().startsWith("https://").max(1000), keys: z.object({ p256dh: z.string().max(200), auth: z.string().max(100) }) }),
+    }).safeParse(await c.req.json().catch(() => ({})));
+    if (!b.success) return c.json({ error: "A deal id and a push subscription are required." }, 400);
+    await push.subscribe(b.data.dealId, b.data.subscription);
+    return c.json({ ok: true });
+  });
+
   /** Indicative naira rate (CBN official), display only and never used on-chain. */
   app.get("/rate", (c) => {
     const r = rate?.get();

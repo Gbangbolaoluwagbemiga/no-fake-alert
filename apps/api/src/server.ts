@@ -6,6 +6,7 @@ import { startDesk } from "./desk";
 import { startFund } from "./fund";
 import { startSellDesk } from "./sell";
 import { startRate } from "./rate";
+import { pushService, vapidFrom } from "./push";
 import { kycService } from "./kyc";
 import { loadEnv } from "./env";
 import { stellarOps } from "./stellar";
@@ -40,7 +41,8 @@ const fund = await startFund(env, TESTNET, ops, log);
 const relayer = createRelayer(TESTNET, env.DEMO_MERCHANT_SECRET, log);
 for (const a of relayer.addresses) await ops.ensureFunded(a).catch((e) => log("relayer funding failed", { error: String(e) }));
 log("relayer ready", { channels: relayer.addresses });
-const indexer = startIndexer(TESTNET, store, log);
+const push = pushService(store, vapidFrom(env.DEMO_MERCHANT_SECRET));
+const indexer = startIndexer(TESTNET, store, log, 6_000, (events) => push.notify(events));
 const app = buildApp({
   indexer: indexer.state,
   relayer,
@@ -48,6 +50,7 @@ const app = buildApp({
   desk,
   sell,
   rate: startRate(log),
+  push,
   fund,
   kyc,
   store,

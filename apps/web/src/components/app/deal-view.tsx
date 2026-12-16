@@ -17,6 +17,7 @@ import { CopyButton } from "@/components/app/copy";
 import { useDeal, useReleaseTx } from "@/lib/chain";
 import { ProtectionPanel } from "@/components/app/protection-panel";
 import { SellDeal } from "@/components/app/sell-deal";
+import { NotifyButton } from "@/components/app/notify-button";
 import { api, useDealJobs, useDesk, type JobStep, type TellerJob } from "@/lib/api";
 import { useWallet } from "@/lib/wallet";
 import { NET } from "@/lib/config";
@@ -80,6 +81,7 @@ export function DealView({ id }: { id: string }) {
           {state && <StateBadge state={state} />}
           {d && d.side === 0 && w.address === d.payer && <Badge variant="outline">You&apos;re the buyer</Badge>}
           {d && d.side === 1 && w.address === d.locker && <Badge variant="outline">You&apos;re the seller</Badge>}
+          {d && d.state < 3 && <span className="ml-auto"><NotifyButton dealId={id} /></span>}
         </div>
 
         {!d ? (

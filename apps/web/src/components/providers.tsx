@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { RegisterServiceWorker } from "@/components/app/pwa";
 import { ThemeProvider } from "next-themes";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MotionConfig } from "motion/react";
@@ -17,6 +18,7 @@ export function Providers({ children }: { children: ReactNode }) {
           <TooltipProvider delayDuration={150}>
             <WalletProvider>
               {children}
+              <RegisterServiceWorker />
               <Toaster position="bottom-right" richColors closeButton />
             </WalletProvider>
           </TooltipProvider>

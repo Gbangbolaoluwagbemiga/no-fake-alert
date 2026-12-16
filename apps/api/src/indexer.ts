@@ -31,7 +31,8 @@ export function decodeEvent(e: { id: string; ledger: number; txHash: string; con
     tx: e.txHash,
     contract: names[contract] ?? contract,
     topic: String(topics[0]),
-    dealId: typeof second === "bigint" && names[contract] !== "registry" ? second.toString() : null,
+    // Escrow and arbitration events carry the deal id second; the match fund's are campaign ids.
+    dealId: typeof second === "bigint" && (names[contract] === "escrow" || names[contract] === "arbitration") ? second.toString() : null,
     value: plain({ ...(typeof scValToNative(e.value) === "object" ? (scValToNative(e.value) as object) : { value: scValToNative(e.value) }), ...(names[contract] === "registry" && second !== undefined ? { key: plain(second) } : {}) }),
     at: e.ledgerClosedAt,
   };
@@ -43,17 +44,25 @@ export interface EventSink {
 }
 
 /**
- * Polls RPC getEvents for our four contracts and stores every event. Idempotent (events are
+ * Polls RPC getEvents for our five contracts and stores every event. Idempotent (events are
  * keyed by their RPC id) and resumable from the stored cursor; on first run it starts at the
  * oldest ledger the RPC still retains.
  */
-export function startIndexer(net: NfaNetwork, sink: EventSink, log: (m: string, d?: Record<string, unknown>) => void, everyMs = 6_000) {
+export function startIndexer(
+  net: NfaNetwork,
+  sink: EventSink,
+  log: (m: string, d?: Record<string, unknown>) => void,
+  everyMs = 6_000,
+  /** Called with each newly stored batch (e.g. push notifications). Errors are logged, never fatal. */
+  onEvents?: (events: IndexedEvent[]) => Promise<unknown>,
+) {
   const server = new rpc.Server(net.rpcUrl);
   const names: Record<string, string> = {
     [net.contracts.escrow]: "escrow",
     [net.contracts.registry]: "registry",
     [net.contracts.arbitration]: "arbitration",
     [net.contracts.verifier]: "verifier",
+    [net.contracts.matchFund]: "matchFund",
   };
   const filters = [{ type: "contract" as const, contractIds: Object.keys(names) }];
   let stopped = false;
@@ -67,6 +76,7 @@ export function startIndexer(net: NfaNetwork, sink: EventSink, log: (m: string, 
     const res = await server.getEvents(req as Parameters<typeof server.getEvents>[0]);
     const events = res.events.map((e) => decodeEvent(e as never, names));
     await sink.save(events, res.cursor);
+    if (onEvents && events.length) await onEvents(events).catch((e) => log("indexer hook failed", { error: String(e).slice(0, 200) }));
     state.indexed += events.length;
     state.lastLedger = res.latestLedger;
     return events.length;
