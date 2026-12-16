@@ -21,6 +21,7 @@ export function tamperAmount(eml: string): string {
 const ADDRESS = /^[GC][A-Z2-7]{55}$/;
 
 export interface Deps {
+  relayer?: { address: string; handle(body: unknown, ip: string): Promise<{ status: number; json: Record<string, unknown> }> };
   net: NfaNetwork;
   desk: Desk;
   store: Store;
@@ -29,7 +30,7 @@ export interface Deps {
   faucetUsdc: number;
 }
 
-export function buildApp({ net, desk, store, ops, corsOrigins, faucetUsdc }: Deps) {
+export function buildApp({ net, desk, store, ops, corsOrigins, faucetUsdc, relayer }: Deps) {
   const app = new Hono();
   const read = reader(net);
   const bankKey = loadOrCreateKey();
@@ -143,6 +144,14 @@ export function buildApp({ net, desk, store, ops, corsOrigins, faucetUsdc }: Dep
       const msg = (e as Error).message;
       return c.json({ error: /trustline|TrustLine/i.test(msg) ? "That G-address has no USDC trustline. Add one, or use a passkey wallet (no trustline needed)." : humanError(e) }, 502);
     }
+  });
+
+  /** Fee sponsorship for passkey smart accounts (Smart Account Kit relayer protocol). T22. */
+  app.post("/relayer", async (c) => {
+    if (!relayer) return c.json({ success: false, error: "UNAUTHORIZED", message: "Relayer disabled." }, 503);
+    const r = await relayer.handle(await c.req.json().catch(() => null), ip(c));
+    if (r.json.success) void store.incr("relayer.sponsored");
+    return c.json(r.json, r.status as 200);
   });
 
   /** Off-chain counters: forged alerts blocked before reaching the chain, proving times. */

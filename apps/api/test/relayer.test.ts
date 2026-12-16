@@ -1,0 +1,32 @@
+import { describe, expect, it } from "vitest";
+import { Address, Contract, Keypair, Operation, nativeToScVal, type xdr } from "@stellar/stellar-sdk";
+import { TESTNET } from "@nofakealert/sdk";
+import { ACCOUNT_WASM, checkHostFunction } from "../src/relayer";
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const hostFn = (op: xdr.Operation) => (op as any).body.value.hostFunction as xdr.HostFunction;
+const call = (contract: string, fn: string, args: xdr.ScVal[] = []) => hostFn(new Contract(contract).call(fn, ...args));
+const deploy = (wasmHex: string) =>
+  hostFn(Operation.createCustomContract({ address: new Address(Keypair.random().publicKey()), wasmHash: Buffer.from(wasmHex, "hex"), salt: Buffer.alloc(32) }));
+
+describe("relayer allowlist (T22)", () => {
+  it("sponsors escrow calls and extracts the deal id or caller", () => {
+    const taker = Keypair.random().publicKey();
+    expect(checkHostFunction(call(TESTNET.contracts.escrow, "take_ad", [nativeToScVal(0, { type: "u32" }), nativeToScVal(taker, { type: "address" })]), TESTNET))
+      .toMatchObject({ ok: true, kind: "take_ad", caller: taker });
+    expect(checkHostFunction(call(TESTNET.contracts.escrow, "release_with_proof", [nativeToScVal(7n, { type: "u64" })]), TESTNET))
+      .toMatchObject({ ok: true, dealId: "7" });
+  });
+  it("refuses a direct USDC transfer (it would let anyone drain funds through sponsored fees)", () => {
+    expect(checkHostFunction(call(TESTNET.contracts.usdc, "transfer"), TESTNET).ok).toBe(false);
+  });
+  it("refuses admin functions and unknown contracts", () => {
+    expect(checkHostFunction(call(TESTNET.contracts.escrow, "set_config"), TESTNET).ok).toBe(false);
+    expect(checkHostFunction(call(TESTNET.contracts.registry, "propose_key"), TESTNET).ok).toBe(false);
+    expect(checkHostFunction(call("CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC", "transfer"), TESTNET).ok).toBe(false);
+  });
+  it("deploys only the audited passkey smart account WASM", () => {
+    expect(checkHostFunction(deploy(ACCOUNT_WASM), TESTNET)).toMatchObject({ ok: true, kind: "deploy_smart_account" });
+    expect(checkHostFunction(deploy("00".repeat(32)), TESTNET).ok).toBe(false);
+  });
+});

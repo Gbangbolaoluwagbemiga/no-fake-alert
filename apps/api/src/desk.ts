@@ -128,13 +128,29 @@ export async function startDesk(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
     log("desk liquidity topped up", { usdc: Number(amount) / 1e7, tx: sentHash(sent) });
   }
 
+  /** Refunds the desk's expired, unpaid deals back to its ad (refund_expired is callable by anyone). */
+  async function refundExpired() {
+    const now = BigInt(Math.floor(Date.now() / 1000));
+    for (const d of await read.recentDeals(60)) {
+      if (d.merchant !== merchant.publicKey() || d.state !== 0 || d.pay_by > now) continue;
+      try {
+        const sent = await (await escrow.refund_expired({ deal_id: d.id })).signAndSend();
+        log("desk refunded an expired deal", { deal: d.id.toString(), tx: sentHash(sent) });
+      } catch (e) {
+        log("refund_expired failed", { deal: d.id.toString(), error: String(e).slice(0, 200) });
+      }
+    }
+  }
+
   const boot = async () => {
     try { await bootstrap(); log("desk ready", { ad: state.adId, merchant: merchant.publicKey(), teller: tellerKp.publicKey() }); }
     catch (e) { state.error = (e as Error).message.slice(0, 300); log("desk bootstrap failed; retrying in 60s", { error: state.error }); setTimeout(boot, 60_000); }
   };
   await boot();
   teller.startHeartbeat(() => (state.adId === null ? [] : [state.adId]), env.HEARTBEAT_SECS);
-  setInterval(() => topUp().catch((e) => log("top-up failed", { error: String(e).slice(0, 200) })), 5 * 60_000);
+  setInterval(() => {
+    refundExpired().then(topUp).catch((e) => log("desk upkeep failed", { error: String(e).slice(0, 200) }));
+  }, 5 * 60_000);
 
   return {
     teller,

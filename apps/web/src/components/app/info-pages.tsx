@@ -1,0 +1,275 @@
+"use client";
+
+import Link from "next/link";
+import { motion } from "motion/react";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowUpRight, BadgeCheck, Ban, Bot, Clock, Code2, FileCheck2, KeyRound, Landmark, ShieldCheck, Sparkles, Timer } from "lucide-react";
+import { bytesToHex, contractUrl, decodeReference, formatAsset, formatDuration, formatNaira, shortAddress } from "@nofakealert/sdk";
+import { Skeleton } from "@/components/ui/skeleton";
+import { CopyButton } from "@/components/app/copy";
+import { AnimatedNumber } from "@/components/app/animated-number";
+import { chain, useRecentDeals, useStats } from "@/lib/chain";
+import { api } from "@/lib/api";
+import { API_URL, NET, REPO_URL } from "@/lib/config";
+import { cn } from "@/lib/utils";
+
+function PageHead({ eyebrow, title, children }: { eyebrow: string; title: React.ReactNode; children?: React.ReactNode }) {
+  return (
+    <div className="max-w-3xl">
+      <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-verified">{eyebrow}</p>
+      <h1 className="font-display text-4xl font-semibold sm:text-5xl">{title}</h1>
+      {children && <p className="mt-3 text-muted-foreground">{children}</p>}
+    </div>
+  );
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="relative">
+      <div className="bg-aurora absolute inset-x-0 top-0 -z-10 h-80" />
+      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14">{children}</div>
+    </div>
+  );
+}
+
+/* ---------------- Proofs explorer ---------------- */
+
+export function ProofsView() {
+  const deals = useRecentDeals(100);
+  const released = (deals.data ?? []).filter((d) => d.state === 3 && d.nullifiers.length > 0);
+  return (
+    <Shell>
+      <PageHead eyebrow="Proof explorer" title="Every release, with its proof.">
+        Deals released because a bank alert was proven on Stellar. Open any receipt to see what was proven and what stayed private.
+      </PageHead>
+      <div className="mt-10 overflow-hidden rounded-3xl border bg-card/70">
+        <div className="grid grid-cols-[80px_1fr_1fr_1fr_120px] gap-4 border-b px-5 py-3 text-xs uppercase tracking-wider text-muted-foreground max-md:hidden">
+          <span>Deal</span><span>Paid (naira)</span><span>Released</span><span>Reference</span><span className="text-right">Opened → released</span>
+        </div>
+        {deals.isLoading && <div className="space-y-2 p-5">{Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-12" />)}</div>}
+        {!deals.isLoading && released.length === 0 && <p className="p-10 text-center text-muted-foreground">No proof releases yet.</p>}
+        {released.map((d, i) => (
+          <motion.div key={d.id.toString()} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.03 }}>
+            <Link href={`/proof/${d.id}`} className="grid grid-cols-2 items-center gap-4 border-b px-5 py-4 text-sm transition-colors last:border-0 hover:bg-secondary/50 md:grid-cols-[80px_1fr_1fr_1fr_120px]">
+              <span className="flex items-center gap-2 font-mono"><BadgeCheck className="size-4 text-verified" /> #{d.id.toString()}</span>
+              <span className="font-medium text-naira tabular">{formatNaira(d.naira_kobo)}</span>
+              <span className="tabular">{formatAsset(d.amount)} USDC</span>
+              <span className="font-mono text-muted-foreground">{decodeReference(d.reference) ?? "–"}</span>
+              <span className="text-right text-muted-foreground tabular">{d.settled_at > 0n ? formatDuration(Number(d.settled_at - d.created_at)) : "–"}</span>
+            </Link>
+          </motion.div>
+        ))}
+      </div>
+    </Shell>
+  );
+}
+
+/* ---------------- Banks / registry ---------------- */
+
+const MATRIX: Array<{ bank: string; status: "supported" | "pending"; note: string }> = [
+  { bank: "TestBank (fictional)", status: "supported", note: "RSA-2048 · header-only · ToAddress binding · in the on-chain registry" },
+  ...["GTBank", "Opay", "Kuda", "Moniepoint", "Access Bank", "Zenith Bank", "UBA", "First Bank", "PalmPay"].map((bank) => ({
+    bank,
+    status: "pending" as const,
+    note: "Not verified yet: waiting on a real alert's DKIM header check (Gate 0)",
+  })),
+];
+
+export function BanksView() {
+  const banks = useQuery({ queryKey: ["banks-keys"], queryFn: async () => Promise.all((await chain.banks()).map(async (b) => ({ bank: b, keys: await chain.keys(b) }))) });
+  return (
+    <Shell>
+      <PageHead eyebrow="Bank key registry" title="Whose signatures count, on-chain.">
+        nfa_registry pins each bank&apos;s DKIM key and both domains. Additions are timelocked (300s on testnet, 48h on mainnet) and emit events; revocation is immediate.
+      </PageHead>
+
+      <div className="mt-10 grid gap-5 lg:grid-cols-[1.2fr_1fr]">
+        <div className="space-y-4">
+          <p className="flex items-center gap-2 font-semibold"><KeyRound className="size-4 text-verified" /> Live keys</p>
+          {banks.isLoading && <Skeleton className="h-48 rounded-3xl" />}
+          {banks.data?.map(({ bank, keys }) =>
+            keys.map((k, i) => (
+              <motion.div key={`${bank}-${i}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="rounded-3xl border bg-card/70 p-6">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="flex size-10 items-center justify-center rounded-xl bg-naira/15 font-display font-bold text-naira">TB</div>
+                    <div><p className="font-semibold">{bank}</p><p className="text-xs text-muted-foreground">selector s={k.selector} · RSA-{k.key_bits}</p></div>
+                  </div>
+                  <span className={cn("rounded-full border px-2.5 py-1 text-xs", k.revoked ? "border-forged/40 text-forged" : "border-verified/40 text-verified")}>{k.revoked ? "revoked" : "active"}</span>
+                </div>
+                <dl className="mt-5 grid gap-2 font-mono text-xs">
+                  {[
+                    ["key_hash", bytesToHex(k.key_hash)],
+                    ["dkim_domain_hash", bytesToHex(k.dkim_domain_hash)],
+                    ["from_domain_hash", bytesToHex(k.from_domain_hash)],
+                  ].map(([a, b]) => (
+                    <div key={a} className="flex items-center gap-3"><dt className="w-36 shrink-0 text-muted-foreground">{a}</dt><dd className="min-w-0 flex-1 truncate">{shortAddress(b!, 12)}</dd><CopyButton value={b!} label={a} className="size-7" /></div>
+                  ))}
+                  <div className="flex gap-3"><dt className="w-36 text-muted-foreground">binding</dt><dd>{k.binding === 0 ? "ToAddress (signed To: header)" : "BodyAccount"}</dd></div>
+                  <div className="flex gap-3"><dt className="w-36 text-muted-foreground">valid</dt><dd>{k.valid_from === 0n ? "from registration" : new Date(Number(k.valid_from) * 1000).toLocaleDateString()} → {k.valid_until === 0n ? "open-ended" : new Date(Number(k.valid_until) * 1000).toLocaleDateString()}</dd></div>
+                </dl>
+              </motion.div>
+            )),
+          )}
+          <a href={contractUrl(NET, NET.contracts.registry)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+            nfa_registry on stellar.expert <ArrowUpRight className="size-3.5" />
+          </a>
+        </div>
+
+        <div>
+          <p className="mb-4 flex items-center gap-2 font-semibold"><Landmark className="size-4 text-naira" /> Bank support matrix</p>
+          <div className="overflow-hidden rounded-3xl border bg-card/60">
+            {MATRIX.map((m) => (
+              <div key={m.bank} className="flex items-start gap-3 border-b px-5 py-3.5 last:border-0">
+                {m.status === "supported" ? <BadgeCheck className="mt-0.5 size-4 shrink-0 text-verified" /> : <Clock className="mt-0.5 size-4 shrink-0 text-muted-foreground" />}
+                <div className="text-sm"><p className="font-medium">{m.bank}</p><p className="text-xs text-muted-foreground">{m.note}</p></div>
+              </div>
+            ))}
+          </div>
+          <p className="mt-3 text-xs text-muted-foreground">
+            A bank is listed as supported only after a real alert&apos;s DKIM header is checked: bank-owned <code>d=</code> (never a shared email service), <code>h=</code> covering from, to, subject and date, and no <code>l=</code>.
+          </p>
+        </div>
+      </div>
+    </Shell>
+  );
+}
+
+/* ---------------- Stats ---------------- */
+
+export function StatsView() {
+  const { data, isLoading } = useStats();
+  const off = useQuery({ queryKey: ["offchain"], queryFn: api.offchain, refetchInterval: 20_000, retry: 1 });
+  const onchain = [
+    { icon: BadgeCheck, k: "Proof-verified trades", v: data ? <AnimatedNumber value={data.verified} /> : null },
+    { icon: Sparkles, k: "USDC settled", v: data ? formatAsset(data.volume) : null },
+    { icon: Timer, k: "Avg. deal opened → proof release", v: data ? (data.meanReleaseSecs === null ? "–" : formatDuration(data.meanReleaseSecs)) : null },
+    { icon: Landmark, k: "Merchants with ads", v: data ? <AnimatedNumber value={data.merchants} /> : null },
+    { icon: Clock, k: "Open deals", v: data ? <AnimatedNumber value={data.open} /> : null },
+    { icon: ShieldCheck, k: "Disputes", v: data ? <AnimatedNumber value={data.disputes} /> : null },
+  ];
+  return (
+    <Shell>
+      <PageHead eyebrow="Live stats" title="Numbers we can't make up.">
+        On-chain figures are read from the escrow contract on Stellar testnet. Off-chain counters come from the hosted Teller and are labelled as such.
+      </PageHead>
+      <p className="mt-10 mb-4 text-sm font-semibold">On-chain</p>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {onchain.map((x, i) => (
+          <motion.div key={x.k} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }} className="rounded-3xl border bg-card/70 p-6">
+            <x.icon className="size-5 text-verified" />
+            <div className="mt-4 font-display text-4xl font-semibold tabular">{isLoading || x.v === null ? <Skeleton className="h-10 w-24" /> : x.v}</div>
+            <p className="mt-1 text-sm text-muted-foreground">{x.k}</p>
+          </motion.div>
+        ))}
+      </div>
+      <p className="mt-10 mb-4 text-sm font-semibold">Off-chain <span className="font-normal text-muted-foreground">(hosted demo Teller)</span></p>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <div className="ring-forged rounded-3xl border border-forged/30 bg-card/70 p-6">
+          <Ban className="size-5 text-forged" />
+          <p className="mt-4 font-display text-4xl font-semibold tabular">{off.data ? <AnimatedNumber value={off.data.forgedBlocked} /> : "–"}</p>
+          <p className="mt-1 text-sm text-muted-foreground">Fake alerts blocked before reaching the chain</p>
+        </div>
+        <div className="rounded-3xl border bg-card/70 p-6">
+          <FileCheck2 className="size-5 text-verified" />
+          <p className="mt-4 font-display text-4xl font-semibold tabular">{off.data ? <AnimatedNumber value={off.data.proofs} /> : "–"}</p>
+          <p className="mt-1 text-sm text-muted-foreground">Proofs generated by the hosted Teller</p>
+        </div>
+        <div className="rounded-3xl border bg-card/70 p-6">
+          <Timer className="size-5 text-stellar" />
+          <p className="mt-4 font-display text-4xl font-semibold tabular">{off.data?.avgProveMs ? `${(off.data.avgProveMs / 1000).toFixed(1)}s` : "–"}</p>
+          <p className="mt-1 text-sm text-muted-foreground">Average proving time on the hosted Teller</p>
+        </div>
+      </div>
+      {off.data && <p className="mt-3 text-xs text-muted-foreground">{off.data.note}</p>}
+    </Shell>
+  );
+}
+
+/* ---------------- Developers ---------------- */
+
+const TS = `import { clients, reader, formatNaira, humanError } from "@nofakealert/sdk";
+
+const deal = await reader().deal(6n);
+console.log(formatNaira(deal.naira_kobo));        // "₦50,190.00"
+
+// Anyone may relay a proof; funds always go to the deal's stored payer.
+const { escrow } = clients(TESTNET, signer);
+const tx = await escrow.release_with_proof({ deal_id, circuit_id: "tb_credit", proof, public_inputs });
+await tx.signAndSend();`;
+
+const RUST = `use nfa_interface::{verify_naira_payment, AlertKind, Expected};
+
+let facts = verify_naira_payment(&env, &verifier, &registry, &circuit, &proof, &inputs,
+    &Expected { bank_id, kind: AlertKind::Credit, amount_kobo: 5_019_000,
+                not_before: milestone.created_at, recipient_email_hash: Some(hash),
+                recipient_last4: 3456, recipient_name_hash: None, reference })?;`;
+
+export function DevelopersView() {
+  const items = [
+    { icon: Code2, t: "Rust crate: nfa-interface", d: "One call verifies a naira payment proof against the verifier, registry and nullifier set.", href: `${REPO_URL}/tree/main/contracts/nfa-interface`, status: "available" },
+    { icon: Sparkles, t: "TypeScript SDK: @nofakealert/sdk", d: "Typed clients generated from the contracts, readers, formatting and human error messages.", href: `${REPO_URL}/tree/main/packages/sdk`, status: "available" },
+    { icon: Bot, t: "MCP server: nfa-mcp", d: "list_ads, open_deal, deal_status, submit_proof for Claude and other agents. Read-only by default.", href: `${REPO_URL}/tree/main/apps/mcp`, status: "in progress" },
+  ];
+  const endpoints = [
+    ["GET", "/desk", "The demo desk's ad, TestBank account and Teller metrics"],
+    ["POST", "/testbank/pay", "Simulate a TestBank transfer for a desk deal ({ dealId, tamper })"],
+    ["POST", "/testbank/alert", "Sign a TestBank credit alert for any inbox (returns .eml)"],
+    ["GET", "/deals/:id/jobs", "Teller progress for a deal"],
+    ["POST", "/faucet", "25 testnet USDC to a G or C address (rate-limited)"],
+  ];
+  return (
+    <Shell>
+      <PageHead eyebrow="Developers" title={<>Accept naira, <span className="text-gradient">with proof.</span></>}>
+        Any Stellar app can accept a Nigerian bank transfer without trusting anyone. Contracts, SDK and API are open source and live on testnet.
+      </PageHead>
+      <div className="mt-10 grid gap-4 md:grid-cols-3">
+        {items.map((x) => (
+          <a key={x.t} href={x.href} target="_blank" rel="noreferrer" className="group rounded-3xl border bg-card/70 p-6 transition-colors hover:border-stellar/40">
+            <div className="flex items-center justify-between"><x.icon className="size-5 text-stellar" /><span className={cn("rounded-full border px-2 py-0.5 text-[11px]", x.status === "available" ? "border-verified/40 text-verified" : "border-naira/40 text-naira")}>{x.status}</span></div>
+            <p className="mt-4 font-semibold">{x.t}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{x.d}</p>
+          </a>
+        ))}
+      </div>
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+        <Code title="TypeScript" code={TS} />
+        <Code title="Rust (Soroban)" code={RUST} />
+      </div>
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+        <div className="rounded-3xl border bg-card/70 p-6">
+          <p className="mb-4 font-semibold">Contracts (testnet)</p>
+          {(["escrow", "registry", "verifier", "arbitration", "usdc"] as const).map((k) => (
+            <div key={k} className="flex items-center gap-3 border-b py-2.5 text-sm last:border-0">
+              <span className="w-24 capitalize text-muted-foreground">{k}</span>
+              <a className="min-w-0 flex-1 truncate font-mono text-xs hover:text-foreground" href={contractUrl(NET, NET.contracts[k])} target="_blank" rel="noreferrer">{NET.contracts[k]}</a>
+              <CopyButton value={NET.contracts[k]} label={k} className="size-7" />
+            </div>
+          ))}
+        </div>
+        <div className="rounded-3xl border bg-card/70 p-6">
+          <p className="mb-1 font-semibold">HTTP API</p>
+          <p className="mb-4 font-mono text-xs text-muted-foreground">{API_URL}</p>
+          {endpoints.map(([m, p, d]) => (
+            <div key={p} className="flex gap-3 border-b py-2.5 text-sm last:border-0">
+              <span className={cn("w-12 shrink-0 font-mono text-xs", m === "GET" ? "text-verified" : "text-naira")}>{m}</span>
+              <div><p className="font-mono text-xs">{p}</p><p className="text-xs text-muted-foreground">{d}</p></div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </Shell>
+  );
+}
+
+function Code({ title, code }: { title: string; code: string }) {
+  return (
+    <div className="overflow-hidden rounded-3xl border bg-[oklch(0.11_0.01_170)]">
+      <div className="flex items-center justify-between border-b border-white/5 px-5 py-3">
+        <span className="font-mono text-xs text-white/50">{title}</span>
+        <CopyButton value={code} label={`${title} snippet`} className="size-7 border-white/10 bg-transparent" />
+      </div>
+      <pre className="overflow-x-auto p-5 font-mono text-[12px] leading-relaxed text-white/85"><code>{code}</code></pre>
+    </div>
+  );
+}

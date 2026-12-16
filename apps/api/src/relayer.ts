@@ -1,0 +1,112 @@
+import { createHmac } from "node:crypto";
+import { Address, BASE_FEE, Keypair, Operation, TransactionBuilder, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
+import type { NfaNetwork } from "@nofakealert/sdk";
+import { limiter } from "./ratelimit";
+
+/**
+ * Fee relayer for passkey smart accounts (T22). The client sends a host function and its
+ * already-signed auth entries; the relayer wraps them in a transaction it pays for. It can't
+ * change what is authorised (the signatures cover the call), so the risks are spending its
+ * XLM and spam, handled by: an allowlist of contracts and functions, smart-wallet deployment
+ * only of the audited account WASM, per-IP / per-account / per-deal rate limits, a fee cap,
+ * and one submission at a time.
+ */
+
+/** stellar-accounts v0.8.0 smart account, the only WASM the relayer will deploy. */
+export const ACCOUNT_WASM = "c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1";
+
+const ESCROW_FNS = new Set([
+  "take_ad", "create_ad", "deposit_liquidity", "withdraw_liquidity", "deposit_bond_reserve", "withdraw_bond_reserve",
+  "set_ad_active", "set_teller_signer", "release_with_proof", "release_manual", "claim_paid", "flag_not_received",
+  "match_bond", "refund_expired", "finalize_default", "escalate_to_arbiter",
+]);
+const ARBITRATION_FNS = new Set(["submit_evidence", "rule", "default_ruling", "reassign"]);
+const DEAL_FNS = new Set(["release_with_proof", "release_manual", "claim_paid", "flag_not_received", "match_bond", "refund_expired", "finalize_default", "escalate_to_arbiter"]);
+
+/** The fee cap per sponsored transaction, in stroops (2 XLM). */
+export const MAX_FEE = 20_000_000;
+
+export type Verdict = { ok: true; kind: string; dealId?: string; caller?: string } | { ok: false; reason: string };
+
+/** Decides whether a host function may be sponsored. Pure: unit-tested. */
+export function checkHostFunction(func: xdr.HostFunction, net: NfaNetwork): Verdict {
+  if (func.type === "hostFunctionTypeInvokeContract") {
+    const ic = func.invokeContract;
+    const target = Address.fromScAddress(ic.contractAddress).toString();
+    const fn = ic.functionName.toString();
+    const args = ic.args;
+    const allowed = (target === net.contracts.escrow && ESCROW_FNS.has(fn)) || (target === net.contracts.arbitration && ARBITRATION_FNS.has(fn));
+    if (!allowed) return { ok: false, reason: `not sponsored: ${fn} on ${target.slice(0, 6)}…` };
+    const v: Verdict = { ok: true, kind: fn };
+    if (DEAL_FNS.has(fn) && args[0]) v.dealId = String(scValToNative(args[0]));
+    if (fn === "take_ad" && args[1]) v.caller = String(scValToNative(args[1]));
+    if (fn === "create_ad" && args[0]) v.caller = String(scValToNative(args[0]));
+    return v;
+  }
+  if (func.type === "hostFunctionTypeCreateContractV2" || func.type === "hostFunctionTypeCreateContract") {
+    const exe = func.type === "hostFunctionTypeCreateContractV2" ? func.createContractV2.executable : func.createContract.executable;
+    if (exe.type !== "contractExecutableWasm") return { ok: false, reason: "only WASM contracts can be deployed" };
+    // XDR of a wasm executable: 4-byte discriminant, then the 32-byte hash.
+    const hash = Buffer.from(exe.toXDR()).subarray(4).toString("hex");
+    return hash === ACCOUNT_WASM ? { ok: true, kind: "deploy_smart_account" } : { ok: false, reason: "only the passkey smart account can be deployed" };
+  }
+  return { ok: false, reason: "unsupported host function" };
+}
+
+export function relayerKeypair(seedSecret: string) {
+  return Keypair.fromRawEd25519Seed(createHmac("sha256", seedSecret).update("nfa-relayer").digest());
+}
+
+export function createRelayer(net: NfaNetwork, kp: Keypair, log: (m: string, d?: Record<string, unknown>) => void) {
+  const server = new rpc.Server(net.rpcUrl);
+  const perIp = limiter(40, 60 * 60_000);
+  const perCaller = limiter(15, 60 * 60_000);
+  const perDeal = limiter(8, 24 * 60 * 60_000);
+  let queue: Promise<unknown> = Promise.resolve();
+
+  async function submit(func: xdr.HostFunction, auth: xdr.SorobanAuthorizationEntry[]): Promise<string> {
+    const account = await server.getAccount(kp.publicKey());
+    const tx = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: net.networkPassphrase })
+      .addOperation(Operation.invokeHostFunction({ func, auth }))
+      .setTimeout(60)
+      .build();
+    const prepared = await server.prepareTransaction(tx);
+    if (Number(prepared.fee) > MAX_FEE) throw Object.assign(new Error("fee above the sponsorship cap"), { code: "FEE_LIMIT_EXCEEDED" });
+    prepared.sign(kp);
+    const sent = await server.sendTransaction(prepared);
+    if (sent.status === "ERROR") throw Object.assign(new Error("the network rejected the transaction"), { code: "ONCHAIN_FAILED" });
+    return sent.hash;
+  }
+
+  return {
+    address: kp.publicKey(),
+    /** Handles one SAK relayer request body. Returns the JSON response and HTTP status. */
+    async handle(body: unknown, ip: string): Promise<{ status: number; json: Record<string, unknown> }> {
+      const fail = (status: number, code: string, message: string) => ({ status, json: { success: false, error: code, message } });
+      const b = body as { func?: unknown; auth?: unknown; xdr?: unknown };
+      if (typeof b?.func !== "string" || !Array.isArray(b.auth)) return fail(400, "INVALID_PARAMS", "Send { func, auth } as base64 XDR.");
+      let func: xdr.HostFunction;
+      let auth: xdr.SorobanAuthorizationEntry[];
+      try {
+        func = xdr.HostFunction.fromXDR(b.func, "base64");
+        auth = (b.auth as string[]).map((a) => xdr.SorobanAuthorizationEntry.fromXDR(a, "base64"));
+      } catch {
+        return fail(400, "INVALID_XDR", "Malformed XDR.");
+      }
+      const v = checkHostFunction(func, net);
+      if (!v.ok) return fail(403, "UNAUTHORIZED", v.reason);
+      const lims = [perIp(ip), ...(v.caller ? [perCaller(v.caller)] : []), ...(v.dealId ? [perDeal(v.dealId)] : [])];
+      const blocked = lims.find((l) => !l.ok);
+      if (blocked) return fail(429, "POOL_CAPACITY", `Sponsorship limit reached. Try again in ${blocked.retryAfter}s.`);
+      try {
+        const hash = await (queue = queue.catch(() => {}).then(() => submit(func, auth))) as string;
+        log("relayed", { kind: v.kind, deal: v.dealId, hash });
+        return { status: 200, json: { success: true, data: { hash, status: "PENDING" } } };
+      } catch (e) {
+        const err = e as { code?: string; message?: string };
+        log("relay failed", { kind: v.kind, error: String(err.message).slice(0, 200) });
+        return fail(400, err.code ?? "SIMULATION_FAILED", String(err.message ?? "simulation failed").slice(0, 300));
+      }
+    },
+  };
+}
