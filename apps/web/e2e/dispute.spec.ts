@@ -25,7 +25,8 @@ async function claimWithDebit(page: Page, context: BrowserContext) {
   const dealId = BigInt(/\/deal\/(\d+)/.exec(page.url())![1]!);
   const payer = (await reader().deal(dealId)).payer;
   // Test USDC for the bond (the faucet sends to the smart account; no trustline needed).
-  expect((await fetch(`${API}/faucet`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address: payer }) })).ok).toBe(true);
+  const fr = await fetch(`${API}/faucet`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address: payer }) });
+  expect(fr.ok, `faucet: ${fr.status} ${await fr.clone().text()}`).toBe(true);
 
   await page.getByRole("button", { name: "Get my TestBank debit alert" }).click();
   await expect(page.getByText("Debit alert received")).toBeVisible({ timeout: 60_000 });

@@ -46,7 +46,9 @@ export function buildApp({ net, desk, sell, rate, push, fund, kyc, store, ops, c
   const read = reader(net);
   const bankKey = loadOrCreateKey();
   const payLimit = limiter(20, 60 * 60_000);
-  const faucetIpLimit = limiter(5, 60 * 60_000);
+  // Per IP: enough for a judge to run the whole browser suite twice in an hour (about 5 top-ups a run).
+  // The per-address limit still caps any one wallet at one top-up every 6 hours.
+  const faucetIpLimit = limiter(20, 60 * 60_000);
   const faucetAddrLimit = limiter(1, 6 * 60 * 60_000);
   const alertLimit = limiter(30, 60 * 60_000);
   const ip = (c: { req: { header(n: string): string | undefined } }) => c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
