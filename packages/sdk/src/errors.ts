@@ -118,6 +118,7 @@ export const MATCH_FUND_ERRORS: Record<number, string> = {
   9: "The sponsor's matching budget is used up.",
   10: "The campaign must commit to the beneficiary's alert address.",
   11: "This fund isn't approved to use No Fake Alert proofs yet.",
+  12: "This fund isn't fully set up (verifier or registry missing).",
 };
 
 export type ContractKind = "escrow" | "arbitration" | "registry" | "matchFund" | "token" | "unknown";

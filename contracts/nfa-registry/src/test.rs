@@ -148,3 +148,14 @@ fn rejects_a_duplicate_live_key() {
     env.ledger().with_mut(|l| l.timestamp += TIMELOCK);
     assert_eq!(c.try_execute_key(&pid), Err(Ok(Error::DuplicateKey)));
 }
+
+#[test]
+fn admin_transfer_needs_both_the_old_and_new_admin_to_sign() {
+    let (env, c, admin) = setup();
+    let next = Address::generate(&env);
+    c.transfer_admin(&next);
+    let signers: std::vec::Vec<Address> = env.auths().iter().map(|(a, _)| a.clone()).collect();
+    assert!(signers.contains(&admin), "current admin signed");
+    assert!(signers.contains(&next), "new admin signed");
+    assert_eq!(c.admin().unwrap(), next);
+}

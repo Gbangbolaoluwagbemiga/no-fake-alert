@@ -208,3 +208,15 @@ fn budget_verify_testbank_credit() {
     // Soroban's per-transaction limit is 400M instructions; leave room for the escrow.
     assert!(cpu < 150_000_000, "verification too expensive: {cpu}");
 }
+
+#[test]
+fn admin_transfer_needs_both_the_old_and_new_admin_to_sign() {
+    let s = setup();
+    let admin = s.client.admin();
+    let next = Address::generate(&s.env);
+    s.client.transfer_admin(&next);
+    let signers: std::vec::Vec<Address> = s.env.auths().iter().map(|(a, _)| a.clone()).collect();
+    assert!(signers.contains(&admin), "current admin signed");
+    assert!(signers.contains(&next), "new admin signed");
+    assert_eq!(s.client.admin(), next);
+}

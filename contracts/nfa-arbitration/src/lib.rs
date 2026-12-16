@@ -314,9 +314,12 @@ impl NfaArbitration {
         arbiters(&env)
     }
 
+    /// Hands admin rights to `new_admin` (e.g. a multisig). Both must sign, so a typo can't
+    /// hand the arbiter set to an address nobody controls.
     pub fn transfer_admin(env: Env, new_admin: Address) -> Result<(), Error> {
         let mut cfg = config(&env)?;
         cfg.admin.require_auth();
+        new_admin.require_auth();
         cfg.admin = new_admin;
         env.storage().instance().set(&Key::Config, &cfg);
         Ok(())

@@ -52,6 +52,8 @@ pub enum Error {
     RecipientNotBound = 10,
     /// This contract isn't allowlisted as a nullifier consumer on nfa-verifier yet.
     NotAConsumer = 11,
+    /// The verifier or registry address is missing (never happens after the constructor).
+    NotConfigured = 12,
 }
 
 /// The beneficiary's bank account, as the proof must show it. Hashes are salted by the
@@ -202,9 +204,10 @@ fn reference(env: &Env, pledge_id: u64, donor: &Address) -> BytesN<32> {
     BytesN::from_array(env, &r)
 }
 
-/// USDC the sponsor owes for `kobo`, before the budget cap. Rounds down.
+/// USDC the sponsor owes for `kobo`, before the budget cap. Multiplies before dividing so
+/// only the final result rounds (down). No overflow: kobo < 2^64, so the product is < 2^121.
 pub fn match_for(kobo: u64, rate_kobo: i128, match_bps: u32) -> i128 {
-    (kobo as i128) * UNIT / rate_kobo * (match_bps as i128) / 10_000
+    (kobo as i128) * UNIT * (match_bps as i128) / (rate_kobo * 10_000)
 }
 
 #[contract]
@@ -369,8 +372,16 @@ impl NfaMatchFund {
         if c.budget <= 0 {
             return Err(Error::NoBudgetLeft);
         }
-        let verifier: Address = env.storage().instance().get(&Key::Verifier).unwrap();
-        let registry: Address = env.storage().instance().get(&Key::Registry).unwrap();
+        let verifier: Address = env
+            .storage()
+            .instance()
+            .get(&Key::Verifier)
+            .ok_or(Error::NotConfigured)?;
+        let registry: Address = env
+            .storage()
+            .instance()
+            .get(&Key::Registry)
+            .ok_or(Error::NotConfigured)?;
         let expected = Expected {
             bank_id: c.recipient.bank_id.clone(),
             kind: AlertKind::Credit,

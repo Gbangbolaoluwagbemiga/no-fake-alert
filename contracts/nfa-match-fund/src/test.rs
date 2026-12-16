@@ -546,3 +546,13 @@ fn real_testbank_proof_settles_a_pledge_through_the_real_verifier() {
     assert_eq!(TokenClient::new(&env, &token).balance(&school), paid);
     assert!(verifier.is_nullifier_used(&pi[4]));
 }
+
+#[test]
+fn match_for_rounds_once_not_twice() {
+    // ₦25,000 at ₦1,600/USDC, 1:1 = 15.625 USDC exactly.
+    assert_eq!(match_for(2_500_000, 160_000, 10_000), 156_250_000);
+    // 1 kobo at rate 7, 150% match: 1e7 * 15000 / 70000 = 2,142,857.14 -> 2,142,857.
+    // Dividing first (Scout: divide-before-multiply) rounded twice and lost a stroop.
+    assert_eq!(match_for(1, 7, 15_000), 2_142_857);
+    assert_eq!((UNIT / 7) * 15_000 / 10_000, 2_142_856);
+}

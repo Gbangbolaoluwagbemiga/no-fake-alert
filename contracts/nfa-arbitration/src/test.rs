@@ -261,3 +261,15 @@ fn arbiter_admin() {
     t.env.set_auths(&[]);
     assert!(t.arb.try_add_arbiter(&a).is_err());
 }
+
+#[test]
+fn admin_transfer_needs_both_the_old_and_new_admin_to_sign() {
+    let t = setup(0);
+    let admin = t.arb.config().admin;
+    let next = Address::generate(&t.env);
+    t.arb.transfer_admin(&next);
+    let signers: std::vec::Vec<Address> = t.env.auths().iter().map(|(a, _)| a.clone()).collect();
+    assert!(signers.contains(&admin), "current admin signed");
+    assert!(signers.contains(&next), "new admin signed");
+    assert_eq!(t.arb.config().admin, next);
+}
