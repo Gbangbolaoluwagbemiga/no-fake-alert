@@ -8,6 +8,19 @@
 
 **Live:** https://no-fake-alert.vercel.app · API: https://api-production-01a06e64.up.railway.app/healthz
 
+### Check every claim yourself
+
+| Claim | How to check it |
+|---|---|
+| A ZK proof of a DKIM-signed bank email is verified **on Stellar** | [tx 91fce226…2500](https://stellar.expert/explorer/testnet/tx/91fce226a713ac61bda6a5ab0ba913cbf909830f0c259c43ed370a2522332500) calls `nfa_verifier`. Or prove one in your own browser at [/testbank](https://no-fake-alert.vercel.app/testbank) (about 14 s) and watch the deployed verifier accept it |
+| A proven credit alert releases USDC with no human involved | [tx 68f5497c…e588](https://stellar.expert/explorer/testnet/tx/68f5497c529d40108502de27fdce31206edda446d73fe9d8f30ca883fa1fe588), or do it yourself in two minutes (below) |
+| A forged alert (one digit edited) can't release anything | Press **Try a fake alert** on any deal, or flip **Tamper** on [/testbank](https://no-fake-alert.vercel.app/testbank) |
+| Disputes, default release and late-credit resolution run on-chain | The transaction for each flow is in [Contracts and evidence](#contracts-and-evidence-stellar-testnet) |
+| The bank key is in an on-chain registry with a timelock | [`nfa_registry`](https://stellar.expert/explorer/testnet/contract/CDLIJBI3NTT3WIT54ZUHAWQSZ5OIN2RDHPR4MWGBD4WKDF3J4TS3H6Y6) and the change log at [/banks](https://no-fake-alert.vercel.app/banks) |
+| Every hash and contract in these docs is real | `pnpm --filter @nofakealert/scripts verify-claims` checks every transaction hash cited in the docs (all succeeded on testnet), every contract ID and the live URLs. It runs in CI |
+
+**Who pays and why they'd switch:** a Nigerian P2P USDC merchant stops checking alerts by hand and stops losing trades to forged screenshots. The pricing is proposed, not live. See [docs/BUSINESS.md](docs/BUSINESS.md).
+
 ![A forged alert is blocked; the real one is proven and releases USDC](docs/media/deal-released.png)
 
 | | |
