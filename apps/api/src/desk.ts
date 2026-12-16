@@ -89,6 +89,8 @@ export async function startDesk(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
     await ops.ensureFunded(merchant.publicKey());
     await ops.ensureFunded(tellerKp.publicKey());
     await ops.ensureFunded(arbiter.publicKey());
+    // The arbiter's fee is paid in USDC; a G-address can't receive it without a trustline.
+    await ops.ensureUsdcTrustline(arbiter);
     await ensureUsdc(DESK.targetLiquidity + DESK.bondReserve);
     let ad = await findAd();
     if (!ad) {

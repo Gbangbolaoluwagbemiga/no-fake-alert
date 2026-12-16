@@ -53,6 +53,15 @@ export const api = {
   faucet: (address: string) => call<{ tx: string; usdc: number }>("/faucet", { method: "POST", body: JSON.stringify({ address }) }),
   alert: (b: { to: string; amountKobo: string; last4: string; senderName: string; narration: string; tamper: boolean }) =>
     call<{ eml: string; amount: string }>("/testbank/alert", { method: "POST", body: JSON.stringify(b) }),
+  debit: (dealId: string, payerInbox?: string) =>
+    call<{ eml: string; sessionId: string; payerInbox: string }>("/testbank/debit", { method: "POST", body: JSON.stringify({ dealId, ...(payerInbox ? { payerInbox } : {}) }) }),
+  putEvidence: (b: { dealId: string; by: "payer" | "locker"; note: string; sessionId?: string }) => call<{ hash: string }>("/evidence", { method: "POST", body: JSON.stringify(b) }),
+  evidence: (dealId: string) =>
+    call<{ sessionIdHashOnChain: string | null; bundles: Array<{ hash: string; by: string; body: { note?: string; sessionId?: string; at?: string }; created_at: string; sessionCheck: "match" | "mismatch" | null }> }>(`/evidence/${dealId}`),
+  arbiter: () => call<{ demoArbiter: string; note: string }>("/arbiter"),
+  rule: (dealId: string, winner: "payer" | "locker") => call<{ tx: string }>("/arbiter/rule", { method: "POST", body: JSON.stringify({ dealId, winner }) }),
+  events: (q: { dealId?: string; contract?: string; topic?: string; limit?: number }) =>
+    call<{ events: Array<{ id: string; ledger: number; tx: string; contract: string; topic: string; dealId: string | null; value: Record<string, unknown>; at: string }> }>(`/events?${new URLSearchParams(Object.entries(q).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)]))}`),
   offchain: () => call<{ forgedBlocked: number; released: number; held: number; proofs: number; avgProveMs: number | null; note: string }>("/stats/offchain"),
 };
 

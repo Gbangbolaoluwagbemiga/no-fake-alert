@@ -10,10 +10,10 @@
  */
 import { Noir, type CompiledCircuit, type InputMap } from "@noir-lang/noir_js";
 import { UltraHonkBackend } from "@aztec/bb.js";
-import { TESTBANK_CREDIT } from "@nofakealert/bank-templates";
+import { TESTBANK_CREDIT, TESTBANK_DEBIT } from "@nofakealert/bank-templates";
 import { buildCreditInputs, decodePublicOutputs, decodeReference, hexToBytes, initHasher, modulusFromKey } from "@nofakealert/prover/browser";
 
-export type ProveRequest = { eml: string; salts: { to: string; name: string } };
+export type ProveRequest = { eml: string; salts: { to: string; name: string }; kind?: "credit" | "debit" };
 export type ProveMessage =
   | { type: "stage"; stage: "loading" | "parsing" | "witness" | "proving"; at: number }
   | { type: "facts"; amountKobo: string; reference: string | null; last4: string; to: string; date: string }
@@ -28,7 +28,7 @@ export type ProveMessage =
     }
   | { type: "error"; message: string };
 
-let circuit: CompiledCircuit | null = null;
+const circuits: Partial<Record<"credit" | "debit", CompiledCircuit>> = {};
 let pem: string | null = null;
 
 const post = (m: ProveMessage, transfer: Transferable[] = []) => (self as unknown as DedicatedWorkerGlobalScope).postMessage(m, transfer);
@@ -36,12 +36,14 @@ const post = (m: ProveMessage, transfer: Transferable[] = []) => (self as unknow
 self.onmessage = async (ev: MessageEvent<ProveRequest>) => {
   try {
     post({ type: "stage", stage: "loading", at: performance.now() });
-    circuit ??= (await (await fetch("/circuits/testbank_credit.json")).json()) as CompiledCircuit;
+    const kind = ev.data.kind ?? "credit";
+    const circuit = (circuits[kind] ??= (await (await fetch(`/circuits/testbank_${kind}.json`)).json()) as CompiledCircuit);
+    const template = kind === "debit" ? TESTBANK_DEBIT : TESTBANK_CREDIT;
     pem ??= await (await fetch("/circuits/testbank-nfa2026.pem")).text();
     await initHasher();
 
     post({ type: "stage", stage: "parsing", at: performance.now() });
-    const { inputs, facts } = buildCreditInputs(ev.data.eml, TESTBANK_CREDIT, modulusFromKey(pem), {
+    const { inputs, facts } = buildCreditInputs(ev.data.eml, template, modulusFromKey(pem), {
       to: BigInt(ev.data.salts.to),
       name: BigInt(ev.data.salts.name),
     });
@@ -74,6 +76,6 @@ self.onmessage = async (ev: MessageEvent<ProveRequest>) => {
     post({ type: "done", proof: p.proof, publicInputs, outputs, witnessMs: t1 - t0, proveMs: t2 - t1, threads }, [p.proof.buffer, publicInputs.buffer]);
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
-    post({ type: "error", message: /Cannot satisfy constraint|assert/i.test(msg) ? "The circuit rejected this email: it isn't a valid, unedited TestBank credit alert." : msg });
+    post({ type: "error", message: /Cannot satisfy constraint|assert/i.test(msg) ? "The circuit rejected this email: it isn't a valid, unedited TestBank alert of the expected kind." : msg });
   }
 };

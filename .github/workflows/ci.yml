@@ -47,7 +47,10 @@ jobs:
       - run: nargo compile --workspace
         working-directory: circuits
       - name: web app serves the same circuit the verifier knows
-        run: diff <(jq -r .bytecode circuits/target/testbank_credit.json) <(jq -r .bytecode apps/web/public/circuits/testbank_credit.json)
+        run: |
+          for c in testbank_credit testbank_debit; do
+            diff <(jq -r .bytecode circuits/target/$c.json) <(jq -r .bytecode apps/web/public/circuits/$c.json)
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: circuits-target

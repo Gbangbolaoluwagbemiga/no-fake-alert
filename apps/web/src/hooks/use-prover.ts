@@ -16,7 +16,7 @@ export function useProver() {
 
   useEffect(() => () => worker.current?.terminate(), []);
 
-  const prove = useCallback((eml: string, salts: { to: bigint; name: bigint }) => {
+  const prove = useCallback((eml: string, salts: { to: bigint; name: bigint }, kind: "credit" | "debit" = "credit") => {
     worker.current?.terminate();
     const w = new Worker(new URL("../workers/prove.worker.ts", import.meta.url), { type: "module" });
     worker.current = w;
@@ -32,7 +32,7 @@ export function useProver() {
         else { setState({ status: "error", message: m.message }); w.terminate(); reject(new Error(m.message)); }
       };
       w.onerror = (e) => { setState({ status: "error", message: e.message || "The prover crashed. Try a desktop browser." }); reject(new Error(e.message)); };
-      w.postMessage({ eml, salts: { to: salts.to.toString(), name: salts.name.toString() } });
+      w.postMessage({ eml, kind, salts: { to: salts.to.toString(), name: salts.name.toString() } });
     });
   }, []);
 

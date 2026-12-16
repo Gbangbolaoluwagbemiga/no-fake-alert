@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CopyButton } from "@/components/app/copy";
 import { useDeal, useReleaseTx } from "@/lib/chain";
+import { ProtectionPanel } from "@/components/app/protection-panel";
 import { api, useDealJobs, useDesk, type JobStep, type TellerJob } from "@/lib/api";
 import { useWallet } from "@/lib/wallet";
 import { NET } from "@/lib/config";
@@ -121,12 +122,12 @@ export function DealView({ id }: { id: string }) {
                 )}
               </AnimatePresence>
 
-              {isDesk && d.state === 0 && (
+              {isDesk && d.state <= 2 && (
                 <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="rounded-3xl border bg-card/70 p-6">
                   <div className="flex items-center gap-3">
                     <div className="flex size-10 items-center justify-center rounded-xl bg-naira/15 font-display font-bold text-naira">TB</div>
                     <div>
-                      <p className="font-semibold">Pay with TestBank</p>
+                      <p className="font-semibold">{d.state === 0 ? "Pay with TestBank" : "The credit lands late"}</p>
                       <p className="text-xs text-muted-foreground">A fictional bank with a real DKIM key in the on-chain registry. No real money moves.</p>
                     </div>
                   </div>
@@ -145,9 +146,11 @@ export function DealView({ id }: { id: string }) {
               {!isDesk && d.state === 0 && (
                 <div className="rounded-3xl border bg-card/60 p-6 text-sm text-muted-foreground">
                   <p className="font-medium text-foreground">After you pay</p>
-                  <p className="mt-1">The merchant&apos;s Teller sees the bank alert, proves it and releases your USDC. If they stall, payer protection (proving your debit alert) is on the way: the contract supports it; the debit circuit is in progress.</p>
+                  <p className="mt-1">The merchant&apos;s Teller sees the bank alert, proves it and releases your USDC. If they stall, prove your debit alert below.</p>
                 </div>
               )}
+
+              <ProtectionPanel deal={d} />
 
               <DealFacts d={d} />
             </div>

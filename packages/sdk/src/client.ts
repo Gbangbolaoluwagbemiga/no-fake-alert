@@ -39,6 +39,10 @@ export interface DealView extends Deal { id: bigint }
 export function reader(net: NfaNetwork = TESTNET) {
   const { escrow, registry, arbitration } = clients(net);
   return {
+    /** Escrow config: windows, bond rules, assets. */
+    async config() { return ok((await escrow.config()).result); },
+    async canFinalizeDefault(deal_id: bigint) { return ok((await escrow.can_finalize_default({ deal_id })).result); },
+    async arbiters() { return (await arbitration.arbiters()).result; },
     async adCount() { return (await escrow.ad_count()).result; },
     async dealCount() { return (await escrow.deal_count()).result; },
     async ad(id: number): Promise<AdView> { return { ...ok((await escrow.get_ad({ ad_id: id })).result), id }; },

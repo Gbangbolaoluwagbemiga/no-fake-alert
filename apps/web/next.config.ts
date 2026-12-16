@@ -13,6 +13,7 @@ const nextConfig: NextConfig = {
     return [
       { source: "/testbank", headers: isolated },
       { source: "/merchant", headers: isolated },
+      { source: "/deal/:id", headers: isolated },
       // Workers started from an isolated page must themselves be served with COEP.
       { source: "/_next/static/:path*", headers: [...isolated, { key: "Cross-Origin-Resource-Policy", value: "same-origin" }] },
     ];

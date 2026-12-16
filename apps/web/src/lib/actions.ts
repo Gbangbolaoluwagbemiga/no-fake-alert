@@ -26,3 +26,6 @@ export async function takeAd(submit: (tx: never) => Promise<string>, adId: numbe
   }
   throw new Error("The deal was opened but couldn't be found yet. Check your deals in a moment.");
 }
+
+/** Arbitration calls (evidence) built the same way. */
+export const arbitrationWriter = () => clients(NET).arbitration;

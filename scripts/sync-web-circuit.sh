@@ -6,3 +6,4 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 jq -c "del(.debug_symbols, .file_map)" circuits/target/testbank_credit.json > apps/web/public/circuits/testbank_credit.json
 cp fixtures/testbank/keys/nfa2026.public.pem apps/web/public/circuits/testbank-nfa2026.pem
+jq -c "del(.debug_symbols, .file_map)" circuits/target/testbank_debit.json > apps/web/public/circuits/testbank_debit.json
