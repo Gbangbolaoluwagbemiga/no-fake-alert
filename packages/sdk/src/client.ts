@@ -2,6 +2,7 @@ import { Client as EscrowClient } from "./generated/escrow";
 import { Client as RegistryClient } from "./generated/registry";
 import { Client as VerifierClient } from "./generated/verifier";
 import { Client as ArbitrationClient } from "./generated/arbitration";
+import { Client as MatchFundClient, type Campaign, type Pledge } from "./generated/match_fund";
 import type { Ad, Deal, Reputation } from "./generated/escrow";
 import { TESTNET, type NfaNetwork } from "./network";
 
@@ -19,6 +20,7 @@ export function clients(net: NfaNetwork = TESTNET, signer: Signer = {}) {
     registry: new RegistryClient({ ...base, contractId: net.contracts.registry }),
     verifier: new VerifierClient({ ...base, contractId: net.contracts.verifier }),
     arbitration: new ArbitrationClient({ ...base, contractId: net.contracts.arbitration }),
+    matchFund: new MatchFundClient({ ...base, contractId: net.contracts.matchFund }),
   };
 }
 
@@ -34,10 +36,12 @@ function ok<T>(r: { isOk(): boolean; unwrap(): T; unwrapErr(): { message: string
 
 export interface AdView extends Ad { id: number }
 export interface DealView extends Deal { id: bigint }
+export interface CampaignView extends Campaign { id: number }
+export interface PledgeView extends Pledge { id: bigint }
 
 /** Read-only views. Each call is a simulation: no signature, no fee. */
 export function reader(net: NfaNetwork = TESTNET) {
-  const { escrow, registry, arbitration } = clients(net);
+  const { escrow, registry, arbitration, matchFund } = clients(net);
   return {
     /** Escrow config: windows, bond rules, assets. */
     async config() { return ok((await escrow.config()).result); },
@@ -64,6 +68,10 @@ export function reader(net: NfaNetwork = TESTNET) {
     },
     async banks() { return (await registry.banks()).result; },
     async keys(bank_id: string) { return (await registry.keys({ bank_id })).result; },
+    async campaignCount() { return (await matchFund.campaign_count()).result; },
+    async pledgeCount() { return (await matchFund.pledge_count()).result; },
+    async campaign(id: number): Promise<CampaignView> { return { ...ok((await matchFund.campaign({ campaign_id: id })).result), id }; },
+    async pledge(id: bigint | number): Promise<PledgeView> { return { ...ok((await matchFund.pledge_info({ pledge_id: BigInt(id) })).result), id: BigInt(id) }; },
     async openDisputes() { return (await arbitration.open_disputes()).result; },
     async dispute(deal_id: bigint) { return ok((await arbitration.dispute({ deal_id })).result); },
   };

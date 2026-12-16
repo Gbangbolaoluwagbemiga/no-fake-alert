@@ -42,7 +42,9 @@ export function MarketView() {
   const ads = useAds();
   const desk = useDesk();
   const [q, setQ] = useState("");
-  const [tellerOnly, setTellerOnly] = useState(false);
+  // Default: only merchants whose Teller proved it's running recently. An ad whose Teller is
+  // offline (e.g. a laptop that ran `docker compose` and was shut) can't auto-release.
+  const [showOffline, setShowOffline] = useState(false);
   const [buying, setBuying] = useState<AdView | null>(null);
 
   const active = useMemo(() => (ads.data ?? []).filter((a) => a.active && a.side === 0 && a.liquidity >= a.min_amount), [ads.data]);
@@ -50,7 +52,7 @@ export function MarketView() {
   const info = useMerchantInfo(merchants);
 
   const list = active
-    .filter((a) => !tellerOnly || info.data?.[a.merchant]?.tellerLive)
+    .filter((a) => showOffline || !info.data || info.data[a.merchant]?.tellerLive || a.merchant === desk.data?.merchant)
     .filter((a) => !q || a.merchant.toLowerCase().includes(q.toLowerCase()) || (desk.data?.merchant === a.merchant && "demo desk".includes(q.toLowerCase())))
     .sort((a, b) => (a.merchant === desk.data?.merchant ? -1 : b.merchant === desk.data?.merchant ? 1 : Number(a.rate_kobo - b.rate_kobo)));
 
@@ -71,7 +73,7 @@ export function MarketView() {
               <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search merchant" className="w-48 pl-9" />
             </div>
-            <Button variant={tellerOnly ? "default" : "outline"} onClick={() => setTellerOnly((v) => !v)} className="gap-2"><Bot /> Teller live</Button>
+            <Button variant={showOffline ? "default" : "outline"} onClick={() => setShowOffline((v) => !v)} className="gap-2" aria-pressed={showOffline}><Bot /> {showOffline ? "Showing offline Tellers" : "Live Tellers only"}</Button>
           </div>
         </div>
 
@@ -79,7 +81,7 @@ export function MarketView() {
           {ads.isLoading && Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-36 rounded-3xl" />)}
           {ads.error && <p className="rounded-2xl border border-forged/30 bg-forged/5 p-5 text-sm text-forged">Couldn&apos;t read ads from the chain. Testnet RPC may be slow; retrying.</p>}
           {!ads.isLoading && list.length === 0 && !ads.error && (
-            <div className="rounded-3xl border border-dashed p-12 text-center text-muted-foreground">No ads with liquidity right now.</div>
+            <div className="rounded-3xl border border-dashed p-12 text-center text-muted-foreground">No ads with a live Teller right now.{!showOffline && " Try showing offline Tellers."}</div>
           )}
           <AnimatePresence>
             {list.map((ad, i) => {

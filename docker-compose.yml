@@ -1,4 +1,5 @@
 # One command, no secrets: `docker compose up`, then open http://localhost:3000/testbank.
+# Ports busy? NFA_API_PORT=8791 NFA_WEB_PORT=3001 docker compose up --build
 # Runs against the deployed testnet contracts (deployments/testnet.json).
 #
 #   postgres  indexer, Teller job history, evidence store (local only, never published)
@@ -34,9 +35,12 @@ services:
       context: .
       dockerfile: apps/api/Dockerfile
     image: nofakealert/api:local
+    # Forward SIGTERM to the API so it pauses its desk ad before exiting (see server.ts).
+    init: true
+    stop_grace_period: 30s
     environment:
       DATABASE_URL: postgres://nfa@postgres:5432/nfa
-      CORS_ORIGINS: http://localhost:3000
+      CORS_ORIGINS: http://localhost:${NFA_WEB_PORT:-3000}
       LOCAL_KEYS_FILE: /data/desk-keys.json
       INBOX_DIR: /inbox
       PORT: "8787"
@@ -44,7 +48,7 @@ services:
       - nfa-keys:/data
       - ./teller-inbox:/inbox
     ports:
-      - "8787:8787"
+      - "${NFA_API_PORT:-8787}:8787"
     depends_on:
       postgres:
         condition: service_healthy
@@ -60,11 +64,11 @@ services:
       context: .
       dockerfile: apps/web/Dockerfile
       args:
-        NEXT_PUBLIC_API_URL: http://localhost:8787
-        NEXT_PUBLIC_SITE_URL: http://localhost:3000
+        NEXT_PUBLIC_API_URL: http://localhost:${NFA_API_PORT:-8787}
+        NEXT_PUBLIC_SITE_URL: http://localhost:${NFA_WEB_PORT:-3000}
     image: nofakealert/web:local
     ports:
-      - "3000:3000"
+      - "${NFA_WEB_PORT:-3000}:3000"
     depends_on:
       api:
         condition: service_started

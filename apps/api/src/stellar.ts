@@ -1,5 +1,6 @@
 import { Asset, BASE_FEE, Contract, Horizon, Keypair, Operation, TransactionBuilder, nativeToScVal, rpc } from "@stellar/stellar-sdk";
 import type { NfaNetwork } from "@nofakealert/sdk";
+import { retrying, serial } from "./serial";
 
 /** Circle's testnet USDC (D-011). */
 export const USDC = new Asset("USDC", "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5");
@@ -13,14 +14,16 @@ export function stellarOps(net: NfaNetwork) {
     try { await horizon.loadAccount(pub); return true; } catch { return false; }
   }
 
-  async function classic(kp: Keypair, ops: ReturnType<typeof Operation.payment>[]) {
-    const acct = await horizon.loadAccount(kp.publicKey());
-    const tx = new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: net.networkPassphrase }).setTimeout(60);
-    ops.forEach((o) => tx.addOperation(o));
-    const built = tx.build();
-    built.sign(kp);
-    const res = await horizon.submitTransaction(built);
-    return res.hash;
+  function classic(kp: Keypair, ops: ReturnType<typeof Operation.payment>[]) {
+    return serial(kp.publicKey(), () => retrying(async () => {
+      const acct = await horizon.loadAccount(kp.publicKey());
+      const tx = new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: net.networkPassphrase }).setTimeout(60);
+      ops.forEach((o) => tx.addOperation(o));
+      const built = tx.build();
+      built.sign(kp);
+      const res = await horizon.submitTransaction(built);
+      return res.hash;
+    }));
   }
 
   return {
@@ -55,23 +58,27 @@ export function stellarOps(net: NfaNetwork) {
       })]);
     },
     /** SAC transfer, which works for G- and C-addresses (passkey smart accounts need no trustline). */
-    async sacTransfer(kp: Keypair, token: string, to: string, amount: bigint) {
-      const acct = await soroban.getAccount(kp.publicKey());
-      const op = new Contract(token).call("transfer",
-        nativeToScVal(kp.publicKey(), { type: "address" }), nativeToScVal(to, { type: "address" }), nativeToScVal(amount, { type: "i128" }));
-      const tx = new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: net.networkPassphrase }).addOperation(op).setTimeout(60).build();
-      const prepared = await soroban.prepareTransaction(tx);
-      prepared.sign(kp);
-      const sent = await soroban.sendTransaction(prepared);
-      if (sent.status === "ERROR") throw new Error("transfer rejected by the network");
-      for (let i = 0; i < 30; i++) {
-        const r = await soroban.getTransaction(sent.hash);
-        if (r.status === "SUCCESS") return sent.hash;
-        if (r.status === "FAILED") throw new Error("transfer failed on-chain");
-        await new Promise((ok) => setTimeout(ok, 1000));
-      }
+    sacTransfer(kp: Keypair, token: string, to: string, amount: bigint) {
+      return serial(kp.publicKey(), () => retrying(async () => {
+        const acct = await soroban.getAccount(kp.publicKey());
+        const op = new Contract(token).call("transfer",
+          nativeToScVal(kp.publicKey(), { type: "address" }), nativeToScVal(to, { type: "address" }), nativeToScVal(amount, { type: "i128" }));
+        const tx = new TransactionBuilder(acct, { fee: BASE_FEE, networkPassphrase: net.networkPassphrase }).addOperation(op).setTimeout(60).build();
+        const prepared = await soroban.prepareTransaction(tx);
+        prepared.sign(kp);
+        const sent = await soroban.sendTransaction(prepared);
+        if (sent.status === "TRY_AGAIN_LATER") throw new Error("TRY_AGAIN_LATER");
+        if (sent.status === "ERROR") throw new Error(`transfer rejected by the network: ${String(sent.errorResult?.result?.type ?? "unknown")}`);
+        for (let i = 0; i < 30; i++) {
+          const r = await soroban.getTransaction(sent.hash);
+          if (r.status === "SUCCESS") return sent.hash;
+          if (r.status === "FAILED") throw new Error("transfer failed on-chain");
+          await new Promise((ok) => setTimeout(ok, 1000));
+        }
       throw new Error("transfer not confirmed in time");
+      }));
     },
+    serial,
   };
 }
 

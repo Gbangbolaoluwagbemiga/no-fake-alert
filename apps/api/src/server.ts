@@ -3,6 +3,7 @@ import { initHasher } from "@nofakealert/prover";
 import { TESTNET } from "@nofakealert/sdk";
 import { buildApp } from "./app";
 import { startDesk } from "./desk";
+import { startFund } from "./fund";
 import { loadEnv } from "./env";
 import { stellarOps } from "./stellar";
 import { openStore } from "./store";
@@ -16,6 +17,21 @@ await initHasher();
 const store = await openStore(env.DATABASE_URL);
 const ops = stellarOps(TESTNET);
 const desk = await startDesk(env, TESTNET, ops, log);
+// On shutdown, pause the desk's ad first: a listed ad with no Teller behind it would take
+// buyers' deals that nothing auto-releases. Bounded so a slow RPC can't block the exit.
+let stopping = false;
+for (const sig of ["SIGTERM", "SIGINT"] as const) {
+  process.on(sig, () => {
+    if (stopping) return;
+    stopping = true;
+    log("shutting down", { signal: sig });
+    void Promise.race([desk.pause(), new Promise((r) => setTimeout(r, 20_000))])
+      .catch((e) => log("pause on shutdown failed", { error: String(e).slice(0, 200) }))
+      .finally(() => process.exit(0));
+  });
+}
+
+const fund = await startFund(env, TESTNET, ops, log);
 const relayer = createRelayer(TESTNET, env.DEMO_MERCHANT_SECRET, log);
 for (const a of relayer.addresses) await ops.ensureFunded(a).catch((e) => log("relayer funding failed", { error: String(e) }));
 log("relayer ready", { channels: relayer.addresses });
@@ -25,6 +41,7 @@ const app = buildApp({
   relayer,
   net: TESTNET,
   desk,
+  fund,
   store,
   ops,
   corsOrigins: env.CORS_ORIGINS.split(",").map((s) => s.trim()).filter(Boolean),

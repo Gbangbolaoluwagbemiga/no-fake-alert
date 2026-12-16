@@ -8,3 +8,4 @@ export * as escrow from "./generated/escrow";
 export * as registry from "./generated/registry";
 export * as verifier from "./generated/verifier";
 export * as arbitration from "./generated/arbitration";
+export * as matchFund from "./generated/match_fund";

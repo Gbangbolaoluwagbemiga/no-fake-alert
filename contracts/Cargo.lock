@@ -1325,6 +1325,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "nfa-match-fund"
+version = "0.1.0"
+dependencies = [
+ "nfa-interface",
+ "nfa-registry",
+ "nfa-verifier",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "nfa-registry"
 version = "0.1.0"
 dependencies = [

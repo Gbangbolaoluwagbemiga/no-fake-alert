@@ -3,7 +3,7 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   reactCompiler: true,
   // Workspace packages ship TypeScript source.
-  transpilePackages: ["@nofakealert/sdk", "@nofakealert/prover", "@nofakealert/bank-templates"],
+  transpilePackages: ["@nofakealert/sdk", "@nofakealert/prover", "@nofakealert/bank-templates", "@nofakealert/checkout"],
   // Cross-origin isolation lets bb.js use threads (SharedArrayBuffer) on pages that prove.
   async headers() {
     const isolated = [

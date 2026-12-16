@@ -9,5 +9,6 @@
   "timelock_secs": 300,
   "pending": {
     "registry_testbank_proposal": null
-  }
+  },
+  "match_fund": "CANE6EGYGAN6Q5E2SREZNRJX73JSB4HXJ5AKP3LFJAZYGHPCJJNEH2SO"
 }

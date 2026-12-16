@@ -46,7 +46,18 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   return body;
 }
 
+export interface FundInfo {
+  ready: boolean;
+  error: string | null;
+  campaignId: number | null;
+  contract: string;
+  sponsor: string;
+  school: { address: string; name: string; bank: string; accountNumber: string; alertAddress: string };
+}
+
 export const api = {
+  fund: () => call<FundInfo>("/fund"),
+  fundDonate: (pledgeId: string) => call<{ tx: string; matched: string; proveMs: number }>("/fund/donate", { method: "POST", body: JSON.stringify({ pledgeId }) }),
   desk: () => call<DeskInfo>("/desk"),
   pay: (dealId: string, tamper = false) => call<{ jobId: string; amount: string; reference: string }>("/testbank/pay", { method: "POST", body: JSON.stringify({ dealId, tamper }) }),
   jobs: (dealId: string) => call<{ jobs: TellerJob[] }>(`/deals/${dealId}/jobs`),

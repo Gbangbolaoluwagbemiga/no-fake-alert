@@ -40,6 +40,8 @@ describe("errors", () => {
     expect(humanError("HostError: Error(Contract, #5)")).toMatch(/ad doesn't exist/);
     expect(humanError("Error(Contract, #3)", "registry")).toMatch(/timelock/);
     expect(humanError("Error(Contract, #42)", "arbitration")).toBe("Contract error #42.");
+    expect(humanError("Error(Contract, #8)", TESTNET.contracts.matchFund)).toMatch(/already been matched/);
+    expect(humanError("Error(Contract, #108)", "matchFund")).toMatch(/Wrong recipient/);
   });
   it("blames the innermost failing contract when diagnostic events are present", () => {
     // An arbiter ruling paying its fee to an address without a USDC trustline (seen on testnet):

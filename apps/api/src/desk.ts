@@ -31,11 +31,11 @@ export const DESK = {
 };
 
 /** Salts derived from the merchant key: stable across restarts, never stored or logged. */
-function salt(secret: string, label: string) {
+export function salt(secret: string, label: string) {
   return BigInt("0x" + createHmac("sha256", secret).update(label).digest("hex").slice(0, 32));
 }
 
-const hex32 = (v: bigint) => Buffer.from(v.toString(16).padStart(64, "0"), "hex");
+export const hex32 = (v: bigint) => Buffer.from(v.toString(16).padStart(64, "0"), "hex");
 
 export type Log = (msg: string, data?: Record<string, unknown>) => void;
 
@@ -67,7 +67,8 @@ export async function startDesk(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
 
   async function findAd(): Promise<AdView | null> {
     const ads = await read.ads();
-    return ads.reverse().find((a) => a.merchant === merchant.publicKey() && a.active && a.teller_signer === tellerKp.publicKey()) ?? null;
+    // Active or paused: a desk that was stopped (and paused its ad) picks the same ad up again.
+    return ads.reverse().find((a) => a.merchant === merchant.publicKey() && a.teller_signer === tellerKp.publicKey()) ?? null;
   }
 
   /** Keeps enough USDC in the merchant wallet, buying it on the testnet DEX when low. */
@@ -109,13 +110,19 @@ export async function startDesk(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
         },
         teller_signer: tellerKp.publicKey(),
       });
-      const sent = await tx.signAndSend();
+      const sent = await ops.serial(merchant.publicKey(), () => tx.signAndSend());
       log("desk ad created", { tx: sentHash(sent) });
       ad = await findAd();
       if (!ad) throw new Error("ad not found after create_ad");
-      await (await escrow.deposit_bond_reserve({ ad_id: ad.id, amount: DESK.bondReserve })).signAndSend();
+      const reserve = await escrow.deposit_bond_reserve({ ad_id: ad.id, amount: DESK.bondReserve });
+      await ops.serial(merchant.publicKey(), () => reserve.signAndSend());
     }
     state.adId = ad.id;
+    if (!ad.active) {
+      const on = await escrow.set_ad_active({ ad_id: ad.id, active: true });
+      await ops.serial(merchant.publicKey(), () => on.signAndSend());
+      log("desk ad reactivated", { ad: ad.id });
+    }
     await topUp();
     state.ready = true;
     state.error = null;
@@ -129,7 +136,8 @@ export async function startDesk(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
     const bal = await ensureUsdc(want);
     const amount = bal < want ? bal : want;
     if (amount <= 0n) return;
-    const sent = await (await escrow.deposit_liquidity({ ad_id: state.adId, amount })).signAndSend();
+    const dep = await escrow.deposit_liquidity({ ad_id: state.adId, amount });
+    const sent = await ops.serial(merchant.publicKey(), () => dep.signAndSend());
     log("desk liquidity topped up", { usdc: Number(amount) / 1e7, tx: sentHash(sent) });
   }
 
@@ -139,7 +147,8 @@ export async function startDesk(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
     for (const d of await read.recentDeals(60)) {
       if (d.merchant !== merchant.publicKey() || d.state !== 0 || d.pay_by > now) continue;
       try {
-        const sent = await (await escrow.refund_expired({ deal_id: d.id })).signAndSend();
+        const rf = await escrow.refund_expired({ deal_id: d.id });
+        const sent = await ops.serial(merchant.publicKey(), () => rf.signAndSend());
         log("desk refunded an expired deal", { deal: d.id.toString(), tx: sentHash(sent) });
       } catch (e) {
         log("refund_expired failed", { deal: d.id.toString(), error: String(e).slice(0, 200) });
@@ -171,7 +180,19 @@ export async function startDesk(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
     refundExpired().then(topUp).catch((e) => log("desk upkeep failed", { error: String(e).slice(0, 200) }));
   }, 5 * 60_000);
 
+  /**
+   * Pauses the desk's ad so no one can open a deal that no Teller is watching. Called on
+   * shutdown; the next start reactivates the same ad.
+   */
+  async function pause() {
+    if (state.adId === null) return;
+    const off = await escrow.set_ad_active({ ad_id: state.adId, active: false });
+    const sent = await ops.serial(merchant.publicKey(), () => off.signAndSend());
+    log("desk ad paused for shutdown", { ad: state.adId, tx: sentHash(sent) });
+  }
+
   return {
+    pause,
     teller,
     state,
     merchant: merchant.publicKey(),

@@ -29,3 +29,22 @@ export async function takeAd(submit: (tx: never) => Promise<string>, adId: numbe
 
 /** Arbitration calls (evidence) built the same way. */
 export const arbitrationWriter = () => clients(NET).arbitration;
+
+/** Naira Match Fund calls (pledge, settle), sponsored by the relayer like escrow calls. */
+export const fundWriter = () => clients(NET).matchFund;
+
+/** Pledges a donation and returns its id, found like takeAd finds the new deal. */
+export async function pledge(submit: (tx: never) => Promise<string>, campaignId: number, donor: string, amountKobo: bigint) {
+  const before = Number(await chain.pledgeCount());
+  const tx = await fundWriter().pledge({ campaign_id: campaignId, donor, amount_kobo: amountKobo });
+  const hash = await submit(tx as never);
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const n = Number(await chain.pledgeCount());
+    for (let i = n - 1; i >= before; i--) {
+      const p = await chain.pledge(i);
+      if (p.donor === donor && p.campaign_id === campaignId && p.amount_kobo === amountKobo) return { pledgeId: p.id, hash };
+    }
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+  throw new Error("The pledge was recorded but couldn't be found yet. Try again in a moment.");
+}

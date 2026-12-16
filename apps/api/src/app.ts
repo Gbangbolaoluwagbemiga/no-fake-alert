@@ -11,6 +11,7 @@ import { basicNodeSigner } from "@stellar/stellar-sdk/contract";
 import { clients, findDealEvent } from "@nofakealert/sdk";
 import type { Job } from "@nofakealert/teller";
 import { DESK, type Desk } from "./desk";
+import type { Fund } from "./fund";
 import { limiter } from "./ratelimit";
 import type { Store } from "./store";
 import { UNIT, type StellarOps } from "./stellar";
@@ -25,13 +26,14 @@ export interface Deps {
   relayer?: { addresses: string[]; handle(body: unknown, ip: string): Promise<{ status: number; json: Record<string, unknown> }> };
   net: NfaNetwork;
   desk: Desk;
+  fund?: Fund;
   store: Store;
   ops: StellarOps;
   corsOrigins: string[];
   faucetUsdc: number;
 }
 
-export function buildApp({ net, desk, store, ops, corsOrigins, faucetUsdc, relayer, indexer }: Deps) {
+export function buildApp({ net, desk, fund, store, ops, corsOrigins, faucetUsdc, relayer, indexer }: Deps) {
   const app = new Hono();
   const read = reader(net);
   const bankKey = loadOrCreateKey();
@@ -232,11 +234,35 @@ export function buildApp({ net, desk, store, ops, corsOrigins, faucetUsdc, relay
     if (d.arbiter !== desk.arbiter.publicKey()) return c.json({ error: "This dispute isn't assigned to the demo arbiter." }, 403);
     const { arbitration } = clients(net, { publicKey: desk.arbiter.publicKey(), ...basicNodeSigner(desk.arbiter, net.networkPassphrase) });
     try {
-      const sent = await (await arbitration.rule({ deal_id: b.data.dealId, winner: b.data.winner === "payer" ? 0 : 1 })).signAndSend();
+      const tx = await arbitration.rule({ deal_id: b.data.dealId, winner: b.data.winner === "payer" ? 0 : 1 });
+      const sent = await ops.serial(desk.arbiter.publicKey(), () => tx.signAndSend());
       void store.incr(`rulings.${b.data.winner}`);
       return c.json({ tx: sentHash(sent) });
     } catch (e) {
       return c.json({ error: humanError(e, "arbitration") }, 400);
+    }
+  });
+
+  /** Naira Match Fund demo (contracts/nfa-match-fund): the live campaign and the demo school's bank details. */
+  app.get("/fund", (c) => (fund ? c.json(fund.info()) : c.json({ error: "The match fund demo isn't running here." }, 503)));
+
+  /**
+   * TestBank "transfers" the pledged naira to the demo school; the school's Teller proves the
+   * credit alert and settles the pledge on-chain. Rate-limited like the other alert endpoints.
+   */
+  const donateLimit = limiter(12, 60 * 60_000);
+  app.post("/fund/donate", async (c) => {
+    if (!fund) return c.json({ error: "The match fund demo isn't running here." }, 503);
+    const lim = donateLimit(ip(c));
+    if (!lim.ok) return c.json({ error: `Too many donations. Try again in ${lim.retryAfter}s.` }, 429);
+    const b = z.object({ pledgeId: z.coerce.bigint() }).safeParse(await c.req.json().catch(() => ({})));
+    if (!b.success) return c.json({ error: "pledgeId is required" }, 400);
+    try {
+      const r = await fund.donate(b.data.pledgeId);
+      void store.incr("fund.donations");
+      return c.json(r);
+    } catch (e) {
+      return c.json({ error: humanError(e, net.contracts.matchFund) }, 400);
     }
   });
 

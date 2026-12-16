@@ -103,7 +103,22 @@ export const TOKEN_ERRORS: Record<number, string> = {
   13: "The receiving account has no USDC trustline. Add one, or use a passkey wallet (no trustline needed).",
 };
 
-export type ContractKind = "escrow" | "arbitration" | "registry" | "token" | "unknown";
+/** nfa_match_fund (contracts/nfa-match-fund/src/lib.rs). */
+export const MATCH_FUND_ERRORS: Record<number, string> = {
+  1: "That campaign doesn't exist.",
+  2: "That pledge doesn't exist.",
+  3: "Enter an amount between ₦1 and ₦10,000,000.",
+  4: "The match rate is invalid.",
+  5: "The deadline must be in the future.",
+  6: "This campaign has ended.",
+  7: "The campaign is still running.",
+  8: "This pledge has already been matched.",
+  9: "The sponsor's matching budget is used up.",
+  10: "The campaign must commit to the beneficiary's alert address.",
+  11: "This fund isn't approved to use No Fake Alert proofs yet.",
+};
+
+export type ContractKind = "escrow" | "arbitration" | "registry" | "matchFund" | "token" | "unknown";
 
 /** Which of our contracts an id belongs to. */
 export function contractKind(id: string, net: NfaNetwork): ContractKind {
@@ -111,6 +126,7 @@ export function contractKind(id: string, net: NfaNetwork): ContractKind {
   if (id === c.escrow) return "escrow";
   if (id === c.arbitration) return "arbitration";
   if (id === c.registry) return "registry";
+  if (id === c.matchFund) return "matchFund";
   if (id === c.usdc) return "token";
   return "unknown";
 }
@@ -130,6 +146,7 @@ const TABLES: Record<ContractKind, Record<number, string>> = {
   escrow: ESCROW_ERRORS,
   arbitration: ARBITRATION_ERRORS,
   registry: REGISTRY_ERRORS,
+  matchFund: MATCH_FUND_ERRORS,
   token: TOKEN_ERRORS,
   unknown: {},
 };
@@ -144,13 +161,13 @@ export function humanError(e: unknown, called: ContractKind | string = "escrow",
   const text = e instanceof Error ? e.message : typeof e === "string" ? e : (() => { try { return JSON.stringify(e); } catch { return String(e); } })();
   const root = failingContract(text, net);
   if (root && root.kind !== "unknown") {
-    return TABLES[root.kind][root.code] ?? (root.kind === "escrow" ? PAYMENT_ERRORS[root.code] : undefined) ?? `${root.kind} contract error #${root.code}.`;
+    return TABLES[root.kind][root.code] ?? (root.kind === "escrow" || root.kind === "matchFund" ? PAYMENT_ERRORS[root.code] : undefined) ?? `${root.kind} contract error #${root.code}.`;
   }
   if (/TrustlineMissing|trustline entry is missing/i.test(text)) return TOKEN_ERRORS[13]!;
   const m = /Error\(Contract, #(\d+)\)/.exec(text);
   if (m) {
     const code = Number(m[1]);
-    return TABLES[contract][code] ?? (contract === "escrow" ? PAYMENT_ERRORS[code] : undefined) ?? `Contract error #${code}.`;
+    return TABLES[contract][code] ?? (contract === "escrow" || contract === "matchFund" ? PAYMENT_ERRORS[code] : undefined) ?? `Contract error #${code}.`;
   }
   if (/ProofRejected|verification failed|UnreachableCodeReached|WasmVm, InvalidAction/i.test(text)) return ESCROW_ERRORS[22]!;
   if (/NotAllowedError|The operation either timed out or was not allowed/i.test(text)) return "Passkey prompt was cancelled.";

@@ -17,6 +17,13 @@ describe("relayer allowlist (T22)", () => {
     expect(checkHostFunction(call(TESTNET.contracts.escrow, "release_with_proof", [nativeToScVal(7n, { type: "u64" })]), TESTNET))
       .toMatchObject({ ok: true, dealId: "7" });
   });
+  it("sponsors only pledge and settle on the match fund, and reads the donor", () => {
+    const donor = Keypair.random().publicKey();
+    expect(checkHostFunction(call(TESTNET.contracts.matchFund, "pledge", [nativeToScVal(0, { type: "u32" }), nativeToScVal(donor, { type: "address" })]), TESTNET))
+      .toMatchObject({ ok: true, kind: "pledge", caller: donor });
+    expect(checkHostFunction(call(TESTNET.contracts.matchFund, "settle"), TESTNET).ok).toBe(true);
+    for (const fn of ["create_campaign", "close", "top_up"]) expect(checkHostFunction(call(TESTNET.contracts.matchFund, fn), TESTNET).ok).toBe(false);
+  });
   it("refuses a direct USDC transfer (it would let anyone drain funds through sponsored fees)", () => {
     expect(checkHostFunction(call(TESTNET.contracts.usdc, "transfer"), TESTNET).ok).toBe(false);
   });
