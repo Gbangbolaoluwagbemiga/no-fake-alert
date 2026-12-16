@@ -102,6 +102,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # Every tx hash and contract ID the docs cite must exist and have succeeded on testnet.
+      - run: pnpm --filter @nofakealert/scripts verify-claims
       - run: pnpm --filter @nofakealert/web exec playwright install --with-deps chromium
       # Forged alert rejected (T1/T3) and a real alert proven in the browser, with no email
       # bytes on the wire, then accepted by nfa_verifier on testnet (T20).

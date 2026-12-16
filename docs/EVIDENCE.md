@@ -17,7 +17,7 @@ Current ids are in [`deployments/testnet.json`](../deployments/testnet.json).
 | nfa_match_fund | `CANE6EGYGAN6Q5E2SREZNRJX73JSB4HXJ5AKP3LFJAZYGHPCJJNEH2SO` |
 | USDC (Circle testnet, SAC) | `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` |
 
-Superseded: escrow `CCT2KGSONA7UW7EEAK53B3P32TVKJGPC7WMB57ICEUSECJ235R34OAYX` and its arbitration `CDYG4K2GX6TUV2KJSTUMTBICAN23AFRONR6EHRBZ6KNSJMGLITXUERWH` had the PRNG footprint bug (D-014). Its test funds were withdrawn (`34991b7a…`, `9ddfd5b3…`) and the verifier stopped accepting it as a consumer (`108019be…`).
+Superseded: escrow `CCT2KGSONA7UW7EEAK53B3P32TVKJGPC7WMB57ICEUSECJ235R34OAYX` and its arbitration `CDYG4K2GX6TUV2KJSTUMTBICAN23AFRONR6EHRBZ6KNSJMGLITXUERWH` had the PRNG footprint bug (D-014). Its test funds were withdrawn ([`34991b7a…`](https://stellar.expert/explorer/testnet/tx/34991b7af90f768868909963e6eea0815d981d38c4f469937545eab4f1fd066f), [`9ddfd5b3…`](https://stellar.expert/explorer/testnet/tx/9ddfd5b38cf9d287c9e6eac8bd4cbfaf1904be68b4f1e04a3ba7f978c5e26d06)) and the verifier stopped accepting it as a consumer ([`108019be…`](https://stellar.expert/explorer/testnet/tx/108019beabf66b273db492c35593004648a5acd5600690880de5387e51ecc62c)).
 
 ## Gate 1: a TESTBANK alert proof verified on Stellar testnet
 
@@ -30,7 +30,7 @@ Superseded: escrow `CCT2KGSONA7UW7EEAK53B3P32TVKJGPC7WMB57ICEUSECJ235R34OAYX` an
 
 | Step | Tx |
 |---|---|
-| `propose_key` TESTBANK (`alerts.testbank.nfa` / `testbank.nfa`, selector `nfa2026`) | `03522fd1…` (see deploy log) |
+| `propose_key` TESTBANK (`alerts.testbank.nfa` / `testbank.nfa`, selector `nfa2026`) | [`03522fd1…`](https://stellar.expert/explorer/testnet/tx/03522fd148db8d3c7a3fdaffcf050488a4622f3ca7ed99211efb97e7b0a7cb5f) |
 | `execute_key` after 300 s | `3420465825f7aa268309caf2888430286d03be9b0f2da0c0ab78edd46b75ce1c` |
 
 ## Full buy flow on testnet: alert → proof → USDC released
