@@ -1,5 +1,6 @@
 import { join, resolve } from "node:path";
 import { z } from "zod";
+import { localDeskKeys } from "./local-keys";
 
 const root = resolve(import.meta.dirname, "../../..");
 const secret = (name: string) => z.string().regex(/^S[A-Z2-7]{55}$/, `${name} must be a Stellar secret key`);
@@ -8,7 +9,10 @@ const Env = z.object({
   PORT: z.coerce.number().default(8787),
   /** Comma-separated origins allowed to call the API from a browser. */
   CORS_ORIGINS: z.string().default("http://localhost:3000"),
-  /** Demo desk merchant: creates the TestBank ad, tops up liquidity, pays the faucet. Testnet only. */
+  /**
+   * Demo desk merchant: creates the TestBank ad, tops up liquidity, pays the faucet. Testnet only.
+   * Leave both secrets unset for a local run: LOCAL_KEYS_FILE then holds generated testnet keys.
+   */
   DEMO_MERCHANT_SECRET: secret("DEMO_MERCHANT_SECRET"),
   /** The desk's scoped Teller key: heartbeat and flag only. */
   TELLER_SECRET: secret("TELLER_SECRET"),
@@ -18,12 +22,22 @@ const Env = z.object({
   BB_PATH: z.string().optional(),
   HEARTBEAT_SECS: z.coerce.number().default(600),
   FAUCET_USDC: z.coerce.number().default(25),
+  /** Optional watched folder: `testbank credit --deal N --out <dir>` drops alerts here for the desk's Teller. */
+  INBOX_DIR: z.string().optional(),
 });
+
+const LOCAL_KEYS_FILE = join(root, ".local/desk-keys.json");
 
 export type AppEnv = z.infer<typeof Env>;
 
 /** Validates env at startup and exits with field names (never values) on error. */
 export function loadEnv(src: NodeJS.ProcessEnv = process.env): AppEnv {
+  if (!src.DEMO_MERCHANT_SECRET && !src.TELLER_SECRET) {
+    const file = src.LOCAL_KEYS_FILE ?? LOCAL_KEYS_FILE;
+    const { keys, created } = localDeskKeys(file);
+    console.log(JSON.stringify({ msg: created ? "generated local testnet desk keys" : "using local testnet desk keys", file }));
+    src = { ...src, ...keys };
+  }
   const r = Env.safeParse(src);
   if (!r.success) {
     for (const i of r.error.issues) console.error(`config: ${i.path.join(".")}: ${i.message}`);

@@ -1,13 +1,20 @@
+# Never send secrets, generated keys, real emails or build output into an image.
+.git
 **/node_modules
 **/.next
 **/target
-contracts
-.git
-.github
 **/.env
 **/.env.*
 !**/.env.example
-**/*.log
+.local
+.stellar
 teller-inbox
+*.eml
+!fixtures/testbank/**/*.eml
+*.log
+**/test-results
+**/playwright-report
+# Not needed by the API or web images.
+contracts
+.github
 docs
-apps/web/.env.local

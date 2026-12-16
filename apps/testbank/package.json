@@ -17,7 +17,8 @@
   },
   "dependencies": {
     "@nofakealert/prover": "workspace:*",
-    "@nofakealert/bank-templates": "workspace:*"
+    "@nofakealert/bank-templates": "workspace:*",
+    "@nofakealert/sdk": "workspace:*"
   },
   "devDependencies": {
     "mailauth": "^8.2.1"

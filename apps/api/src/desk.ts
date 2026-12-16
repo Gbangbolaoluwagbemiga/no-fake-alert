@@ -6,7 +6,7 @@ import type { CompiledCircuit } from "@noir-lang/noir_js";
 import { TESTBANK_CREDIT } from "@nofakealert/bank-templates";
 import { commitments } from "@nofakealert/prover";
 import { clients, reader, type AdView, type NfaNetwork } from "@nofakealert/sdk";
-import { Teller, nativeProver, rpcChain, sentHash } from "@nofakealert/teller";
+import { Teller, nativeProver, rpcChain, sentHash, watchInbox } from "@nofakealert/teller";
 import type { AppEnv } from "./env";
 import { UNIT, type StellarOps } from "./stellar";
 
@@ -153,6 +153,10 @@ export async function startDesk(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
   };
   await boot();
   teller.startHeartbeat(() => (state.adId === null ? [] : [state.adId]), env.HEARTBEAT_SECS);
+  if (env.INBOX_DIR) {
+    watchInbox(env.INBOX_DIR, (eml, file) => log("inbox alert", { file, job: teller.submit(eml) }));
+    log("desk watching inbox", { dir: env.INBOX_DIR });
+  }
   let autoFlagAfter = { v: 180, at: 0 };
   teller.startAutoFlag(
     async () => (await read.recentDeals(60))

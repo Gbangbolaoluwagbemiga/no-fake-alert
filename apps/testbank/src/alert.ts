@@ -118,3 +118,11 @@ export function signDebitAlert(a: DebitAlert, key: SigningKey): { eml: string; s
 }
 
 export { relaxedHeader };
+
+/**
+ * Edits one digit of the amount in the signed Subject, the way a fraudster edits a real
+ * alert. The DKIM signature no longer matches, so no proof can be made from it (T3).
+ */
+export function tamperAmount(eml: string): string {
+  return eml.replace(/(Subject: TestBank (?:Credit|Debit): NGN [0-9,]*?)([0-9])(\.[0-9]{2})/, (_m, a: string, d: string, c: string) => `${a}${(Number(d) + 7) % 10}${c}`);
+}

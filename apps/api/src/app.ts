@@ -4,7 +4,7 @@ import { z } from "zod";
 import { formatNaira, humanError, reader, type NfaNetwork } from "@nofakealert/sdk";
 import { sentHash } from "@nofakealert/teller";
 import { koboToNaira } from "@nofakealert/bank-templates";
-import { loadOrCreateKey, signCreditAlert, signDebitAlert } from "@nofakealert/testbank";
+import { loadOrCreateKey, signCreditAlert, signDebitAlert, tamperAmount } from "@nofakealert/testbank";
 import { commitments } from "@nofakealert/prover";
 import { createHash } from "node:crypto";
 import { basicNodeSigner } from "@stellar/stellar-sdk/contract";
@@ -15,13 +15,8 @@ import { limiter } from "./ratelimit";
 import type { Store } from "./store";
 import { UNIT, type StellarOps } from "./stellar";
 
-/**
- * Changes one digit of the amount in the signed Subject, after signing: exactly what a
- * fraudster editing a real alert does. The DKIM signature no longer matches (T3).
- */
-export function tamperAmount(eml: string): string {
-  return eml.replace(/(Subject: TestBank Credit: NGN [0-9,]*?)([0-9])(\.[0-9]{2})/, (_m, a: string, d: string, c: string) => `${a}${(Number(d) + 7) % 10}${c}`);
-}
+/** Re-exported: the API's forged-alert button and the TestBank CLI share one definition (T3). */
+export { tamperAmount };
 
 const ADDRESS = /^[GC][A-Z2-7]{55}$/;
 
@@ -241,7 +236,7 @@ export function buildApp({ net, desk, store, ops, corsOrigins, faucetUsdc, relay
       void store.incr(`rulings.${b.data.winner}`);
       return c.json({ tx: sentHash(sent) });
     } catch (e) {
-      return c.json({ error: humanError(e) }, 400);
+      return c.json({ error: humanError(e, "arbitration") }, 400);
     }
   });
 

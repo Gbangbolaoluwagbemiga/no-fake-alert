@@ -96,14 +96,21 @@ export function WalletProvider({ children }: { children: ReactNode }) {
 
   const submit = useCallback(async <T,>(tx: contract.AssembledTransaction<T>) => {
     const k = await kit();
-    const res = await k.signAndSubmit(tx);
-    if (!res.success) throw new Error(humanError(res.error));
+    // A passkey prompt left open or a stalled relayer must surface as an error, not a spinner.
+    const res = await Promise.race([
+      k.signAndSubmit(tx),
+      new Promise<never>((_, rej) => setTimeout(() => rej(new Error("The transaction took too long to confirm. Check the deal page before trying again.")), SUBMIT_TIMEOUT_MS)),
+    ]);
+    if (!res.success) throw new Error(humanError(res.error, tx.options.contractId));
     return res.hash;
   }, [kit]);
 
   const value = useMemo(() => ({ status, address, create, connect, disconnect, submit }), [status, address, create, connect, disconnect, submit]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
+
+/** Passkey prompt plus relayer submission plus inclusion; the relayer itself gives up at 60s. */
+const SUBMIT_TIMEOUT_MS = 150_000;
 
 export function useWallet() {
   const c = useContext(Ctx);

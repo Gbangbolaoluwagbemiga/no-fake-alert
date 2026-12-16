@@ -1,0 +1,94 @@
+# One command, no secrets: `docker compose up`, then open http://localhost:3000/testbank.
+# Runs against the deployed testnet contracts (deployments/testnet.json).
+#
+#   postgres  indexer, Teller job history, evidence store (local only, never published)
+#   api       API + indexer + fee relayer + a local demo desk (a TestBank merchant with its own
+#             Teller, native prover). Its testnet keys are generated on first start into the
+#             nfa-keys volume and funded by friendbot; the desk buys testnet USDC on the DEX.
+#   web       the Next.js app, pointed at the local API
+#
+# TestBank alerts from the CLI land in ./teller-inbox, which the desk's Teller watches:
+#   docker compose run --rm testbank credit --deal <id> --out /inbox
+# A merchant running their own Teller (their keys in .env.teller, see apps/teller/.env.example):
+#   docker compose --profile merchant up teller
+name: no-fake-alert
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: nfa
+      POSTGRES_USER: nfa
+      # Reachable only on the compose network; no port is published.
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nfa -d nfa"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    image: nofakealert/api:local
+    environment:
+      DATABASE_URL: postgres://nfa@postgres:5432/nfa
+      CORS_ORIGINS: http://localhost:3000
+      LOCAL_KEYS_FILE: /data/desk-keys.json
+      INBOX_DIR: /inbox
+      PORT: "8787"
+    volumes:
+      - nfa-keys:/data
+      - ./teller-inbox:/inbox
+    ports:
+      - "8787:8787"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8787/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:8787
+        NEXT_PUBLIC_SITE_URL: http://localhost:3000
+    image: nofakealert/web:local
+    ports:
+      - "3000:3000"
+    depends_on:
+      api:
+        condition: service_started
+
+  testbank:
+    image: nofakealert/api:local
+    profiles: ["tools"]
+    entrypoint: ["pnpm", "--silent", "--filter", "@nofakealert/testbank", "testbank"]
+    volumes:
+      - ./teller-inbox:/inbox
+
+  teller:
+    image: nofakealert/api:local
+    profiles: ["merchant"]
+    command: ["pnpm", "--filter", "@nofakealert/teller", "start"]
+    env_file: .env.teller
+    environment:
+      INBOX_DIR: /inbox
+      PORT: "8788"
+    volumes:
+      - ./teller-inbox:/inbox
+    ports:
+      - "8788:8788"
+
+volumes:
+  pgdata:
+  nfa-keys:

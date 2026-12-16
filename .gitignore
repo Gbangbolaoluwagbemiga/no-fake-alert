@@ -47,3 +47,6 @@ teller-inbox/
 .vercel
 .env*.local
 *.tmp.mjs
+
+# Generated local testnet keys (docker compose / pnpm dev without secrets)
+.local/

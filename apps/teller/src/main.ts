@@ -9,7 +9,7 @@
  * Holds only the scoped teller key. Health: GET http://localhost:$PORT/healthz
  */
 import { createServer } from "node:http";
-import { mkdirSync, readFileSync, readdirSync, renameSync, watch } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { z } from "zod";
 import type { CompiledCircuit } from "@noir-lang/noir_js";
@@ -19,6 +19,7 @@ import { TESTNET } from "@nofakealert/sdk";
 import { rpcChain } from "./chain";
 import { nativeProver } from "./prover";
 import { Teller } from "./teller";
+import { watchInbox } from "./inbox";
 
 const root = resolve(import.meta.dirname, "../../..");
 const Env = z.object({
@@ -61,21 +62,7 @@ const teller = new Teller(
 );
 teller.startHeartbeat(() => env.AD_IDS, env.HEARTBEAT_SECS);
 
-const done = join(env.INBOX_DIR, "processed");
-mkdirSync(done, { recursive: true });
-const seen = new Set<string>();
-const pick = () => {
-  for (const f of readdirSync(env.INBOX_DIR)) {
-    if (!f.endsWith(".eml") || seen.has(f)) continue;
-    seen.add(f);
-    const path = join(env.INBOX_DIR, f);
-    const eml = readFileSync(path, "utf8");
-    renameSync(path, join(done, f));
-    teller.submit(eml);
-  }
-};
-pick();
-watch(env.INBOX_DIR, () => pick());
+watchInbox(env.INBOX_DIR, (eml) => teller.submit(eml));
 
 createServer((req, res) => {
   if (req.url === "/healthz") {

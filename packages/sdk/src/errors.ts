@@ -1,5 +1,9 @@
+import { TESTNET, type NfaNetwork } from "./network";
+
 /**
  * Contract error codes mapped to sentences a buyer or merchant can act on.
+ * Each contract numbers its errors from 1, so a bare "#13" is ambiguous: humanError
+ * reads the failing contract's id from the diagnostic events and picks the right table.
  * Codes 1–35 are nfa_escrow (contracts/nfa-escrow/src/types.rs); 101–110 are
  * nfa-interface's PaymentError, surfaced by contracts that call verify_naira_payment.
  */
@@ -54,13 +58,99 @@ export const PAYMENT_ERRORS: Record<number, string> = {
   110: "This alert was already used.",
 };
 
-/** Turns anything a contract call throws into one readable sentence. Never "[object Object]". */
-export function humanError(e: unknown): string {
+
+/** nfa_arbitration (contracts/nfa-arbitration/src/lib.rs). */
+export const ARBITRATION_ERRORS: Record<number, string> = {
+  1: "The arbitration contract isn't set up yet.",
+  2: "Only the escrow contract can do that.",
+  3: "This deal already has a dispute.",
+  4: "There's no dispute for this deal.",
+  5: "This dispute is already closed.",
+  6: "Only the arbiter assigned to this dispute can rule on it.",
+  7: "Only the payer or the locker of this deal can do that.",
+  8: "This dispute already has the maximum amount of evidence.",
+  9: "The payer still has time to match the bond.",
+  10: "The bond has already been matched.",
+  11: "This dispute doesn't need a bond.",
+  12: "The arbiter's deadline hasn't passed yet.",
+  13: "No arbiter is available right now.",
+  14: "That address is already an arbiter.",
+  15: "That address isn't an arbiter.",
+  16: "This dispute already has an arbiter.",
+};
+
+/** nfa_registry (contracts/nfa-registry/src/lib.rs). */
+export const REGISTRY_ERRORS: Record<number, string> = {
+  1: "The registry isn't set up yet.",
+  2: "That key proposal doesn't exist.",
+  3: "The key proposal's timelock hasn't passed yet.",
+  4: "That bank key isn't in the registry.",
+  5: "The key's validity window is invalid.",
+  6: "The key's alert-type mask is invalid.",
+  7: "That bank key is already registered.",
+};
+
+/** Stellar Asset Contract (USDC) errors, from the SAC's ContractError. */
+export const TOKEN_ERRORS: Record<number, string> = {
+  1: "The token contract hit an internal error.",
+  2: "The token doesn't support that operation.",
+  6: "The receiving account doesn't exist yet.",
+  8: "Token amounts can't be negative.",
+  9: "The token allowance is too low.",
+  10: "Not enough USDC for this transaction.",
+  11: "This account isn't authorised to hold USDC.",
+  12: "That amount is too large.",
+  13: "The receiving account has no USDC trustline. Add one, or use a passkey wallet (no trustline needed).",
+};
+
+export type ContractKind = "escrow" | "arbitration" | "registry" | "token" | "unknown";
+
+/** Which of our contracts an id belongs to. */
+export function contractKind(id: string, net: NfaNetwork): ContractKind {
+  const c = net.contracts;
+  if (id === c.escrow) return "escrow";
+  if (id === c.arbitration) return "arbitration";
+  if (id === c.registry) return "registry";
+  if (id === c.usdc) return "token";
+  return "unknown";
+}
+
+/**
+ * Finds the root-cause contract error: the oldest diagnostic "error" event that names a
+ * contract. RPC prints the event log newest first, so the root cause is the last match.
+ */
+export function failingContract(text: string, net: NfaNetwork = TESTNET): { kind: ContractKind; code: number } | null {
+  const re = /contract:(C[A-Z2-7]{55})[^\n]{0,200}?Error\(Contract, #(\d+)\)/g;
+  let last: { kind: ContractKind; code: number } | null = null;
+  for (let m = re.exec(text); m; m = re.exec(text)) last = { kind: contractKind(m[1]!, net), code: Number(m[2]) };
+  return last;
+}
+
+const TABLES: Record<ContractKind, Record<number, string>> = {
+  escrow: ESCROW_ERRORS,
+  arbitration: ARBITRATION_ERRORS,
+  registry: REGISTRY_ERRORS,
+  token: TOKEN_ERRORS,
+  unknown: {},
+};
+
+/**
+ * Turns anything a contract call throws into one readable sentence. Never "[object Object]".
+ * Simulation errors carry only "Error(Contract, #N)", so `called` says which contract was
+ * invoked: a kind, or a contract id. It defaults to the escrow, which most app calls hit.
+ */
+export function humanError(e: unknown, called: ContractKind | string = "escrow", net: NfaNetwork = TESTNET): string {
+  const contract: ContractKind = /^C[A-Z2-7]{55}$/.test(called) ? contractKind(called, net) : (called as ContractKind);
   const text = e instanceof Error ? e.message : typeof e === "string" ? e : (() => { try { return JSON.stringify(e); } catch { return String(e); } })();
+  const root = failingContract(text, net);
+  if (root && root.kind !== "unknown") {
+    return TABLES[root.kind][root.code] ?? (root.kind === "escrow" ? PAYMENT_ERRORS[root.code] : undefined) ?? `${root.kind} contract error #${root.code}.`;
+  }
+  if (/TrustlineMissing|trustline entry is missing/i.test(text)) return TOKEN_ERRORS[13]!;
   const m = /Error\(Contract, #(\d+)\)/.exec(text);
   if (m) {
     const code = Number(m[1]);
-    return ESCROW_ERRORS[code] ?? PAYMENT_ERRORS[code] ?? `Contract error #${code}.`;
+    return TABLES[contract][code] ?? (contract === "escrow" ? PAYMENT_ERRORS[code] : undefined) ?? `Contract error #${code}.`;
   }
   if (/ProofRejected|verification failed|UnreachableCodeReached|WasmVm, InvalidAction/i.test(text)) return ESCROW_ERRORS[22]!;
   if (/NotAllowedError|The operation either timed out or was not allowed/i.test(text)) return "Passkey prompt was cancelled.";
