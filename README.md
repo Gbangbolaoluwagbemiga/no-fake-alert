@@ -184,6 +184,8 @@ Anyone can check their own bank locally with `nfa template test` ([docs/ADD_A_BA
 - the match fund;
 - the SDK, MCP server and checkout widget;
 - the CBN indicative rate;
+- merchant onboarding: ads unlock only after one alert is proven end to end in the browser (D-027);
+- the PDF proof receipt, the installable PWA with per-deal push, and English/Pidgin UI;
 - 10 browser tests that drive all of this on testnet against the production deployment.
 
 **Mocked or demo-only:**
@@ -205,7 +207,8 @@ Anyone can check their own bank locally with `nfa template test` ([docs/ADD_A_BA
 - **A real-bank template and proof.** Waits on the owner's Gate 0 check.
 - **Telegram live run.** The chat is unit-tested; the live bot needs the owner's bot token, and its Claude replies need an Anthropic key.
 - **Three Scout fixes not yet live.** They are in source but not on testnet until the next contract release ([SECURITY_REVIEW](docs/SECURITY_REVIEW.md)).
-- **Remaining features:** Pidgin English, PWA, the merchant onboarding wizard, a PDF receipt, EURC/USDT0, staking tiers, CCTP deposits, WhatsApp, and the Registry verified-source badge.
+- **Remaining features:** EURC/USDT0, staking tiers, CCTP deposits, WhatsApp, and the Registry verified-source badge.
+- **Pidgin strings** are written but await review by a native speaker (the owner).
 
 Progress is tracked in [PROGRESS.md](PROGRESS.md).
 

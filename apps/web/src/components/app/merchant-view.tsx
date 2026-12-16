@@ -21,9 +21,10 @@ import { useWallet } from "@/lib/wallet";
 import { useProver } from "@/hooks/use-prover";
 import { NET } from "@/lib/config";
 import { cn } from "@/lib/utils";
+import { OnboardingWizard, setupVerified, type MerchantProfile } from "@/components/app/onboarding-wizard";
 
 /** The merchant's private alert profile. Kept only in this browser: the chain sees salted hashes. */
-interface Profile { alertAddress: string; name: string; last4: string; toSalt: string; nameSalt: string }
+type Profile = MerchantProfile;
 
 const salt = () => "0x" + Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 const key = (addr: string) => `nfa.merchant.${addr}`;
@@ -108,7 +109,8 @@ function Dashboard({ address }: { address: string }) {
 
         <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.15fr]">
           <div className="space-y-6">
-            {profile && <CreateAd address={address} profile={profile} saveProfile={saveProfile} balance={bal.data ?? 0n} busy={busy} run={run} submit={w.submit} />}
+            {profile && <OnboardingWizard profile={profile} save={saveProfile} />}
+            {profile && <CreateAd address={address} profile={profile} balance={bal.data ?? 0n} busy={busy} run={run} submit={w.submit} />}
             {profile && <TellerSetup address={address} profile={profile} adIds={mine.map((a) => a.id)} />}
           </div>
           <div className="space-y-6">
@@ -143,12 +145,13 @@ function Dashboard({ address }: { address: string }) {
 type Run = (label: string, fn: () => Promise<unknown>, ok: string) => Promise<void>;
 type Submit = ReturnType<typeof useWallet>["submit"];
 
-function CreateAd({ address, profile, saveProfile, balance, busy, run, submit }: { address: string; profile: Profile; saveProfile: (p: Profile) => void; balance: bigint; busy: string | null; run: Run; submit: Submit }) {
+function CreateAd({ address, profile, balance, busy, run, submit }: { address: string; profile: Profile; balance: bigint; busy: string | null; run: Run; submit: Submit }) {
   const [f, setF] = useState({ rate: "1600", min: "1", max: "50", liquidity: "20", teller: "" });
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
-  const ready = /\S+@\S+\.\S+/.test(profile.alertAddress) && /^\d{4}$/.test(profile.last4) && /^[A-Z .'-]{2,40}$/.test(profile.name);
+  const ready = setupVerified(profile);
 
   const create = () => run("Create ad", async () => {
+    if (!setupVerified(profile)) throw new Error("Finish the alert check first: your details changed since the last one.");
     const { initHasher, commitments } = await import("@nofakealert/prover/browser");
     await initHasher();
     const liquidity = parseAsset(f.liquidity);
@@ -176,13 +179,8 @@ function CreateAd({ address, profile, saveProfile, balance, busy, run, submit }:
   return (
     <section className="rounded-3xl border bg-card/70 p-6">
       <p className="mb-1 flex items-center gap-2 font-semibold"><Plus className="size-4 text-verified" /> Create an ad</p>
-      <p className="mb-5 text-xs text-muted-foreground">Your bank details stay on this device; the escrow stores only salted hashes. TestBank is the only bank live today.</p>
-      <div className="grid gap-3">
-        <div className="grid grid-cols-2 gap-3">
-          <F label="Alert inbox (your bank emails it)" value={profile.alertAddress} onChange={(e) => saveProfile({ ...profile, alertAddress: e.target.value.trim().toLowerCase() })} />
-          <F label="Account last 4" value={profile.last4} onChange={(e) => saveProfile({ ...profile, last4: e.target.value.replace(/\D/g, "").slice(0, 4) })} mono />
-        </div>
-        <F label="Account name (as the bank prints it)" value={profile.name} onChange={(e) => saveProfile({ ...profile, name: e.target.value.toUpperCase() })} />
+      <p className="mb-5 text-xs text-muted-foreground">{ready ? <>Paid to <span className="font-mono">****{profile.last4}</span>, alerts to {profile.alertAddress}. TestBank is the only bank live today.</> : "Unlocks once your alert setup passes every check above."}</p>
+      <div className={cn("grid gap-3", !ready && "pointer-events-none opacity-50")} aria-disabled={!ready}>
         <div className="grid grid-cols-3 gap-3">
           <F label="Rate ₦/USDC" value={f.rate} onChange={set("rate")} mono />
           <F label="Min USDC" value={f.min} onChange={set("min")} mono />
@@ -195,7 +193,6 @@ function CreateAd({ address, profile, saveProfile, balance, busy, run, submit }:
         <Button size="lg" className="mt-1 gap-2" disabled={!ready || !!busy} onClick={create}>
           {busy === "Create ad" ? <Loader2 className="animate-spin" /> : <ShieldCheck />} Create ad and lock USDC
         </Button>
-        {!ready && <p className="text-xs text-muted-foreground">Fill in your alert inbox, last 4 digits and account name (capital letters only) first.</p>}
         {f.rate && f.min && <p className="text-xs text-muted-foreground">A {f.min} USDC trade asks the buyer for about {(() => { try { return formatNaira(nairaFor(parseAsset(f.min), BigInt(Math.round(Number(f.rate) * 100)))); } catch { return "–"; } })()} plus a unique ₦1–₦999.</p>}
       </div>
     </section>
@@ -268,8 +265,26 @@ function TellerSetup({ address, profile, adIds }: { address: string; profile: Pr
         <div className="absolute right-2 top-2"><CopyButton value={env} label="Teller command" className="size-7 border-white/10 bg-transparent" /></div>
         <pre className="overflow-x-auto p-4 pr-12 font-mono text-[11px] leading-relaxed text-white/80"><Terminal className="mb-2 size-4 text-white/40" />{env}</pre>
       </div>
+      <TellerPulse merchant={address} />
       <p className="mt-3 text-[11px] text-muted-foreground">Your salts are stored only in this browser. Back them up: without them a proof can&apos;t bind your inbox.</p>
     </section>
+  );
+}
+
+/** Last on-chain heartbeat from this merchant's Teller: the default timer only runs while it's fresh. */
+function TellerPulse({ merchant }: { merchant: string }) {
+  const seen = useQuery({
+    queryKey: ["teller-seen", merchant],
+    queryFn: async () => { const at = Number(await chain.tellerLastSeen(merchant)); return at ? Math.floor((Date.now() / 1000 - at) / 60) : null; },
+    refetchInterval: 60_000,
+  });
+  const mins = seen.data ?? null;
+  const live = mins !== null && mins <= 15;
+  return (
+    <p className="mt-3 flex items-center gap-2 text-xs" data-testid="teller-pulse">
+      <span className={cn("size-2 rounded-full", live ? "bg-verified animate-pulse" : "bg-muted-foreground/40")} />
+      {seen.isLoading ? "Checking Teller heartbeat…" : mins === null ? "No Teller heartbeat on-chain yet: your deals run in Classic protection." : `Last Teller heartbeat ${mins < 1 ? "under a minute" : `${mins} min`} ago${live ? "" : " (stale: start Teller to keep auto-flag on)"}.`}
+    </p>
   );
 }
 

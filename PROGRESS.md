@@ -7,7 +7,7 @@
 |---|---|---|
 | Working product (30) | 7/10 | Fresh clone → `docker compose up` → buy, fund and TestBank specs pass locally. Production passes 10/10 browser tests on testnet (buy, sell, disputes, passkeys). **Missing: the real-bank proof (Gate 0).** |
 | Innovation (25) | 8/10 | ZK bank-email proofs verified on Soroban; both-proofs incentive design; Teller auto-release; the proof as a building block (second contract `nfa_match_fund`, checkout widget, SDK, MCP) |
-| Market fit (25) | 5/10 | Mobile-first passkey flow, both directions, the CBN indicative rate. **Missing: any real bank template, real merchant feedback (owner-led), Pidgin.** |
+| Market fit (25) | 5/10 | Mobile-first passkey flow, both directions, the CBN indicative rate. Pidgin UI (awaiting the owner's review), PWA with push, merchant onboarding wizard. **Missing: any real bank template, real merchant feedback (owner-led).** |
 | Code quality (20) | 8/10 | CI green; 36/37 threat rows tested; property tests (2,000-case run); Scout + audits triaged; a README per package. **Missing: the Registry verified-source badge; three Scout fixes await the next contract release.** |
 
 ## Phases
@@ -28,7 +28,7 @@
 | 12 | One-command run | done | `docker compose up` from a fresh clone (D-020) | buy + fund + TestBank specs pass against the local stack | – |
 | 13 | Market evidence | not started | | | Owner-led: 3–5 Lagos merchants, real quotes only |
 | 14 | Submission | in progress | README, `docs/ARCHITECTURE.md`, `docs/EVIDENCE.md` | | `docs/DEMO.md`, `docs/SUBMISSION.md`, demo video (owner) |
-| 15 | Extended scope (§4.9, §4.10) | in progress | Done: sell direction, KYC name match (mock provider), checkout + match fund, template kit, stats, indicative rate (CBN), SECURITY.md, MAINNET.md, observability | see packages | Pidgin, PWA, onboarding wizard, PDF receipt, EURC/USDT0, staking tiers, CCTP, WhatsApp, Didit live, Registry badge |
+| 15 | Extended scope (§4.9, §4.10) | in progress | Done: sell direction, KYC name match (mock provider), checkout + match fund, template kit, stats, indicative rate (CBN), SECURITY.md, MAINNET.md, observability, Pidgin, PWA + push, PDF receipt, onboarding wizard (D-027) | see packages; e2e pwa, i18n, receipt, onboarding | EURC/USDT0, staking tiers, CCTP, WhatsApp, Didit live, Registry badge |
 
 ## Log
 - 2026-12-10: Folder created with CLAUDE.md, docs/PLAN.md and this file. No code (hackathon starts 2026-12-14 17:00 UTC+1).
@@ -42,3 +42,5 @@
 - 2026-12-16: SDK (generated clients), Next.js web app (landing, market, deal, TestBank, merchant, proofs, banks, stats, developers), Teller pipeline, API with hosted demo desk, faucet and fee relayer. Deployed: web on Vercel (https://no-fake-alert.vercel.app), API + Postgres on Railway. Browser prover works (13.8 s, 8 threads) and its proofs pass the deployed verifier. Playwright e2e on real testnet: forged alert blocked, browser proof with no email bytes on the wire, full buy flow, passkey buyer and passkey merchant flows: 7/7 passing against production with parallel workers.
 - 2026-12-16 (afternoon): Escrow v2 (admin can't swap verifier/registry/arbitration, D-024). KYC name match with a labelled mock provider (T19). Naira Match Fund (second app). Checkout widget. `docker compose up` verified from a fresh clone. Template kit CLI and docs/ADD_A_BANK.md.
 - 2026-12-16 (evening): Production browser suite 9/9 on the v2 contracts, incl. both dispute flows. Sell direction built and verified live (e2e:sell, default finalize, browser spec locally and on production). CBN indicative rate. Scout static analysis run (rustc 1.98 for dylint) and triaged; fixes for arbitration admin transfer and match-fund precision (not yet redeployed). Found and fixed transactions built outside the per-account queue (API and Teller). Teller anomaly messages; IMAP source tested against GreenMail in CI. SDK lifecycle helpers + live example (deal 12). A README for every package; ARCHITECTURE.md; threat model 36/37 tested.
+- 2026-12-17: PDF proof receipt (pdf-lib) shipped; e2e receipt spec passes on production. Merchant onboarding wizard (D-027): a ₦1.00 TestBank alert or the merchant's own .eml goes through template, To:, DKIM, in-browser proof, verifier simulation, to_hash, last 4 and registry checks before Create ad unlocks. New e2e onboarding spec (wrong inbox, edited alert, non-email) passes locally.
+- 2026-12-17: Found while testing onboarding: the PWA service worker (since d8facc2) stalled in-browser proving on controlled pages, production included. Fixed (worker scripts and wasm bypass the cache, D-026). New regression test fails on the old worker and passes on the fix.

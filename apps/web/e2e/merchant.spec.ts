@@ -31,6 +31,14 @@ test("passkey merchant: faucet, create an ad, and release a buyer's deal by prov
   await page.getByLabel("Alert inbox (your bank emails it)").fill(INBOX);
   await page.getByLabel("Account last 4").fill("7788");
   await page.getByLabel("Account name (as the bank prints it)").fill("TEST MERCHANT");
+  // Onboarding: ads stay locked until one alert passes every check a buyer's payment will face.
+  await expect(page.getByRole("button", { name: "Create ad and lock USDC" })).toBeDisabled();
+  await page.getByRole("button", { name: /Send me a ₦1.00 TestBank alert/ }).click();
+  const wizard = page.getByTestId("onboarding");
+  await expect(wizard.getByText("verified", { exact: true })).toBeVisible({ timeout: 240_000 });
+  for (const id of ["bank", "inbox", "signed", "proof", "verifier", "binding", "account", "registry"]) {
+    await expect(wizard.locator(`[data-check=${id}]`)).toHaveAttribute("data-ok", "true");
+  }
   await page.getByRole("button", { name: "Create ad and lock USDC" }).click();
   await expect(page.getByText("Ad live with USDC locked in the escrow")).toBeVisible({ timeout: 180_000 });
 

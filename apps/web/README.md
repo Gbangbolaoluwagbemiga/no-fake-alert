@@ -7,7 +7,7 @@ Next.js 16, Tailwind 4, shadcn/ui and Motion. Live at https://no-fake-alert.verc
 | `/` | The fake-alert problem, how it works, live proof-verified counters read from the chain |
 | `/market` | Buy or sell USDC. Ads show live Teller status, proof-verified trades and the CBN indicative rate |
 | `/deal/[id]` | Pay (buy) or get paid (sell), with a countdown, a live Teller timeline, payer protection and disputes |
-| `/merchant` | Ads, liquidity, bond reserve, Teller status, held trades, releases by proof |
+| `/merchant` | Onboarding wizard (one alert proven end to end before ads unlock), ads, liquidity, bond reserve, Teller heartbeat, releases by proof |
 | `/disputes`, `/arbiter` | Dispute centre (evidence, bonds) and arbiter console (session-ID check, ruling) |
 | `/proof/[dealId]`, `/proofs` | Proof receipts: what was proven, what stayed private, the tx |
 | `/banks` | Registry keys and the timelocked changelog |
@@ -23,5 +23,6 @@ pnpm --filter @nofakealert/web dev                                   # :3000, ag
 E2E_BASE_URL=https://no-fake-alert.vercel.app pnpm --filter @nofakealert/web exec playwright test --project=desktop
 ```
 
-There are 10 Playwright tests (7 spec files) on real testnet: buy, mobile, passkey, merchant, two dispute flows, TestBank (T1/T3 and T20), the
-match fund and sell.
+There are 15 Playwright tests (11 spec files) on real testnet: buy, mobile, passkey, merchant (through the onboarding wizard),
+onboarding refusals (wrong inbox, edited alert, not an email), two dispute flows, TestBank (T1/T3 and T20), the match fund, sell,
+the PDF receipt, PWA (manifest, offline, push key) and Pidgin.

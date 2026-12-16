@@ -122,4 +122,24 @@ Every non-obvious choice, with the date, the options considered and why. Newest 
 - **PWA:**
   - **Service worker:** hand-written (`public/sw.js`), about 100 lines whose caching rules can be read and checked: pages network-first with an 8 s budget and an offline page; hashed bundles cache-first; circuits revalidated (a stale circuit would make proofs the verifier rejects); API and RPC never cached.
   - **Push:** Web Push per deal, triggered by the indexer. VAPID keys are derived from the server secret.
+  - **Fixed 2026-12-17:** the first service worker served every `/_next/static/` request cache-first, including the prover worker's own `importScripts`. On a controlled, cross-origin-isolated page, bb.js then never finished a proof: in-browser proving was broken on production from the PWA commit until this fix. Now only the page's own assets are cached (by destination, and not when the referrer is a worker script). Worker scripts and wasm go to the network. A regression test proves twice, the second time with the page controlled and the cache warm; it fails on the old worker.
 - Found on the way: the hero headline's words were separate spans with CSS spacing, so its text, and what a screen reader reads, was "Fakealertsendhere." Real spaces now.
+
+## D-027 Merchant onboarding: ads unlock only after one alert passes the buyer's checks (2026-12-16)
+- **Context:** CLAUDE.md §4.10 #3. Before this, a merchant could publish an ad with a typo in their alert inbox; every buyer's payment would then be unprovable (the `to_hash` would never match) and each deal would fall to a manual release or a dispute.
+- **Options:**
+  - a checklist the merchant ticks;
+  - a server-side check of an uploaded alert;
+  - run the real path in the browser.
+- **Choice:** the real path, in the browser. The merchant either asks TestBank for a ₦1.00 alert to their inbox or drops their own `.eml`. The wizard then runs, in order, stopping at the first failure:
+  1. bank template (a `d=` in the registry; shared-provider-only signatures are named as such);
+  2. a single `To:` equal to the ad's inbox (T30);
+  3. the DKIM signature, with WebCrypto (T3);
+  4. the proof, in a Web Worker;
+  5. a read-only simulation of `nfa_verifier.verify`;
+  6. `to_hash` equal to the salted hash the ad will store;
+  7. account last 4;
+  8. `nfa_registry.is_valid` at the alert's date.
+- **How it's enforced:** a pass is tied to a fingerprint of the inbox, last 4, name and both salts. Editing any of them locks "Create ad" again.
+- **Why not server-side:** a real alert must never leave the device (§4.3, T20). The only network calls carry the proof and public outputs.
+- **What it doesn't do:** it doesn't stop a merchant calling `create_ad` directly. It's a UX guard against misconfiguration, not a contract rule; the contract's checks on every payment are unchanged.
