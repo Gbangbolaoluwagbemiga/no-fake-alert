@@ -1,0 +1,27 @@
+# nfa-escrow
+
+The No Fake Alert marketplace. It holds merchants' ads and liquidity, opens deals with a
+unique naira amount, and releases USDC only on a verified bank-alert proof, by hand from
+the locker, by default after the payer proves a debit, or by an arbiter's ruling.
+
+Testnet: `CCXL6WXFEYJA7MQVHLN7CUKN2VGVDQLRUKHNPX3KTGN5VIMUTRCBB4DD` (v2, D-024).
+
+| Group | Functions |
+|---|---|
+| Ads | `create_ad`, `deposit_liquidity`, `withdraw_liquidity` (unlocked only, T23), `deposit_bond_reserve`, `withdraw_bond_reserve`, `set_ad_active`, `set_teller_signer` |
+| Deals | `take_ad` (the contract picks the ₦1–₦999 offset and the reference; `NoFreeAmount` after 16 collisions, T36), `refund_expired` |
+| Proofs | `release_with_proof` (credit, anyone may call; also settles PaidClaimed and Disputed deals: late credit, T29/T37), `claim_paid` (debit, binds the recipient, T31) |
+| Protection | `heartbeat` (teller key only), `flag_not_received` (bonded), `finalize_default`, `escalate_to_arbiter`, `match_bond`, `apply_ruling` (arbitration contract only) |
+| Locker | `release_manual` (locker only, never the teller key, T32) |
+| Views | `get_deal`, `get_ad`, `ad_count`, `deal_count`, `get_reputation`, `open_deal_for_amount`, `teller_last_seen`, `is_nullifier_used`, `can_finalize_default`, `config` |
+| Admin | `set_config`: the verifier, registry and arbitration can't be swapped (`ConfigLocked`); windows and bonds are bounded (`BadConfig`) |
+
+Both directions run on one engine: the contract knows only the **locker** (holds the USDC)
+and the **payer** (sends naira). The naira recipient is stored per deal (T34).
+
+```sh
+cargo test -p nfa-escrow                                       # 51 tests, incl. one real UltraHonk proof
+NFA_FUZZ_CASES=2000 cargo test --release -p nfa-escrow props   # deep property run
+```
+
+Error codes 1–37 map to text in [`packages/sdk/src/errors.ts`](../../packages/sdk/src/errors.ts).

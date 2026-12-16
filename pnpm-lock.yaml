@@ -290,6 +290,15 @@ importers:
 
   packages/sdk:
     dependencies:
+      '@nofakealert/bank-templates':
+        specifier: workspace:*
+        version: link:../bank-templates
+      '@nofakealert/prover':
+        specifier: workspace:*
+        version: link:../prover
+      '@noir-lang/noir_js':
+        specifier: 1.0.0-beta.9
+        version: 1.0.0-beta.9
       '@stellar/stellar-sdk':
         specifier: ^17.5.0
         version: 17.5.0

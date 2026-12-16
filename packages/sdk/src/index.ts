@@ -4,6 +4,8 @@ export * from "./errors";
 export * from "./deal";
 export * from "./client";
 export * from "./events";
+export * from "./helpers";
+export * from "./tx";
 export * as escrow from "./generated/escrow";
 export * as registry from "./generated/registry";
 export * as verifier from "./generated/verifier";
