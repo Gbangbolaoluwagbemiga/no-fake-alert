@@ -53,7 +53,11 @@ export function rpcChain(net: NfaNetwork, merchant: string, tellerSecret: string
       if (id === undefined || id === null) return null;
       const d = await read.deal(id);
       if (d.state > 2) return null;
-      return { id: d.id, state: d.state, nairaKobo: d.naira_kobo, reference: decodeReference(d.reference), createdAt: d.created_at, payer: d.payer };
+      return { id: d.id, state: d.state, nairaKobo: d.naira_kobo, reference: decodeReference(d.reference), createdAt: d.created_at, payer: d.payer, payBy: d.pay_by };
+    },
+    async dealByReference(reference: string): Promise<OpenDeal | null> {
+      const d = (await read.recentDeals(100)).find((x) => x.recipient_owner === merchant && decodeReference(x.reference) === reference);
+      return d ? { id: d.id, state: d.state, nairaKobo: d.naira_kobo, reference, createdAt: d.created_at, payer: d.payer, payBy: d.pay_by } : null;
     },
     async releaseWithProof(dealId, circuitId, proof, publicInputs) {
       const inputs: Buffer[] = [];

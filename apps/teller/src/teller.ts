@@ -29,6 +29,8 @@ export class Teller extends EventEmitter {
   readonly metrics: Metrics = { alerts: 0, released: 0, rejected: 0, held: 0, failed: 0, flags: 0, proveMsTotal: 0, lastHeartbeat: null, lastError: null };
   private queue: Promise<unknown> = Promise.resolve();
   private seq = 0;
+  /** Alerts this Teller already released with, so a resent email is reported as a duplicate. */
+  private readonly seen = new Set<string>();
   private timer: NodeJS.Timeout | null = null;
   private flagTimer: NodeJS.Timeout | null = null;
 
@@ -48,7 +50,7 @@ export class Teller extends EventEmitter {
     this.jobs.set(id, job);
     this.metrics.alerts++;
     this.queue = this.queue.then(async () => {
-      const res = await processAlert(eml, this.cfg, this.chain, this.prover, (s: Step) => {
+      const res = await processAlert(eml, { ...this.cfg, seen: this.cfg.seen ?? this.seen }, this.chain, this.prover, (s: Step) => {
         job.steps.push(s);
         if (s.step === "matched") job.dealId = s.dealId;
         this.emit("step", id, s);
