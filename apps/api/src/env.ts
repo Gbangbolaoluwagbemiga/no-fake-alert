@@ -24,6 +24,8 @@ const Env = z.object({
   FAUCET_USDC: z.coerce.number().default(25),
   /** Optional watched folder: `testbank credit --deal N --out <dir>` drops alerts here for the desk's Teller. */
   INBOX_DIR: z.string().optional(),
+  /** KYC for the stolen-account name match: "mock" (MOCK, test only; the demo) or "didit" (real; adapter not built). */
+  KYC_PROVIDER: z.enum(["mock", "didit"]).default("mock"),
 });
 
 const LOCAL_KEYS_FILE = join(root, ".local/desk-keys.json");

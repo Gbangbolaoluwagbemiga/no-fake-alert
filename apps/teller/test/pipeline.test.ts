@@ -20,12 +20,12 @@ const cfg: PipelineConfig = {
 const created = BigInt(Math.floor(Date.now() / 1000) - 60);
 const prover: Prover = { prove: vi.fn(async () => ({ proof: new Uint8Array(4), publicInputs: new Uint8Array(32 * 14), witnessMs: 1, proveMs: 2 })) };
 
-function chainWith(deals: Record<string, { id: bigint; reference: string | null }>) {
+function chainWith(deals: Record<string, { id: bigint; reference: string | null; payer?: string }>) {
   const releases: bigint[] = [];
   const chain: TellerChain = {
     openDealForAmount: async (kobo) => {
       const d = deals[kobo.toString()];
-      return d ? { id: d.id, state: 0, nairaKobo: kobo, reference: d.reference, createdAt: created } : null;
+      return d ? { id: d.id, state: 0, nairaKobo: kobo, reference: d.reference, createdAt: created, ...(d.payer ? { payer: d.payer } : {}) } : null;
     },
     releaseWithProof: async (id) => { releases.push(id); return "ab".repeat(32); },
   };
@@ -88,5 +88,36 @@ describe("Teller pipeline", () => {
     expect(r.outcome).toBe("released");
     expect(releases).toEqual([4n]);
     expect(r.steps.find((s) => s.step === "parsed")).toMatchObject({ reference: null });
+  });
+
+  describe("T19: KYC name match", () => {
+    const PAYER = "CDBUYER";
+    const kyc = (name: string | null) => async (p: string) => (p === PAYER && name ? { name, provider: "mock" } : null);
+
+    it("releases when the alert's sender is the buyer's verified name", async () => {
+      const { chain, releases } = chainWith({ "5019000": { id: 7n, reference: "NFA-KKMMZG", payer: PAYER } });
+      const r = await processAlert(alert(), { ...cfg, verifiedName: kyc("Test Buyer") }, chain, prover);
+      expect(r.outcome).toBe("released");
+      expect(r.steps.find((s) => s.step === "name")).toMatchObject({ result: "match", provider: "mock" });
+      expect(releases).toEqual([7n]);
+    });
+
+    it("holds (never rejects) a transfer from someone else's account, before spending a proof", async () => {
+      const { chain, releases } = chainWith({ "5019000": { id: 7n, reference: "NFA-KKMMZG", payer: PAYER } });
+      const proveCalls = (prover.prove as ReturnType<typeof vi.fn>).mock.calls.length;
+      const r = await processAlert(alert(), { ...cfg, verifiedName: kyc("Chioma Okafor") }, chain, prover);
+      expect(r.outcome).toBe("held");
+      expect(r.steps.at(-1)).toMatchObject({ step: "held", reason: expect.stringMatching(/someone else's account/) });
+      expect(releases).toEqual([]);
+      expect((prover.prove as ReturnType<typeof vi.fn>).mock.calls.length).toBe(proveCalls);
+    });
+
+    it("buyers without a verified name trade as before (KYC is optional)", async () => {
+      const { chain, releases } = chainWith({ "5019000": { id: 7n, reference: "NFA-KKMMZG", payer: PAYER } });
+      const r = await processAlert(alert(), { ...cfg, verifiedName: kyc(null) }, chain, prover);
+      expect(r.outcome).toBe("released");
+      expect(r.steps.some((s) => s.step === "name")).toBe(false);
+      expect(releases).toEqual([7n]);
+    });
   });
 });

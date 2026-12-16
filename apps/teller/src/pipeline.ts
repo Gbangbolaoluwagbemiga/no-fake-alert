@@ -1,5 +1,5 @@
 import type { CompiledCircuit, InputMap } from "@noir-lang/noir_js";
-import { nairaToKobo, type BankTemplate } from "@nofakealert/bank-templates";
+import { compareNames, nairaToKobo, type BankTemplate, type NameMatch } from "@nofakealert/bank-templates";
 import { buildCreditInputs, modulusFromKey } from "@nofakealert/prover";
 import { checkDkim } from "./dkim-check";
 
@@ -16,6 +16,7 @@ export type Step =
   | { step: "dkim"; at: number; ok: boolean; reason?: string }
   | { step: "parsed"; at: number; amountKobo: string; reference: string | null; last4: string }
   | { step: "matched"; at: number; dealId: string }
+  | { step: "name"; at: number; result: NameMatch; provider: string }
   | { step: "proving"; at: number }
   | { step: "proved"; at: number; witnessMs: number; proveMs: number }
   | { step: "submitted"; at: number; tx: string }
@@ -38,6 +39,8 @@ export interface OpenDeal {
   nairaKobo: bigint;
   reference: string | null;
   createdAt: bigint;
+  /** Who will receive the asset; used to look up their verified name (T19). */
+  payer?: string;
 }
 
 /** What Teller needs from the chain. Implemented over RPC in chain.ts, mocked in tests. */
@@ -59,6 +62,11 @@ export interface PipelineConfig {
   /** The merchant's alert inbox, exactly as it appears in the signed To: header. */
   alertAddress: string;
   salts: { to: bigint; name: bigint };
+  /**
+   * The payer's KYC-verified name, if they have one (T19). Only a verified name counts: a
+   * self-typed name proves nothing, since whoever controls a stolen account knows its name.
+   */
+  verifiedName?: (payer: string) => Promise<{ name: string; provider: string } | null>;
 }
 
 /** Parses a Date header into unix seconds; NaN-safe. */
@@ -116,6 +124,20 @@ export async function processAlert(
     return done("held", id);
   }
   push({ step: "matched", at: Date.now(), dealId: id });
+
+  // Stolen-account check (T19): a mismatch holds the trade for the merchant; it never rejects,
+  // because banks print names differently. Done before proving so no proof is wasted.
+  if (cfg.verifiedName && deal.payer) {
+    const v = await cfg.verifiedName(deal.payer).catch(() => null);
+    if (v) {
+      const result = compareNames(facts.senderName, v.name);
+      push({ step: "name", at: Date.now(), result, provider: v.provider });
+      if (result === "mismatch") {
+        push({ step: "held", at: Date.now(), reason: "the sender's name on the bank alert doesn't match the buyer's verified name: possibly a payment from someone else's account. Review before releasing." });
+        return done("held", id);
+      }
+    }
+  }
 
   push({ step: "proving", at: Date.now() });
   let p;

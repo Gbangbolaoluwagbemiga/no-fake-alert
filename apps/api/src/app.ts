@@ -12,6 +12,7 @@ import { clients, findDealEvent } from "@nofakealert/sdk";
 import type { Job } from "@nofakealert/teller";
 import { DESK, type Desk } from "./desk";
 import type { Fund } from "./fund";
+import type { Kyc } from "./kyc";
 import { limiter } from "./ratelimit";
 import type { Store } from "./store";
 import { UNIT, type StellarOps } from "./stellar";
@@ -27,13 +28,14 @@ export interface Deps {
   net: NfaNetwork;
   desk: Desk;
   fund?: Fund;
+  kyc?: Kyc;
   store: Store;
   ops: StellarOps;
   corsOrigins: string[];
   faucetUsdc: number;
 }
 
-export function buildApp({ net, desk, fund, store, ops, corsOrigins, faucetUsdc, relayer, indexer }: Deps) {
+export function buildApp({ net, desk, fund, kyc, store, ops, corsOrigins, faucetUsdc, relayer, indexer }: Deps) {
   const app = new Hono();
   const read = reader(net);
   const bankKey = loadOrCreateKey();
@@ -80,7 +82,7 @@ export function buildApp({ net, desk, fund, store, ops, corsOrigins, faucetUsdc,
    * in the desk's Teller. With `tamper`, one digit is edited after signing to show a forgery.
    */
   app.post("/testbank/pay", async (c) => {
-    const body = z.object({ dealId: z.coerce.bigint(), tamper: z.boolean().default(false) }).safeParse(await c.req.json().catch(() => ({})));
+    const body = z.object({ dealId: z.coerce.bigint(), tamper: z.boolean().default(false), fromAccount: z.enum(["own", "other"]).default("own") }).safeParse(await c.req.json().catch(() => ({})));
     if (!body.success) return c.json({ error: "dealId is required" }, 400);
     const lim = payLimit(ip(c));
     if (!lim.ok) return c.json({ error: `Too many TestBank transfers. Try again in ${lim.retryAfter}s.` }, 429);
@@ -89,7 +91,12 @@ export function buildApp({ net, desk, fund, store, ops, corsOrigins, faucetUsdc,
     if (deal.merchant !== desk.merchant) return c.json({ error: "TestBank auto-pay only works for the demo desk's deals. For your own ads, use the TestBank page." }, 400);
     if (deal.state !== 0 && deal.state !== 1 && deal.state !== 2) return c.json({ error: "This deal is already settled." }, 409);
     const reference = Buffer.from(deal.reference).subarray(1, 11).toString("ascii");
-    let eml = signCreditAlert({ to: DESK.alertAddress, amountKobo: deal.naira_kobo, last4: String(DESK.last4), senderName: "TESTBANK CUSTOMER", narration: reference }, bankKey);
+    // "own": the payer's own account (their verified name, if they have one). "other": a
+    // different account holder pays, as in a stolen-account scam; Teller holds it if the
+    // buyer has a verified name (T19).
+    const own = await kyc?.get(deal.payer).catch(() => null);
+    const senderName = body.data.fromAccount === "other" ? "BOLA JOHNSON" : own?.name ?? "TESTBANK CUSTOMER";
+    let eml = signCreditAlert({ to: DESK.alertAddress, amountKobo: deal.naira_kobo, last4: String(DESK.last4), senderName, narration: reference }, bankKey);
     if (body.data.tamper) eml = tamperAmount(eml);
     const jobId = desk.teller.submit(eml, { dealId: deal.id.toString(), tampered: body.data.tamper });
     void store.incr(body.data.tamper ? "testbank.forged_sent" : "testbank.transfers");
@@ -241,6 +248,28 @@ export function buildApp({ net, desk, fund, store, ops, corsOrigins, faucetUsdc,
     } catch (e) {
       return c.json({ error: humanError(e, "arbitration") }, 400);
     }
+  });
+
+  /**
+   * KYC for the stolen-account name match (T19). The hosted demo uses the MOCK provider: it
+   * records a typed name with no identity check. Anyone may ask whether an address is
+   * verified; the name itself is never returned.
+   */
+  const kycLimit = limiter(10, 60 * 60_000);
+  app.get("/kyc/:address", async (c) => {
+    const a = c.req.param("address");
+    if (!ADDRESS.test(a)) return c.json({ error: "A Stellar address is required." }, 400);
+    const r = await kyc?.get(a);
+    return c.json({ verified: !!r, provider: r?.provider ?? kyc?.provider ?? null, mock: (r?.provider ?? kyc?.provider) === "mock" });
+  });
+  app.post("/kyc/mock", async (c) => {
+    if (!kyc) return c.json({ error: "KYC isn't configured here." }, 503);
+    const lim = kycLimit(ip(c));
+    if (!lim.ok) return c.json({ error: `Too many requests. Try again in ${lim.retryAfter}s.` }, 429);
+    const b = z.object({ address: z.string().regex(ADDRESS), fullName: z.string().min(3).max(64) }).safeParse(await c.req.json().catch(() => ({})));
+    if (!b.success) return c.json({ error: "address and fullName are required" }, 400);
+    const r = await kyc.mockVerify(b.data.address, b.data.fullName);
+    return r.ok ? c.json({ verified: true, provider: "mock", mock: true }) : c.json({ error: r.error }, 409);
   });
 
   /** Naira Match Fund demo (contracts/nfa-match-fund): the live campaign and the demo school's bank details. */

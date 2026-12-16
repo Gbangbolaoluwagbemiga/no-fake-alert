@@ -59,7 +59,10 @@ export const api = {
   fund: () => call<FundInfo>("/fund"),
   fundDonate: (pledgeId: string) => call<{ tx: string; matched: string; proveMs: number }>("/fund/donate", { method: "POST", body: JSON.stringify({ pledgeId }) }),
   desk: () => call<DeskInfo>("/desk"),
-  pay: (dealId: string, tamper = false) => call<{ jobId: string; amount: string; reference: string }>("/testbank/pay", { method: "POST", body: JSON.stringify({ dealId, tamper }) }),
+  pay: (dealId: string, tamper = false, fromAccount: "own" | "other" = "own") =>
+    call<{ jobId: string; amount: string; reference: string }>("/testbank/pay", { method: "POST", body: JSON.stringify({ dealId, tamper, fromAccount }) }),
+  kyc: (address: string) => call<{ verified: boolean; provider: "mock" | "didit" | null; mock: boolean }>(`/kyc/${address}`),
+  kycMock: (address: string, fullName: string) => call<{ verified: boolean }>("/kyc/mock", { method: "POST", body: JSON.stringify({ address, fullName }) }),
   jobs: (dealId: string) => call<{ jobs: TellerJob[] }>(`/deals/${dealId}/jobs`),
   faucet: (address: string) => call<{ tx: string; usdc: number }>("/faucet", { method: "POST", body: JSON.stringify({ address }) }),
   alert: (b: { to: string; amountKobo: string; last4: string; senderName: string; narration: string; tamper: boolean }) =>
@@ -80,6 +83,13 @@ export function useDesk() {
   return useQuery({ queryKey: ["desk"], queryFn: api.desk, refetchInterval: 30_000, retry: 1 });
 }
 
-export function useDealJobs(dealId: string | null, poll: boolean) {
-  return useQuery({ queryKey: ["jobs", dealId], queryFn: () => api.jobs(dealId!), enabled: !!dealId, refetchInterval: poll ? 1_200 : false, retry: 1 });
+/** `poll` may look at the latest jobs, e.g. keep polling while one is still running. */
+export function useDealJobs(dealId: string | null, poll: boolean | ((data: { jobs: TellerJob[] } | undefined) => boolean)) {
+  return useQuery({
+    queryKey: ["jobs", dealId],
+    queryFn: () => api.jobs(dealId!),
+    enabled: !!dealId,
+    refetchInterval: (q) => ((typeof poll === "function" ? poll(q.state.data) : poll) ? 1_200 : false),
+    retry: 1,
+  });
 }

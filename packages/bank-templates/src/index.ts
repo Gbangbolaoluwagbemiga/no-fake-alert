@@ -92,3 +92,4 @@ export function koboToNaira(kobo: bigint): string {
   const k = (kobo % 100n).toString().padStart(2, "0");
   return `${naira.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${k}`;
 }
+export * from "./names";

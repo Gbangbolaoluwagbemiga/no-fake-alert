@@ -4,6 +4,7 @@ import { TESTNET } from "@nofakealert/sdk";
 import { buildApp } from "./app";
 import { startDesk } from "./desk";
 import { startFund } from "./fund";
+import { kycService } from "./kyc";
 import { loadEnv } from "./env";
 import { stellarOps } from "./stellar";
 import { openStore } from "./store";
@@ -16,7 +17,8 @@ const log = (msg: string, data: Record<string, unknown> = {}) => console.log(JSO
 await initHasher();
 const store = await openStore(env.DATABASE_URL);
 const ops = stellarOps(TESTNET);
-const desk = await startDesk(env, TESTNET, ops, log);
+const kyc = kycService(store, env.KYC_PROVIDER);
+const desk = await startDesk(env, TESTNET, ops, log, kyc);
 // On shutdown, pause the desk's ad first: a listed ad with no Teller behind it would take
 // buyers' deals that nothing auto-releases. Bounded so a slow RPC can't block the exit.
 let stopping = false;
@@ -42,6 +44,7 @@ const app = buildApp({
   net: TESTNET,
   desk,
   fund,
+  kyc,
   store,
   ops,
   corsOrigins: env.CORS_ORIGINS.split(",").map((s) => s.trim()).filter(Boolean),

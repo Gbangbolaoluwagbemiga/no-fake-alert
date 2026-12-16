@@ -19,6 +19,9 @@ export interface Store {
   /** Off-chain evidence bundles; only their SHA-256 goes on-chain. */
   putEvidence(e: { hash: string; dealId: string; by: string; body: unknown }): Promise<void>;
   evidence(dealId: string): Promise<Array<{ hash: string; by: string; body: unknown; created_at: string }>>;
+  /** Small key/value records (KYC results). */
+  getKv(key: string): Promise<string | null>;
+  setKv(key: string, value: string): Promise<void>;
 }
 
 export async function openStore(url?: string): Promise<Store> {
@@ -28,7 +31,10 @@ export async function openStore(url?: string): Promise<Store> {
     const evMap = new Map<string, IndexedEvent>();
     const ev: Array<{ hash: string; dealId: string; by: string; body: unknown; created_at: string }> = [];
     let cur: string | null = null;
+    const kv = new Map<string, string>();
     return {
+      async getKv(k) { return kv.get(k) ?? null; },
+      async setKv(k, v) { kv.set(k, v); },
       async incr(k, by = 1) { c[k] = (c[k] ?? 0) + by; },
       async counters() { return { ...c }; },
       async saveJob(j) { jobs.push({ ...j, created_at: new Date().toISOString() }); if (jobs.length > 1000) jobs.shift(); },
@@ -53,6 +59,11 @@ export async function openStore(url?: string): Promise<Store> {
   await sql`create table if not exists kv (key text primary key, value text not null)`;
   await sql`create table if not exists evidence (hash text primary key, deal_id text not null, by_party text not null, body jsonb not null, created_at timestamptz not null default now())`;
   return {
+    async getKv(k) {
+      const r = await sql<{ value: string }[]>`select value from kv where key = ${k}`;
+      return r[0]?.value ?? null;
+    },
+    async setKv(k, v) { await sql`insert into kv (key, value) values (${k}, ${v}) on conflict (key) do update set value = excluded.value`; },
     async incr(k, by = 1) { await sql`insert into counters (key, value) values (${k}, ${by}) on conflict (key) do update set value = counters.value + ${by}`; },
     async counters() {
       const rows = await sql<{ key: string; value: string }[]>`select key, value from counters`;

@@ -8,6 +8,7 @@ import { commitments } from "@nofakealert/prover";
 import { clients, reader, type AdView, type NfaNetwork } from "@nofakealert/sdk";
 import { Teller, nativeProver, rpcChain, sentHash, watchInbox } from "@nofakealert/teller";
 import type { AppEnv } from "./env";
+import type { Kyc } from "./kyc";
 import { UNIT, type StellarOps } from "./stellar";
 
 /**
@@ -39,7 +40,7 @@ export const hex32 = (v: bigint) => Buffer.from(v.toString(16).padStart(64, "0")
 
 export type Log = (msg: string, data?: Record<string, unknown>) => void;
 
-export async function startDesk(env: AppEnv, net: NfaNetwork, ops: StellarOps, log: Log) {
+export async function startDesk(env: AppEnv, net: NfaNetwork, ops: StellarOps, log: Log, kyc?: Kyc) {
   const merchant = Keypair.fromSecret(env.DEMO_MERCHANT_SECRET);
   const tellerKp = Keypair.fromSecret(env.TELLER_SECRET);
   const toSalt = salt(env.DEMO_MERCHANT_SECRET, "nfa-desk-to-salt");
@@ -59,6 +60,7 @@ export async function startDesk(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
       bankPublicKeyPem: readFileSync(env.BANK_KEY_PEM, "utf8"),
       alertAddress: DESK.alertAddress,
       salts: { to: toSalt, name: nameSalt },
+      ...(kyc ? { verifiedName: async (payer: string) => { const r = await kyc.get(payer); return r ? { name: r.name, provider: r.provider } : null; } } : {}),
     },
     rpcChain(net, merchant.publicKey(), env.TELLER_SECRET),
     nativeProver(env.BB_PATH, log),

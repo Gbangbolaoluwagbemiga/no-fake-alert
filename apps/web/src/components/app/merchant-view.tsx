@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -28,15 +28,18 @@ interface Profile { alertAddress: string; name: string; last4: string; toSalt: s
 const salt = () => "0x" + Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 const key = (addr: string) => `nfa.merchant.${addr}`;
 
+function loadProfile(address: string): Profile {
+  const raw = localStorage.getItem(key(address));
+  return raw ? (JSON.parse(raw) as Profile) : { alertAddress: "", name: "", last4: "", toSalt: salt(), nameSalt: salt() };
+}
+
+/** The merchant's local profile (salts stay on this device), reloaded when the wallet changes. */
 function useProfile(address: string | null) {
-  const [p, setP] = useState<Profile | null>(null);
-  useEffect(() => {
-    if (!address) return;
-    const raw = localStorage.getItem(key(address));
-    setP(raw ? (JSON.parse(raw) as Profile) : { alertAddress: "", name: "", last4: "", toSalt: salt(), nameSalt: salt() });
-  }, [address]);
-  const save = (next: Profile) => { if (address) localStorage.setItem(key(address), JSON.stringify(next)); setP(next); };
-  return [p, save] as const;
+  const [state, setState] = useState<{ address: string | null; p: Profile | null }>({ address: null, p: null });
+  // Adjust state while rendering when the wallet changes (React's recommended pattern, no effect needed).
+  if (address !== state.address) setState({ address, p: address ? loadProfile(address) : null });
+  const save = (next: Profile) => { if (address) localStorage.setItem(key(address), JSON.stringify(next)); setState({ address, p: next }); };
+  return [state.address === address ? state.p : null, save] as const;
 }
 
 async function usdcBalance(addr: string) {

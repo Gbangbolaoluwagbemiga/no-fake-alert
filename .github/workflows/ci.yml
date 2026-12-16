@@ -77,3 +77,25 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
+      - run: pnpm --filter @nofakealert/web lint
+      - run: pnpm --filter @nofakealert/web build
+
+  e2e:
+    name: e2e (Playwright, real testnet, deployed app)
+    needs: typescript
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @nofakealert/web exec playwright install --with-deps chromium
+      # Forged alert rejected (T1/T3) and a real alert proven in the browser, with no email
+      # bytes on the wire, then accepted by nfa_verifier on testnet (T20).
+      - run: pnpm --filter @nofakealert/web exec playwright test e2e/testbank.spec.ts --project=desktop
+        env:
+          E2E_BASE_URL: https://no-fake-alert.vercel.app

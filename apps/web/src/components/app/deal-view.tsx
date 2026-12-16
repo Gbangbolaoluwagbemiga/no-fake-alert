@@ -1,16 +1,18 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import {
-  AlertTriangle, ArrowUpRight, BadgeCheck, Banknote, Cpu, FileCheck2, Inbox, Landmark, Loader2, Lock, MailWarning, Search, ShieldCheck, ShieldX, Sparkles, Timer,
+  AlertTriangle, ArrowUpRight, BadgeCheck, Banknote, Cpu, FileCheck2, Inbox, Landmark, Loader2, Lock, MailWarning, Search, ShieldCheck, ShieldX, Sparkles, Timer, UserCheck, UserX,
 } from "lucide-react";
 import { toast } from "sonner";
 import { DEAL_STATE_LABEL, decodeReference, formatAsset, formatDuration, formatNaira, shortAddress, stateName, txUrl } from "@nofakealert/sdk";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Input } from "@/components/ui/input";
 import { CopyButton } from "@/components/app/copy";
 import { useDeal, useReleaseTx } from "@/lib/chain";
 import { ProtectionPanel } from "@/components/app/protection-panel";
@@ -38,12 +40,9 @@ export function DealView({ id }: { id: string }) {
   const state = d ? stateName(d.state) : null;
   const isDesk = !!d && desk.data?.merchant === d.merchant;
   const settled = !!d && d.state >= 3;
-  const [jobsPoll, setJobsPoll] = useState(true);
-  const jobs = useDealJobs(id, jobsPoll);
-  const anyRunning = (jobs.data?.jobs ?? []).some((j) => j.outcome === "running");
   // Keep polling until the deal is settled and Teller has recorded its last step (the tx hash).
-  useEffect(() => { setJobsPoll(!d || !settled || anyRunning); }, [d, settled, anyRunning]);
-  const [paying, setPaying] = useState<null | "real" | "fake">(null);
+  const jobs = useDealJobs(id, (data) => !d || !settled || (data?.jobs ?? []).some((j) => j.outcome === "running"));
+  const [paying, setPaying] = useState<null | "real" | "fake" | "other">(null);
 
   const allJobs = jobs.data?.jobs ?? [];
   const realJob = [...allJobs].reverse().find((j) => !j.tampered && j.outcome !== "rejected") ?? null;
@@ -51,11 +50,13 @@ export function DealView({ id }: { id: string }) {
   const reference = d ? decodeReference(d.reference) : null;
   const releaseTx = useReleaseTx(d, realJob?.tx);
 
-  const pay = async (tamper: boolean) => {
-    setPaying(tamper ? "fake" : "real");
+  const pay = async (tamper: boolean, fromAccount: "own" | "other" = "own") => {
+    setPaying(tamper ? "fake" : fromAccount === "other" ? "other" : "real");
     try {
-      await api.pay(id, tamper);
-      toast[tamper ? "warning" : "success"](tamper ? "Forged alert sent to the merchant's Teller…" : "TestBank transfer sent. Watch the alert arrive →");
+      await api.pay(id, tamper, fromAccount);
+      toast[tamper || fromAccount === "other" ? "warning" : "success"](
+        tamper ? "Forged alert sent to the merchant's Teller…" : fromAccount === "other" ? "Someone else's account paid. Watch Teller's name check →" : "TestBank transfer sent. Watch the alert arrive →",
+      );
       await jobs.refetch();
     } catch (e) {
       toast.error((e as Error).message);
@@ -140,6 +141,7 @@ export function DealView({ id }: { id: string }) {
                     </Button>
                   </div>
                   <p className="mt-3 text-xs text-muted-foreground">&ldquo;Try a fake alert&rdquo; sends the merchant a real TestBank alert with one digit edited, exactly what a fraudster does.</p>
+                  {d.state === 0 && w.address === d.payer && <NameCheck payer={d.payer} busy={!!paying} onOtherAccount={() => pay(false, "other")} />}
                 </motion.div>
               )}
 
@@ -309,8 +311,11 @@ function StepDot({ p, icon: Icon }: { p: Phase; icon: typeof Lock }) {
   );
 }
 
+/** Deterministic pseudo-random in [0, 1) for the confetti: render stays pure, every celebration looks the same. */
+const rnd = (i: number, k: number) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
+
 function Released({ amount, id, tx, secs }: { amount: string; id: string; tx: string | null; secs: number }) {
-  const bits = useMemo(() => Array.from({ length: 22 }, (_, i) => ({ x: (Math.random() - 0.5) * 520, y: -Math.random() * 260 - 40, r: Math.random() * 360, d: 0.4 + Math.random() * 0.5, i })), []);
+  const bits = useMemo(() => Array.from({ length: 22 }, (_, i) => ({ x: (rnd(i, 1) - 0.5) * 520, y: -rnd(i, 2) * 260 - 40, r: rnd(i, 3) * 360, d: 0.4 + rnd(i, 4) * 0.5, i })), []);
   return (
     <motion.div key="released" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: "spring", bounce: 0.35 }}
       className="ring-glow relative overflow-hidden rounded-3xl border border-verified/40 bg-card p-8 text-center">
@@ -332,5 +337,48 @@ function Released({ amount, id, tx, secs }: { amount: string; id: string; tx: st
         </div>
       </div>
     </motion.div>
+  );
+}
+
+/**
+ * T19 demo: a buyer with a verified name is protected against a scammer paying from a stolen
+ * account. The hosted demo uses MOCK KYC (no identity check), clearly labelled.
+ */
+function NameCheck({ payer, busy, onOtherAccount }: { payer: string; busy: boolean; onOtherAccount: () => void }) {
+  const status = useQuery({ queryKey: ["kyc", payer], queryFn: () => api.kyc(payer), retry: 1 });
+  const [name, setName] = useState("");
+  const [saving, setSaving] = useState(false);
+  const verify = async () => {
+    setSaving(true);
+    try {
+      await api.kycMock(payer, name);
+      toast.success("Name verified (MOCK KYC). Teller will now check who pays.");
+      await status.refetch();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <div className="mt-5 rounded-2xl border border-dashed p-4 text-sm">
+      <p className="flex items-center gap-2 font-medium"><UserCheck className="size-4 text-verified" /> Stolen-account check <Badge variant="outline" className="text-[10px]">MOCK KYC: test only</Badge></p>
+      {status.data?.verified ? (
+        <>
+          <p className="mt-1 text-xs text-muted-foreground">Your name is verified. TestBank pays from your own account; Teller checks the sender&apos;s name on the alert against it.</p>
+          <Button variant="ghost" size="sm" className="mt-2 gap-2 text-forged hover:text-forged" disabled={busy} onClick={onOtherAccount}>
+            <UserX className="size-4" /> Pay from someone else&apos;s account instead
+          </Button>
+        </>
+      ) : (
+        <>
+          <p className="mt-1 text-xs text-muted-foreground">Optional. With a verified name, a payment from a different account holder (a common stolen-account scam) is held for the merchant instead of released.</p>
+          <div className="mt-2 flex gap-2">
+            <Input aria-label="Your full name" placeholder="Full name as your bank shows it" value={name} onChange={(e) => setName(e.target.value)} />
+            <Button variant="outline" disabled={saving || name.trim().length < 3} onClick={verify}>{saving ? <Loader2 className="animate-spin" /> : null} Verify</Button>
+          </div>
+        </>
+      )}
+    </div>
   );
 }
