@@ -27,3 +27,25 @@ test("deal page offers push notifications for that deal", async ({ page }) => {
   const key = await (await page.request.get(`${process.env.E2E_API_URL ?? "https://api-production-01a06e64.up.railway.app"}/push/key`)).json();
   expect(key.publicKey).toMatch(/^[A-Za-z0-9_-]{87}$/);
 });
+
+/**
+ * Regression: the first service worker served the prover worker's own scripts from its cache, and on a
+ * controlled, cross-origin-isolated page bb.js then never finished a proof. Prove once, reload so the
+ * worker controls the page with a warm cache, and prove again.
+ */
+test("the service worker never stalls the in-browser prover", async ({ page }) => {
+  test.setTimeout(300_000);
+  const prove = async () => {
+    await page.getByRole("button", { name: "Send alert" }).click();
+    await expect(page.getByText("DKIM signature valid")).toBeVisible();
+    await page.getByRole("button", { name: "Generate proof" }).click();
+    await expect(page.getByText("Public outputs")).toBeVisible({ timeout: 120_000 });
+  };
+  await page.goto("/testbank");
+  await expect.poll(() => page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())?.active), { timeout: 30_000 }).toBe(true);
+  await prove();
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 15_000 }).toBe(true);
+  expect(await page.evaluate(async () => (await caches.keys()).some((k) => k.endsWith("-static")))).toBe(true);
+  await prove();
+});

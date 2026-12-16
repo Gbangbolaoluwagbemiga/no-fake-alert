@@ -1,6 +1,6 @@
 /* No Fake Alert service worker: installable app, offline fallback, cached circuits, deal push notifications.
  * Never caches API or RPC responses (deal state must always be live), only same-origin static files. */
-const VERSION = "nfa-v1";
+const VERSION = "nfa-v3";
 const STATIC = `${VERSION}-static`;
 const PAGES = `${VERSION}-pages`;
 const PRECACHE = ["/offline", "/icons/icon-192.png", "/icons/badge-96.png"];
@@ -18,6 +18,11 @@ self.addEventListener("activate", (e) => {
 });
 
 const isStatic = (url) => url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/");
+// Only what a page itself loads. The prover's Web Worker scripts and its wasm fetches go straight to
+// the network: served from here, bb.js never started its proof on a cross-origin-isolated page.
+const PAGE_ASSETS = new Set(["script", "style", "font", "image", "manifest"]);
+// importScripts inside a worker also has destination "script"; its referrer is the worker's own URL.
+const fromWorker = (req) => req.referrer.includes("/_next/static/");
 const isCircuit = (url) => url.pathname.startsWith("/circuits/");
 
 self.addEventListener("fetch", (e) => {
@@ -57,7 +62,7 @@ self.addEventListener("fetch", (e) => {
     return;
   }
 
-  if (isStatic(url)) {
+  if (isStatic(url) && PAGE_ASSETS.has(req.destination) && !fromWorker(req)) {
     // Hashed bundles never change under one URL: cache first, so repeat visits on a slow
     // network load from the phone.
     e.respondWith((async () => {
