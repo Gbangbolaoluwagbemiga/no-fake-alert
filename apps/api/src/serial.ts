@@ -35,3 +35,13 @@ function errorText(e: unknown): string {
   const ex = e as { message?: string; response?: { data?: { extras?: { result_codes?: unknown } } } };
   return `${ex?.message ?? String(e)} ${JSON.stringify(ex?.response?.data?.extras?.result_codes ?? "")}`;
 }
+
+/**
+ * Builds and sends one contract call for `account`, inside the account's queue. The build
+ * (simulation) happens in the queue too, so it always sees the account's current sequence
+ * number; building outside and sending inside let two calls from one account collide (the
+ * second carried a stale sequence). On a transient failure the call is rebuilt and resent.
+ */
+export function submit<T>(account: string, build: () => Promise<{ signAndSend(): Promise<T> }>): Promise<T> {
+  return serial(account, () => retrying(async () => (await build()).signAndSend()));
+}

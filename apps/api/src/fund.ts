@@ -72,7 +72,7 @@ export async function startFund(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
         bal = await ops.usdcBalance(sponsor.publicKey());
       }
       const budget = bal < SCHOOL.budget ? bal : SCHOOL.budget;
-      const tx = await asSponsor.create_campaign({
+      const sent = await ops.submit(sponsor.publicKey(), () => asSponsor.create_campaign({
         sponsor: sponsor.publicKey(),
         beneficiary: school.publicKey(),
         recipient: { bank_id: "TESTBANK", email_hash: emailHash, last4: SCHOOL.last4 },
@@ -82,8 +82,7 @@ export async function startFund(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
         match_bps: SCHOOL.matchBps,
         budget,
         deadline: BigInt(Math.floor(Date.now() / 1000) + SCHOOL.durationSecs),
-      });
-      const sent = await ops.serial(sponsor.publicKey(), () => tx.signAndSend());
+      }));
       log("fund campaign created", { tx: sentHash(sent), usdc: Number(budget) / 1e7 });
       c = await findCampaign();
       if (!c) throw new Error("campaign not found after create_campaign");
@@ -127,8 +126,7 @@ export async function startFund(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
     const proveMs = Date.now() - t0;
     const public_inputs: Buffer[] = [];
     for (let i = 0; i < r.publicInputs.length; i += 32) public_inputs.push(Buffer.from(r.publicInputs.subarray(i, i + 32)));
-    const tx = await asSchool.settle({ pledge_id: pledgeId, circuit_id: net.circuits.testbankCredit, proof: Buffer.from(r.proof), public_inputs });
-    const sent = await ops.serial(school.publicKey(), () => tx.signAndSend());
+    const sent = await ops.submit(school.publicKey(), () => asSchool.settle({ pledge_id: pledgeId, circuit_id: net.circuits.testbankCredit, proof: Buffer.from(r.proof), public_inputs }));
     const after = await read.pledge(pledgeId);
     log("fund donation matched", { pledge: pledgeId.toString(), tx: sentHash(sent), usdc: Number(after.matched) / 1e7 });
     return { tx: sentHash(sent), matched: after.matched.toString(), proveMs };

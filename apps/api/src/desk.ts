@@ -97,7 +97,7 @@ export async function startDesk(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
     await ensureUsdc(DESK.targetLiquidity + DESK.bondReserve);
     let ad = await findAd();
     if (!ad) {
-      const tx = await escrow.create_ad({
+      const sent = await ops.submit(merchant.publicKey(), () => escrow.create_ad({
         merchant: merchant.publicKey(),
         side: 0,
         asset: net.contracts.usdc,
@@ -111,18 +111,17 @@ export async function startDesk(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
           name_hash: hex32(commitments.name(DESK.name, nameSalt)),
         },
         teller_signer: tellerKp.publicKey(),
-      });
-      const sent = await ops.serial(merchant.publicKey(), () => tx.signAndSend());
+      }));
       log("desk ad created", { tx: sentHash(sent) });
       ad = await findAd();
       if (!ad) throw new Error("ad not found after create_ad");
-      const reserve = await escrow.deposit_bond_reserve({ ad_id: ad.id, amount: DESK.bondReserve });
-      await ops.serial(merchant.publicKey(), () => reserve.signAndSend());
+      const adId = ad.id;
+      await ops.submit(merchant.publicKey(), () => escrow.deposit_bond_reserve({ ad_id: adId, amount: DESK.bondReserve }));
     }
-    state.adId = ad.id;
+    const adId = ad.id;
+    state.adId = adId;
     if (!ad.active) {
-      const on = await escrow.set_ad_active({ ad_id: ad.id, active: true });
-      await ops.serial(merchant.publicKey(), () => on.signAndSend());
+      await ops.submit(merchant.publicKey(), () => escrow.set_ad_active({ ad_id: adId, active: true }));
       log("desk ad reactivated", { ad: ad.id });
     }
     await topUp();
@@ -131,15 +130,15 @@ export async function startDesk(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
   }
 
   async function topUp() {
-    if (state.adId === null) return;
-    const ad = await read.ad(state.adId);
+    const adId = state.adId;
+    if (adId === null) return;
+    const ad = await read.ad(adId);
     if (ad.liquidity >= DESK.lowLiquidity) return;
     const want = DESK.targetLiquidity - ad.liquidity;
     const bal = await ensureUsdc(want);
     const amount = bal < want ? bal : want;
     if (amount <= 0n) return;
-    const dep = await escrow.deposit_liquidity({ ad_id: state.adId, amount });
-    const sent = await ops.serial(merchant.publicKey(), () => dep.signAndSend());
+    const sent = await ops.submit(merchant.publicKey(), () => escrow.deposit_liquidity({ ad_id: adId, amount }));
     log("desk liquidity topped up", { usdc: Number(amount) / 1e7, tx: sentHash(sent) });
   }
 
@@ -149,8 +148,7 @@ export async function startDesk(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
     for (const d of await read.recentDeals(60)) {
       if (d.merchant !== merchant.publicKey() || d.state !== 0 || d.pay_by > now) continue;
       try {
-        const rf = await escrow.refund_expired({ deal_id: d.id });
-        const sent = await ops.serial(merchant.publicKey(), () => rf.signAndSend());
+        const sent = await ops.submit(merchant.publicKey(), () => escrow.refund_expired({ deal_id: d.id }));
         log("desk refunded an expired deal", { deal: d.id.toString(), tx: sentHash(sent) });
       } catch (e) {
         log("refund_expired failed", { deal: d.id.toString(), error: String(e).slice(0, 200) });
@@ -187,9 +185,9 @@ export async function startDesk(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
    * shutdown; the next start reactivates the same ad.
    */
   async function pause() {
-    if (state.adId === null) return;
-    const off = await escrow.set_ad_active({ ad_id: state.adId, active: false });
-    const sent = await ops.serial(merchant.publicKey(), () => off.signAndSend());
+    const adId = state.adId;
+    if (adId === null) return;
+    const sent = await ops.submit(merchant.publicKey(), () => escrow.set_ad_active({ ad_id: adId, active: false }));
     log("desk ad paused for shutdown", { ad: state.adId, tx: sentHash(sent) });
   }
 

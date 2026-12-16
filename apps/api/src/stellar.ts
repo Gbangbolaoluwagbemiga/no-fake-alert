@@ -1,6 +1,6 @@
 import { Asset, BASE_FEE, Contract, Horizon, Keypair, Operation, TransactionBuilder, nativeToScVal, rpc } from "@stellar/stellar-sdk";
 import type { NfaNetwork } from "@nofakealert/sdk";
-import { retrying, serial } from "./serial";
+import { retrying, serial, submit } from "./serial";
 
 /** Circle's testnet USDC (D-011). */
 export const USDC = new Asset("USDC", "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5");
@@ -79,6 +79,7 @@ export function stellarOps(net: NfaNetwork) {
       }));
     },
     serial,
+    submit,
   };
 }
 

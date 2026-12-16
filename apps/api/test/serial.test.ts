@@ -27,3 +27,16 @@ describe("per-account submission queue", () => {
     expect(m).toBe(1);
   });
 });
+
+describe("submit", () => {
+  it("builds inside the account's queue, so the second call sees the first one's sequence", async () => {
+    const { submit } = await import("../src/serial");
+    const log: string[] = [];
+    const call = (name: string) => submit("GSUBMIT", async () => {
+      log.push(`build ${name}`);
+      return { signAndSend: async () => { await new Promise((r) => setTimeout(r, 5)); log.push(`sent ${name}`); return name; } };
+    });
+    await Promise.all([call("pause buy ad"), call("pause sell ad")]);
+    expect(log).toEqual(["build pause buy ad", "sent pause buy ad", "build pause sell ad", "sent pause sell ad"]);
+  });
+});
