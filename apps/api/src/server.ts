@@ -7,6 +7,7 @@ import { loadEnv } from "./env";
 import { stellarOps } from "./stellar";
 import { openStore } from "./store";
 import { createRelayer } from "./relayer";
+import { startIndexer } from "./indexer";
 
 const env = loadEnv();
 const log = (msg: string, data: Record<string, unknown> = {}) => console.log(JSON.stringify({ t: new Date().toISOString(), msg, ...data }));
@@ -18,7 +19,9 @@ const desk = await startDesk(env, TESTNET, ops, log);
 const relayer = createRelayer(TESTNET, env.DEMO_MERCHANT_SECRET, log);
 for (const a of relayer.addresses) await ops.ensureFunded(a).catch((e) => log("relayer funding failed", { error: String(e) }));
 log("relayer ready", { channels: relayer.addresses });
+const indexer = startIndexer(TESTNET, store, log);
 const app = buildApp({
+  indexer: indexer.state,
   relayer,
   net: TESTNET,
   desk,

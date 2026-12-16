@@ -1,0 +1,89 @@
+import { rpc, scValToNative, type xdr } from "@stellar/stellar-sdk";
+import type { NfaNetwork } from "@nofakealert/sdk";
+
+export interface IndexedEvent {
+  id: string;
+  ledger: number;
+  tx: string;
+  contract: string;
+  topic: string;
+  dealId: string | null;
+  value: unknown;
+  at: string;
+}
+
+/** JSON-safe form of a decoded ScVal: bigints as strings, bytes as hex. */
+export function plain(v: unknown): unknown {
+  if (typeof v === "bigint") return v.toString();
+  if (v instanceof Uint8Array) return Buffer.from(v).toString("hex");
+  if (Array.isArray(v)) return v.map(plain);
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, plain(x)]));
+  return v;
+}
+
+export function decodeEvent(e: { id: string; ledger: number; txHash: string; contractId?: { toString(): string } | string; topic: xdr.ScVal[]; value: xdr.ScVal; ledgerClosedAt: string }, names: Record<string, string>): IndexedEvent {
+  const topics = e.topic.map((t) => scValToNative(t));
+  const contract = String(e.contractId ?? "");
+  const second = topics[1];
+  return {
+    id: e.id,
+    ledger: e.ledger,
+    tx: e.txHash,
+    contract: names[contract] ?? contract,
+    topic: String(topics[0]),
+    dealId: typeof second === "bigint" && names[contract] !== "registry" ? second.toString() : null,
+    value: plain({ ...(typeof scValToNative(e.value) === "object" ? (scValToNative(e.value) as object) : { value: scValToNative(e.value) }), ...(names[contract] === "registry" && second !== undefined ? { key: plain(second) } : {}) }),
+    at: e.ledgerClosedAt,
+  };
+}
+
+export interface EventSink {
+  cursor(): Promise<string | null>;
+  save(events: IndexedEvent[], cursor: string): Promise<void>;
+}
+
+/**
+ * Polls RPC getEvents for our four contracts and stores every event. Idempotent (events are
+ * keyed by their RPC id) and resumable from the stored cursor; on first run it starts at the
+ * oldest ledger the RPC still retains.
+ */
+export function startIndexer(net: NfaNetwork, sink: EventSink, log: (m: string, d?: Record<string, unknown>) => void, everyMs = 6_000) {
+  const server = new rpc.Server(net.rpcUrl);
+  const names: Record<string, string> = {
+    [net.contracts.escrow]: "escrow",
+    [net.contracts.registry]: "registry",
+    [net.contracts.arbitration]: "arbitration",
+    [net.contracts.verifier]: "verifier",
+  };
+  const filters = [{ type: "contract" as const, contractIds: Object.keys(names) }];
+  let stopped = false;
+  const state = { indexed: 0, lastLedger: 0, error: null as string | null };
+
+  async function tick() {
+    const cursor = await sink.cursor();
+    const req = cursor
+      ? { filters, cursor, limit: 200 }
+      : { filters, startLedger: (await server.getHealth()).oldestLedger + 10, limit: 200 };
+    const res = await server.getEvents(req as Parameters<typeof server.getEvents>[0]);
+    const events = res.events.map((e) => decodeEvent(e as never, names));
+    await sink.save(events, res.cursor);
+    state.indexed += events.length;
+    state.lastLedger = res.latestLedger;
+    return events.length;
+  }
+
+  (async () => {
+    while (!stopped) {
+      try {
+        const n = await tick();
+        state.error = null;
+        if (n >= 200) continue; // catching up
+      } catch (e) {
+        state.error = String((e as Error).message ?? e).slice(0, 200);
+        log("indexer error", { error: state.error });
+      }
+      await new Promise((r) => setTimeout(r, everyMs));
+    }
+  })();
+  return { state, stop: () => { stopped = true; } };
+}

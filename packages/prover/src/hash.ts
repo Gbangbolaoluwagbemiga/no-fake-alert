@@ -61,4 +61,6 @@ export const commitments = {
   fromDomain: (domain: string) => hashString(TAG.FROM_DOMAIN, utf8(domain.toLowerCase()), 64, 3),
   toAddress: (address: string, salt: bigint) => hashString(TAG.TO_ADDRESS, utf8(address.toLowerCase()), 64, 3, salt),
   name: (name: string, salt: bigint) => hashString(TAG.NAME, utf8(name), 64, 3, salt),
+  /** The session ID hash a debit proof outputs; the arbiter recomputes it from the ID the payer reveals. */
+  sessionId: (sessionId: string) => hashString(TAG.SESSION_ID, utf8(sessionId), 32, 2, 0n),
 };

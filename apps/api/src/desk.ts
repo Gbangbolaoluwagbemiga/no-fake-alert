@@ -48,6 +48,8 @@ export async function startDesk(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
   const { escrow } = clients(net, { publicKey: merchant.publicKey(), ...basicNodeSigner(merchant, net.networkPassphrase) });
 
   const state = { adId: null as number | null, ready: false, error: null as string | null };
+  // Hosted demo arbiter (testnet): registered in nfa_arbitration by the admin; rules desk disputes from the arbiter console.
+  const arbiter = Keypair.fromRawEd25519Seed(createHmac("sha256", env.DEMO_MERCHANT_SECRET).update("nfa-arbiter").digest());
 
   const teller = new Teller(
     {
@@ -86,6 +88,7 @@ export async function startDesk(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
   async function bootstrap() {
     await ops.ensureFunded(merchant.publicKey());
     await ops.ensureFunded(tellerKp.publicKey());
+    await ops.ensureFunded(arbiter.publicKey());
     await ensureUsdc(DESK.targetLiquidity + DESK.bondReserve);
     let ad = await findAd();
     if (!ad) {
@@ -148,6 +151,16 @@ export async function startDesk(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
   };
   await boot();
   teller.startHeartbeat(() => (state.adId === null ? [] : [state.adId]), env.HEARTBEAT_SECS);
+  let autoFlagAfter = { v: 180, at: 0 };
+  teller.startAutoFlag(
+    async () => (await read.recentDeals(60))
+      .filter((d) => d.merchant === merchant.publicKey() && d.state === 1)
+      .map((d) => ({ id: d.id, paidClaimedAt: d.paid_claimed_at })),
+    async () => {
+      if (Date.now() - autoFlagAfter.at > 5 * 60_000) autoFlagAfter = { v: Number((await escrow.config()).result.unwrap().auto_flag_after), at: Date.now() };
+      return autoFlagAfter.v;
+    },
+  );
   setInterval(() => {
     refundExpired().then(topUp).catch((e) => log("desk upkeep failed", { error: String(e).slice(0, 200) }));
   }, 5 * 60_000);
@@ -158,6 +171,7 @@ export async function startDesk(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
     merchant: merchant.publicKey(),
     tellerAddress: tellerKp.publicKey(),
     keypair: merchant,
+    arbiter,
     topUp,
   };
 }

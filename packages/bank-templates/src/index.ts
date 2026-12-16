@@ -10,9 +10,15 @@ export type BindingMethod = "ToAddress" | "BodyAccount";
 
 export interface SubjectFields {
   amount: string; // as printed, e.g. "50,013.00"
+  /** Credit: the credited account. Debit: the payer's own account. */
   last4: string;
+  /** Credit: the sender's name. Debit: the recipient's name. Its length is the circuit's name_len. */
   name: string;
   narration: string;
+  /** Debit only: the account the payer sent to (T31). */
+  recipientLast4?: string;
+  /** Debit only: the NIBSS-style session ID, output as a hash for the arbiter (T15). */
+  sessionId?: string;
 }
 
 export interface BankTemplate {
@@ -49,7 +55,31 @@ export const TESTBANK_CREDIT: BankTemplate = {
   },
 };
 
-export const TEMPLATES: BankTemplate[] = [TESTBANK_CREDIT];
+const TESTBANK_DEBIT_SUBJECT = /^TestBank Debit: NGN ([0-9][0-9,]*\.[0-9]{2}) from \*\*\*\*([0-9]{4}) to \*\*\*\*([0-9]{4}) \(([A-Z .'-]+)\); sess: ([0-9]{30}); narr: (.*)$/;
+
+/** TESTBANK debit alert: proves the payer sent the money and to whom (payer protection). */
+export const TESTBANK_DEBIT: BankTemplate = {
+  bankId: "TESTBANK",
+  kind: "debit",
+  circuit: "testbank_debit",
+  dkimDomain: "alerts.testbank.nfa",
+  fromDomain: "testbank.nfa",
+  binding: "ToAddress",
+  maxHeaderLength: 1024,
+  keyBits: 2048,
+  parseSubject(subject) {
+    const m = TESTBANK_DEBIT_SUBJECT.exec(subject);
+    if (!m) return null;
+    return { amount: m[1]!, last4: m[2]!, recipientLast4: m[3]!, name: m[4]!, sessionId: m[5]!, narration: m[6]! };
+  },
+};
+
+export const TEMPLATES: BankTemplate[] = [TESTBANK_CREDIT, TESTBANK_DEBIT];
+
+/** The template whose subject this alert matches, or null. */
+export function templateFor(subject: string): BankTemplate | null {
+  return TEMPLATES.find((t) => t.parseSubject(subject) !== null) ?? null;
+}
 
 /** Naira text ("50,013.00") to kobo, with the same strictness as the circuit. */
 export function nairaToKobo(amount: string): bigint {

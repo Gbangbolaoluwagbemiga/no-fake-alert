@@ -37,8 +37,8 @@ fi
 
 ESCROW_CONFIG=$(jq -nc --arg admin "$ADMIN" --arg reg "$REGISTRY" --arg ver "$VERIFIER" --arg usdc "$USDC" '{
   admin: $admin, registry: $reg, verifier: $ver, arbitration: null, assets: [$usdc],
-  window_teller: 7200, window_classic: 14400, auto_flag_after: 1800, pay_window: 3600,
-  escalate_after: 86400, min_bond: "20000000", bond_bps: 500, arbiter_fee_bps: 1000,
+  window_teller: 600, window_classic: 900, auto_flag_after: 180, pay_window: 3600,
+  escalate_after: 1800, min_bond: "20000000", bond_bps: 500, arbiter_fee_bps: 1000,
   max_deal: "10000000000"}')
 ESCROW=$(stellar contract deploy --network $NET --source $SRC --wasm $WASM/nfa_escrow.wasm --alias nfa-escrow \
   -- --config "$ESCROW_CONFIG")

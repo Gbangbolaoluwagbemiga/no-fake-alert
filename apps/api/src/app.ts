@@ -2,8 +2,13 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { z } from "zod";
 import { formatNaira, humanError, reader, type NfaNetwork } from "@nofakealert/sdk";
+import { sentHash } from "@nofakealert/teller";
 import { koboToNaira } from "@nofakealert/bank-templates";
-import { loadOrCreateKey, signCreditAlert } from "@nofakealert/testbank";
+import { loadOrCreateKey, signCreditAlert, signDebitAlert } from "@nofakealert/testbank";
+import { commitments } from "@nofakealert/prover";
+import { createHash } from "node:crypto";
+import { basicNodeSigner } from "@stellar/stellar-sdk/contract";
+import { clients, findDealEvent } from "@nofakealert/sdk";
 import type { Job } from "@nofakealert/teller";
 import { DESK, type Desk } from "./desk";
 import { limiter } from "./ratelimit";
@@ -21,6 +26,7 @@ export function tamperAmount(eml: string): string {
 const ADDRESS = /^[GC][A-Z2-7]{55}$/;
 
 export interface Deps {
+  indexer?: { indexed: number; lastLedger: number; error: string | null };
   relayer?: { addresses: string[]; handle(body: unknown, ip: string): Promise<{ status: number; json: Record<string, unknown> }> };
   net: NfaNetwork;
   desk: Desk;
@@ -30,7 +36,7 @@ export interface Deps {
   faucetUsdc: number;
 }
 
-export function buildApp({ net, desk, store, ops, corsOrigins, faucetUsdc, relayer }: Deps) {
+export function buildApp({ net, desk, store, ops, corsOrigins, faucetUsdc, relayer, indexer }: Deps) {
   const app = new Hono();
   const read = reader(net);
   const bankKey = loadOrCreateKey();
@@ -52,7 +58,7 @@ export function buildApp({ net, desk, store, ops, corsOrigins, faucetUsdc, relay
   app.use("*", cors({ origin: (o) => (corsOrigins.includes(o) || corsOrigins.includes("*") ? o : null), allowMethods: ["GET", "POST"] }));
   app.onError((e, c) => c.json({ error: humanError(e) }, 500));
 
-  app.get("/healthz", (c) => c.json({ ok: true, desk: { ready: desk.state.ready, adId: desk.state.adId, error: desk.state.error } }));
+  app.get("/healthz", (c) => c.json({ ok: true, desk: { ready: desk.state.ready, adId: desk.state.adId, error: desk.state.error }, indexer: indexer ?? null }));
 
   /** Public facts about the demo desk: what a taker needs to pay it. */
   app.get("/desk", (c) =>
@@ -67,6 +73,7 @@ export function buildApp({ net, desk, store, ops, corsOrigins, faucetUsdc, relay
       adId: desk.state.adId,
       ready: desk.state.ready,
       tellerMetrics: desk.teller.metrics,
+      arbiter: desk.arbiter.publicKey(),
     }),
   );
 
@@ -153,6 +160,97 @@ export function buildApp({ net, desk, store, ops, corsOrigins, faucetUsdc, relay
     if (r.json.success) void store.incr("relayer.sponsored");
     return c.json(r.json, r.status as 200);
   });
+
+  /**
+   * TestBank debit alert for the payer's own inbox: proof that the payer sent the money and to
+   * whom (recipient last 4 from the deal). Used for payer protection (claim_paid). The session
+   * ID is returned so the payer can reveal it to an arbiter later; only its hash goes on-chain.
+   */
+  app.post("/testbank/debit", async (c) => {
+    const lim = alertLimit(ip(c));
+    if (!lim.ok) return c.json({ error: `Too many alerts. Try again in ${lim.retryAfter}s.` }, 429);
+    const b = z.object({ dealId: z.coerce.bigint(), payerInbox: z.string().email().max(64).default("you@payer.testbank.nfa") }).safeParse(await c.req.json().catch(() => ({})));
+    if (!b.success) return c.json({ error: "dealId is required" }, 400);
+    const deal = await read.deal(b.data.dealId).catch(() => null);
+    if (!deal) return c.json({ error: "That deal doesn't exist." }, 404);
+    if (deal.state !== 0) return c.json({ error: "Payer protection is for deals still waiting for payment." }, 409);
+    const reference = Buffer.from(deal.reference).subarray(1, 11).toString("ascii");
+    const { eml, sessionId } = signDebitAlert({
+      to: b.data.payerInbox.toLowerCase(),
+      amountKobo: deal.naira_kobo,
+      last4: "2468",
+      recipientLast4: String(deal.recipient.last4).padStart(4, "0"),
+      recipientName: deal.merchant === desk.merchant ? DESK.name : "ACCOUNT HOLDER",
+      narration: reference,
+    }, bankKey);
+    void store.incr("testbank.debits");
+    return c.json({ eml, sessionId, payerInbox: b.data.payerInbox.toLowerCase() });
+  });
+
+  /**
+   * Evidence: the bundle stays off-chain here; its SHA-256 is what a party submits on-chain
+   * with submit_evidence. A payer's bundle may reveal the debit's session ID, which the
+   * arbiter checks against the session_id_hash the debit proof put on-chain (T15).
+   */
+  app.post("/evidence", async (c) => {
+    const lim = alertLimit(ip(c));
+    if (!lim.ok) return c.json({ error: `Too many requests. Try again in ${lim.retryAfter}s.` }, 429);
+    const b = z.object({
+      dealId: z.string().regex(/^\d+$/),
+      by: z.enum(["payer", "locker"]),
+      note: z.string().max(1000).default(""),
+      sessionId: z.string().regex(/^\d{30}$/).optional(),
+    }).safeParse(await c.req.json().catch(() => ({})));
+    if (!b.success) return c.json({ error: b.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") }, 400);
+    const body = { dealId: b.data.dealId, by: b.data.by, note: b.data.note, ...(b.data.sessionId ? { sessionId: b.data.sessionId } : {}), at: new Date().toISOString() };
+    const hash = createHash("sha256").update(JSON.stringify(body)).digest("hex");
+    await store.putEvidence({ hash, dealId: b.data.dealId, by: b.data.by, body });
+    return c.json({ hash });
+  });
+
+  /** Evidence bundles for a deal, each with the session-ID check against the on-chain debit proof. */
+  app.get("/evidence/:dealId", async (c) => {
+    const id = c.req.param("dealId");
+    if (!/^\d+$/.test(id)) return c.json({ error: "bad deal id" }, 400);
+    const deal = await read.deal(BigInt(id)).catch(() => null);
+    const claimed = deal && deal.paid_claimed_at > 0n ? await findDealEvent(BigInt(id), "paid_claimed", Number(deal.paid_claimed_at), net) : null;
+    const onchain = claimed ? Buffer.from(claimed.value.session_id_hash as Uint8Array).toString("hex") : null;
+    const bundles = (await store.evidence(id)).map((e) => {
+      const sid = (e.body as { sessionId?: string }).sessionId;
+      const revealed = sid ? commitments.sessionId(sid).toString(16).padStart(64, "0") : null;
+      return { ...e, sessionCheck: sid && onchain ? (revealed === onchain ? "match" : "mismatch") : null };
+    });
+    return c.json({ sessionIdHashOnChain: onchain, bundles });
+  });
+
+  /** The hosted demo arbiter. Anyone can view; rulings only on disputes assigned to it. */
+  app.get("/arbiter", async (c) => c.json({ demoArbiter: desk.arbiter.publicKey(), note: "Testnet demo arbiter hosted by the API. Real arbiters sign with their own keys." }));
+
+  const ruleLimit = limiter(20, 60 * 60_000);
+  app.post("/arbiter/rule", async (c) => {
+    const lim = ruleLimit(ip(c));
+    if (!lim.ok) return c.json({ error: `Too many rulings. Try again in ${lim.retryAfter}s.` }, 429);
+    const b = z.object({ dealId: z.coerce.bigint(), winner: z.enum(["payer", "locker"]) }).safeParse(await c.req.json().catch(() => ({})));
+    if (!b.success) return c.json({ error: "dealId and winner are required" }, 400);
+    const d = await read.dispute(b.data.dealId).catch(() => null);
+    if (!d) return c.json({ error: "No dispute for that deal." }, 404);
+    if (d.arbiter !== desk.arbiter.publicKey()) return c.json({ error: "This dispute isn't assigned to the demo arbiter." }, 403);
+    const { arbitration } = clients(net, { publicKey: desk.arbiter.publicKey(), ...basicNodeSigner(desk.arbiter, net.networkPassphrase) });
+    try {
+      const sent = await (await arbitration.rule({ deal_id: b.data.dealId, winner: b.data.winner === "payer" ? 0 : 1 })).signAndSend();
+      void store.incr(`rulings.${b.data.winner}`);
+      return c.json({ tx: sentHash(sent) });
+    } catch (e) {
+      return c.json({ error: humanError(e) }, 400);
+    }
+  });
+
+  /** Indexed contract events (see indexer.ts). */
+  app.get("/events", async (c) => {
+    const q = c.req.query();
+    return c.json({ events: await store.events({ ...(q.dealId ? { dealId: q.dealId } : {}), ...(q.contract ? { contract: q.contract } : {}), ...(q.topic ? { topic: q.topic } : {}), limit: Math.min(Number(q.limit ?? 100), 500) }) });
+  });
+  app.get("/registry/changelog", async (c) => c.json({ events: await store.events({ contract: "registry", limit: 200 }) }));
 
   /** Off-chain counters: forged alerts blocked before reaching the chain, proving times. */
   app.get("/stats/offchain", async (c) => {

@@ -1,4 +1,5 @@
 import postgres from "postgres";
+import type { IndexedEvent } from "./indexer";
 
 /**
  * Off-chain counters only: things the chain can't know, like forged alerts that were
@@ -11,23 +12,46 @@ export interface Store {
   /** Records a job summary (no email content). */
   saveJob(j: { id: string; dealId: string | null; outcome: string; tx: string | null; steps: unknown }): Promise<void>;
   jobsForDeal(dealId: string): Promise<Array<{ id: string; outcome: string; tx: string | null; steps: unknown; created_at: string }>>;
+  /** Indexer: events and the resumable RPC cursor. */
+  cursor(): Promise<string | null>;
+  save(events: IndexedEvent[], cursor: string): Promise<void>;
+  events(q: { dealId?: string; contract?: string; topic?: string; limit?: number }): Promise<IndexedEvent[]>;
+  /** Off-chain evidence bundles; only their SHA-256 goes on-chain. */
+  putEvidence(e: { hash: string; dealId: string; by: string; body: unknown }): Promise<void>;
+  evidence(dealId: string): Promise<Array<{ hash: string; by: string; body: unknown; created_at: string }>>;
 }
 
 export async function openStore(url?: string): Promise<Store> {
   if (!url) {
     const c: Record<string, number> = {};
     const jobs: Array<{ id: string; dealId: string | null; outcome: string; tx: string | null; steps: unknown; created_at: string }> = [];
+    const evMap = new Map<string, IndexedEvent>();
+    const ev: Array<{ hash: string; dealId: string; by: string; body: unknown; created_at: string }> = [];
+    let cur: string | null = null;
     return {
       async incr(k, by = 1) { c[k] = (c[k] ?? 0) + by; },
       async counters() { return { ...c }; },
       async saveJob(j) { jobs.push({ ...j, created_at: new Date().toISOString() }); if (jobs.length > 1000) jobs.shift(); },
       async jobsForDeal(d) { return jobs.filter((j) => j.dealId === d); },
+      async cursor() { return cur; },
+      async save(evs, c) { for (const e of evs) if (!evMap.has(e.id)) { evMap.set(e.id, e); } cur = c; },
+      async events(q) {
+        return [...evMap.values()].filter((e) => (!q.dealId || e.dealId === q.dealId) && (!q.contract || e.contract === q.contract) && (!q.topic || e.topic === q.topic))
+          .sort((a, b) => b.ledger - a.ledger).slice(0, q.limit ?? 100);
+      },
+      async putEvidence(e) { ev.push({ ...e, created_at: new Date().toISOString() }); },
+      async evidence(d) { return ev.filter((e) => e.dealId === d); },
     };
   }
   const sql = postgres(url, { max: 4, idle_timeout: 30 });
   await sql`create table if not exists counters (key text primary key, value bigint not null default 0)`;
   await sql`create table if not exists jobs (id text primary key, deal_id text, outcome text not null, tx text, steps jsonb not null, created_at timestamptz not null default now())`;
   await sql`create index if not exists jobs_deal on jobs (deal_id)`;
+  await sql`create table if not exists events (id text primary key, ledger int not null, tx text not null, contract text not null, topic text not null, deal_id text, value jsonb not null, at timestamptz not null)`;
+  await sql`create index if not exists events_deal on events (deal_id)`;
+  await sql`create index if not exists events_contract on events (contract, ledger desc)`;
+  await sql`create table if not exists kv (key text primary key, value text not null)`;
+  await sql`create table if not exists evidence (hash text primary key, deal_id text not null, by_party text not null, body jsonb not null, created_at timestamptz not null default now())`;
   return {
     async incr(k, by = 1) { await sql`insert into counters (key, value) values (${k}, ${by}) on conflict (key) do update set value = counters.value + ${by}`; },
     async counters() {
@@ -41,6 +65,35 @@ export async function openStore(url?: string): Promise<Store> {
     async jobsForDeal(d) {
       return sql<Array<{ id: string; outcome: string; tx: string | null; steps: unknown; created_at: string }>>`
         select id, outcome, tx, steps, created_at from jobs where deal_id = ${d} order by created_at`;
+    },
+    async cursor() {
+      const r = await sql<{ value: string }[]>`select value from kv where key = 'indexer.cursor'`;
+      return r[0]?.value ?? null;
+    },
+    async save(evs, c) {
+      await sql.begin(async (tx) => {
+        for (const e of evs) {
+          await tx`insert into events (id, ledger, tx, contract, topic, deal_id, value, at)
+            values (${e.id}, ${e.ledger}, ${e.tx}, ${e.contract}, ${e.topic}, ${e.dealId}, ${tx.json(e.value as never)}, ${e.at}) on conflict (id) do nothing`;
+        }
+        await tx`insert into kv (key, value) values ('indexer.cursor', ${c}) on conflict (key) do update set value = excluded.value`;
+      });
+    },
+    async events(q) {
+      const rows = await sql<Array<{ id: string; ledger: number; tx: string; contract: string; topic: string; deal_id: string | null; value: unknown; at: Date }>>`
+        select * from events where true
+        ${q.dealId ? sql`and deal_id = ${q.dealId}` : sql``}
+        ${q.contract ? sql`and contract = ${q.contract}` : sql``}
+        ${q.topic ? sql`and topic = ${q.topic}` : sql``}
+        order by ledger desc limit ${q.limit ?? 100}`;
+      return rows.map((r) => ({ id: r.id, ledger: r.ledger, tx: r.tx, contract: r.contract, topic: r.topic, dealId: r.deal_id, value: r.value, at: new Date(r.at).toISOString() }));
+    },
+    async putEvidence(e) {
+      await sql`insert into evidence (hash, deal_id, by_party, body) values (${e.hash}, ${e.dealId}, ${e.by}, ${sql.json(e.body as never)}) on conflict (hash) do nothing`;
+    },
+    async evidence(d) {
+      const rows = await sql<Array<{ hash: string; by_party: string; body: unknown; created_at: Date }>>`select * from evidence where deal_id = ${d} order by created_at`;
+      return rows.map((r) => ({ hash: r.hash, by: r.by_party, body: r.body, created_at: new Date(r.created_at).toISOString() }));
     },
   };
 }

@@ -1,3 +1,3 @@
 [workspace]
-members = ["lib", "testbank_credit"]
+members = ["lib", "testbank_credit", "testbank_debit"]
 default-member = "testbank_credit"

@@ -14,6 +14,7 @@ export interface Metrics {
   rejected: number;
   held: number;
   failed: number;
+  flags: number;
   proveMsTotal: number;
   lastHeartbeat: { at: number; tx: string } | null;
   lastError: string | null;
@@ -25,10 +26,11 @@ export interface Metrics {
  */
 export class Teller extends EventEmitter {
   readonly jobs = new Map<string, Job>();
-  readonly metrics: Metrics = { alerts: 0, released: 0, rejected: 0, held: 0, failed: 0, proveMsTotal: 0, lastHeartbeat: null, lastError: null };
+  readonly metrics: Metrics = { alerts: 0, released: 0, rejected: 0, held: 0, failed: 0, flags: 0, proveMsTotal: 0, lastHeartbeat: null, lastError: null };
   private queue: Promise<unknown> = Promise.resolve();
   private seq = 0;
   private timer: NodeJS.Timeout | null = null;
+  private flagTimer: NodeJS.Timeout | null = null;
 
   constructor(
     private readonly cfg: PipelineConfig,
@@ -81,11 +83,55 @@ export class Teller extends EventEmitter {
     }
   }
 
+  /**
+   * Auto-flag (T25): a payer proved a debit (deal is PaidClaimed) but no matching credit has
+   * been proven within `autoFlagAfter` seconds. Teller raises "not received", bonded from the
+   * ad's reserve, so a reversed or fake transfer goes to an arbiter instead of defaulting.
+   * A late credit proof still releases the deal and refunds the bonds (T29).
+   */
+  private flagged = new Set<string>();
+
+  /** One auto-flag pass over PaidClaimed deals. Returns the ids it flagged. */
+  async autoFlagOnce(deals: Array<{ id: bigint; paidClaimedAt: bigint }>, autoFlagAfter: number, nowSecs = BigInt(Math.floor(Date.now() / 1000))): Promise<string[]> {
+    const chain = this.chain as unknown as { flagNotReceived?: (id: bigint) => Promise<string> };
+    if (typeof chain.flagNotReceived !== "function") return [];
+    const out: string[] = [];
+    for (const d of deals) {
+      const id = d.id.toString();
+      if (this.flagged.has(id) || nowSecs < d.paidClaimedAt + BigInt(autoFlagAfter)) continue;
+      // A matching credit is in flight or done: never flag a deal Teller is releasing.
+      if (this.jobsForDeal(id).some((j) => j.outcome === "released" || j.steps.some((s) => s.step === "matched"))) continue;
+      this.flagged.add(id);
+      try {
+        const tx = await chain.flagNotReceived(d.id);
+        this.metrics.flags++;
+        out.push(id);
+        this.log("auto-flagged: no credit after the payer's debit claim", { deal: id, tx });
+        this.emit("flagged", id, tx);
+      } catch (e) {
+        this.flagged.delete(id);
+        this.log("auto-flag failed", { deal: id, error: (e as Error).message.slice(0, 200) });
+      }
+    }
+    return out;
+  }
+
+  /**
+   * Auto-flag (T25): a payer proved a debit (deal is PaidClaimed) but no matching credit has
+   * been proven within `autoFlagAfter` seconds. Teller raises "not received", bonded from the
+   * ad's reserve, so a reversed or fake transfer goes to an arbiter instead of defaulting.
+   * A late credit proof still releases the deal and refunds the bonds (T29).
+   */
+  startAutoFlag(paidClaimed: () => Promise<Array<{ id: bigint; paidClaimedAt: bigint }>>, autoFlagAfter: () => Promise<number>, everySecs = 30) {
+    const tick = async () => this.autoFlagOnce(await paidClaimed(), await autoFlagAfter());
+    this.flagTimer = setInterval(() => { tick().catch((e) => this.log("auto-flag loop error", { error: String(e).slice(0, 200) })); }, everySecs * 1000);
+  }
+
   startHeartbeat(adIds: () => number[], everySecs = 600) {
     const beat = async () => { for (const id of adIds()) await this.heartbeat(id); };
     void beat();
     this.timer = setInterval(beat, everySecs * 1000);
   }
 
-  stop() { if (this.timer) clearInterval(this.timer); }
+  stop() { if (this.timer) clearInterval(this.timer); if (this.flagTimer) clearInterval(this.flagTimer); }
 }

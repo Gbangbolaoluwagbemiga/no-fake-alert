@@ -14,7 +14,7 @@ export function sentHash(sent: { sendTransactionResponse?: { hash?: string }; ge
  * key heartbeat and flag; release_with_proof needs no special key at all (anyone may relay a
  * valid proof), so a stolen Teller key can never move funds (T32).
  */
-export function rpcChain(net: NfaNetwork, merchant: string, tellerSecret: string): TellerChain & { heartbeat(adId: number): Promise<string>; tellerAddress: string } {
+export function rpcChain(net: NfaNetwork, merchant: string, tellerSecret: string): TellerChain & { heartbeat(adId: number): Promise<string>; flagNotReceived(dealId: bigint): Promise<string>; tellerAddress: string } {
   const kp = Keypair.fromSecret(tellerSecret);
   const signer = basicNodeSigner(kp, net.networkPassphrase);
   const { escrow } = clients(net, { publicKey: kp.publicKey(), ...signer });
@@ -32,6 +32,11 @@ export function rpcChain(net: NfaNetwork, merchant: string, tellerSecret: string
       const inputs: Buffer[] = [];
       for (let i = 0; i < publicInputs.length; i += 32) inputs.push(Buffer.from(publicInputs.subarray(i, i + 32)));
       const tx = await escrow.release_with_proof({ deal_id: dealId, circuit_id: circuitId, proof: Buffer.from(proof), public_inputs: inputs });
+      return sentHash(await tx.signAndSend());
+    },
+    /** Raises "not received" for a PaidClaimed deal; the bond comes from the ad's reserve (Teller mode). */
+    async flagNotReceived(dealId: bigint) {
+      const tx = await escrow.flag_not_received({ deal_id: dealId, caller: kp.publicKey() });
       return sentHash(await tx.signAndSend());
     },
     async heartbeat(adId: number) {

@@ -46,6 +46,11 @@ export interface AlertFacts {
   date: string;
   dkimDomain: string;
   selector: string;
+  kind: "credit" | "debit";
+  /** Debit only. */
+  recipientLast4?: string;
+  /** Debit only: stays off-chain except as a hash; the payer shows it to the arbiter. */
+  sessionId?: string;
 }
 
 /**
@@ -171,6 +176,12 @@ export function buildCreditInputs(
     date,
     dkimDomain: sig.domain,
     selector: sig.selector,
+    kind: template.kind,
+    ...(fields.recipientLast4 ? { recipientLast4: fields.recipientLast4 } : {}),
+    ...(fields.sessionId ? { sessionId: fields.sessionId } : {}),
   };
   return { inputs, facts };
 }
+
+/** Same inputs for every TESTBANK-style header-only template (credit and debit). */
+export const buildAlertInputs = buildCreditInputs;
