@@ -67,6 +67,40 @@ Releases by the hosted Teller, each preceded in the e2e by a forged alert that w
 
 The Playwright suite (`apps/web/e2e`, run against https://no-fake-alert.vercel.app) also creates passkey smart accounts through our relayer, opens deals with them, and releases a merchant's deal with a proof generated in the browser. Every run produces fresh transactions; they show up on the escrow's page on stellar.expert.
 
+## Sell direction (escrow v2, 2026-12-16)
+
+A seller locks USDC; the desk pays naira through TestBank and proves its **debit** alert on-chain
+(`claim_paid`). Run with `pnpm --filter @nofakealert/api e2e:sell` against a local API (local desk
+keys) on the shared v2 contracts. The browser version, `apps/web/e2e/sell.spec.ts`, passed against
+production too.
+
+| Deal | Step | Tx |
+|---|---|---|
+| 4 | Desk's debit proof verified: `claim_paid`, deal PaidClaimed | `f1a9e5ab4315bfc2fa1927c74a918f750cf888f85d9effce3f94bd832c2ae98e` |
+| 4 | The seller proves **their own** credit alert (with their salt): `release_with_proof` | `0950df3f10d51b55986e2979e2741bc83f5acdb959b5d548d505e54c2263252d` |
+| 7 | Seller flags "not received", bond from their wallet | `0c173485db6e2c8979dc89d17122046f998df3cf6e6730e5a322da85da35dc85` |
+| 5 | No answer within the Classic window (15 min on testnet): the desk calls `finalize_default` | `5862b02e3542f92cf60919daa8916aebf2c13f8653651216f7207c3db81a4e43` |
+
+## Disputes on escrow v2 (production Playwright run, 2026-12-16)
+
+| Deal | Step | Tx |
+|---|---|---|
+| 2 | After a debit proof, Teller's auto-flag, the bond match and the session-ID reveal: the arbiter rules | `3351af4633d1dfc58684b066ef93708690018f29cb4e08eb6de47c413ce1acf7` |
+| 3 | A late genuine credit closes the dispute (`LateCredit`, no arbiter fee) | `0dc235b21cb0046ab41e1826de577933290b2efc3933a7a408d1f9096a1841f2` |
+
+On v1, deal 25 was ruled by the demo arbiter in `c0d95664f74a83336d324018d15d0298c58fece18926560c9e53c46a7964c5a4`.
+
+## Second app: Naira Match Fund
+
+| Step | Tx |
+|---|---|
+| ₦25,000 donation proven from the school's credit alert; 15.625 USDC matched to the school | `ee77acc0dbf15bacd32e2aa5d5d406e185604e40d5d18f1c681a8066a24abe37` |
+
+## SDK only
+
+`pnpm --filter @nofakealert/sdk example:buy` uses only `openDeal` and `watchDeal`. Deal 12 was released by the hosted
+Teller 13.5 s after the TestBank transfer: `5ed811c3504c6ef671abbb4e4fe095945b125c0cd7fc1b25e5ba0e6eaf5cff45`.
+
 ## Real bank proof
 
 Not yet. It waits on Gate 0 (the owner checks real GTBank/Opay alert headers). When it exists, only the transaction hash and public outputs go here.

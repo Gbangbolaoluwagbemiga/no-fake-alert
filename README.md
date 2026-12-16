@@ -18,13 +18,35 @@
 
 ## Try it in two minutes (no install)
 
-1. Open **https://no-fake-alert.vercel.app/market** and press **Sign in → Create a new wallet**. That's a passkey smart account (Face ID / fingerprint). No seed phrase, no XLM: our relayer pays the fees.
-2. Press **Buy** on *NFA Demo Desk*, pick an amount, confirm with your passkey. The merchant's USDC is now locked for you, and the contract has chosen a unique naira amount (e.g. ₦40,175.00) and a reference.
-3. On the deal page press **Try a fake alert**. TestBank sends the merchant a real signed alert with one digit edited. It's stamped **FORGED** and never reaches the chain.
-4. Press **Send ₦…**. TestBank emails the desk a genuine signed alert. The desk's Teller checks the DKIM signature, matches your deal by its exact amount, proves the email and calls `release_with_proof`. The USDC lands in your smart account. Measured on the hosted desk: **8.5 s from alert to release** (deal 8).
+1. Open **https://no-fake-alert.vercel.app/market** and press **Sign in → Create a new wallet**.
+   - That's a passkey smart account (Face ID or fingerprint): no seed phrase, no XLM.
+   - Our relayer pays the fees.
+2. Press **Buy** on *NFA Demo Desk*, pick an amount, confirm with your passkey.
+   - The merchant's USDC is now locked for you.
+   - The contract has chosen a unique naira amount (e.g. ₦40,175.00) and a reference.
+3. On the deal page press **Try a fake alert**.
+   - TestBank sends the merchant a real signed alert with one digit edited.
+   - It's stamped **FORGED** and never reaches the chain.
+4. Press **Send ₦…**. TestBank emails the desk a genuine signed alert, and the desk's Teller:
+   - checks the DKIM signature;
+   - matches your deal by its exact amount;
+   - proves the email and calls `release_with_proof`.
+
+   The USDC lands in your smart account. Measured on the hosted desk: **8.5 s from alert to release**.
 5. Open **Proof receipt** to see what was proven (bank, exact amount, recipient, reference, time) and what stayed private.
 
-Also try **/testbank**: make a signed alert, check its DKIM signature with WebCrypto, **prove it in your browser** (about 14 s on a laptop), and have the deployed `nfa_verifier` accept the proof. Then try **/merchant**: post your own ad and release a deal by dropping the alert `.eml`.
+**Also try:**
+- **Sell USDC** (the switch on /market). You lock USDC, and the desk pays your TestBank demo account and proves its debit alert on-chain. Then either:
+  - you release by hand, or by proving your *own* credit alert in the browser; or
+  - you flag "not received" and both sides post bonds for an arbiter.
+- **/testbank:**
+  1. Sign an alert.
+  2. Check its DKIM signature with WebCrypto.
+  3. **Prove it in your browser** (about 14 s).
+  4. Watch the deployed `nfa_verifier` accept it.
+- **/merchant:** post your own ad and release by dropping the alert `.eml`.
+- **/fund:** the Naira Match Fund, a second app on the same proof.
+- **/arbiter:** the dispute console.
 
 ## How it works
 
@@ -37,31 +59,49 @@ bank alert (DKIM-signed email)
         + global nullifier (each email settles once) ──▶ USDC to the payer stored on the deal
 ```
 
-**Both-proofs design.** A credit proof alone fails when the seller won't prove; a debit proof alone fails when the money never lands. So: the merchant's **credit alert** releases automatically (Teller); the payer can prove their **debit alert** to start a default timer if the merchant stalls; "not received" is a **bonded dispute** decided by an arbiter, and a late credit proof resolves it instantly. Details: [CLAUDE.md §1.1](CLAUDE.md), [docs/DECISIONS.md](docs/DECISIONS.md).
+**Both-proofs design.** A credit proof alone fails when the seller won't prove. A debit proof alone fails when the money never lands. So:
+- the merchant's **credit alert** releases automatically (Teller);
+- the payer can prove their **debit alert** to start a default timer if the merchant stalls;
+- "not received" is a **bonded dispute** decided by an arbiter, and a late credit proof resolves it instantly.
 
-**Unique amounts.** The contract adds a random ₦1–₦999 to each deal and allows one open deal per (merchant, amount), so a payment is matched even when the bank truncates the narration. The reference is only a secondary check.
+The contract only knows a **locker** and a **payer**, so buying and selling USDC run on the same engine.
+Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/DECISIONS.md](docs/DECISIONS.md).
 
-**Recipient binding.** Every proof shows who was paid: the signed `To:` address must hash (with a salt only the merchant knows) to the deal's recipient. That stops the self-transfer attack (T30), where a buyer moves the exact amount between their own accounts.
+**Unique amounts.** The contract adds a random ₦1–₦999 to each deal and allows one open deal per (merchant, amount). A payment is therefore matched even when the bank truncates the narration. The reference is only a secondary check.
+
+**Recipient binding.** Every proof shows who was paid. The signed `To:` must hash, with a salt only the recipient knows, to the deal's recipient (T30). A debit must show the recipient's account digits (T31).
+
+**Teller stays rule-based for money.** The LLM in its Telegram chat has no signer and only talks (T21). The scoped teller key can heartbeat and flag, never move funds (T32).
 
 ## Run it yourself
 
 ```sh
-pnpm install
-pnpm -r test                                       # TS: SDK, prover, TestBank, Teller, API (30 tests)
-cd contracts && cargo test --workspace             # contracts (76 tests incl. a real-proof test)
-cd circuits && nargo test --workspace              # circuit (37 tests)
-pnpm --filter @nofakealert/web dev                 # web app on :3000, pointed at the hosted API
-pnpm --filter @nofakealert/web e2e                 # browser e2e on real testnet (passkeys included)
+docker compose up          # web :3000, API :8787 with its own testnet desk, Postgres. No secrets needed.
+docker compose --profile teller up   # plus your own Teller (fill .env.teller from apps/teller/.env.example)
 ```
 
-Toolchain (pinned, see [docs/VERSIONS.md](docs/VERSIONS.md)): Rust stable + `wasm32v1-none`, stellar-cli 30.0.1, Node ≥ 22, pnpm 10; for circuits `scripts/install-noir-toolchain.sh` installs nargo 1.0.0-beta.9 and bb 0.87.0 (SHA-256 checked).
+Tested from a fresh clone: build, zero-secret boot (it generates its own testnet keys), then the buy,
+match-fund and TestBank Playwright specs against the local stack all pass.
 
-- **Full testnet flow from the CLI:** `pnpm --filter @nofakealert/scripts e2e:testnet` creates test identities, buys testnet USDC on the DEX, opens a deal, signs a TestBank alert, proves it natively and releases.
-- **Your own API + desk:** `DEMO_MERCHANT_SECRET=… TELLER_SECRET=… pnpm --filter @nofakealert/api start` (testnet keys; the desk funds and provisions itself). Or build `apps/api/Dockerfile`, which is what runs on Railway.
-- **Your own Teller:** see the snippet on `/merchant`, or `apps/teller/src/main.ts`. It needs only the scoped teller key.
-- **Deploy the contracts:** `scripts/deploy-testnet.sh` (uses the `nfa-deployer` identity by alias).
+```sh
+pnpm install
+pnpm -r test                                    # 109 TypeScript tests (+4 IMAP tests against a real mail server in CI)
+cd contracts && cargo test --workspace          # 90 contract tests, incl. real-proof tests and property tests
+cd circuits && nargo test --workspace           # 37 circuit tests
+E2E_BASE_URL=https://no-fake-alert.vercel.app pnpm --filter @nofakealert/web exec playwright test --project=desktop
+                                                # 10 browser tests on real testnet (passkeys included)
+```
 
-A one-command `docker compose up` is **not done yet** (see the status table below).
+Toolchain (pinned, see [docs/VERSIONS.md](docs/VERSIONS.md)):
+- Rust stable with `wasm32v1-none`, stellar-cli 30.0.1, Node ≥ 22, pnpm 10;
+- `scripts/install-noir-toolchain.sh` installs nargo 1.0.0-beta.9 and bb 0.87.0 (SHA-256 checked).
+
+| Run | Command |
+|---|---|
+| Scripted testnet flows | `pnpm --filter @nofakealert/scripts e2e:testnet` (buy), `pnpm --filter @nofakealert/api e2e:sell` (sell) |
+| Check whether your bank can be supported | `pnpm --filter @nofakealert/template-kit nfa template test alert.eml --dns`. Runs locally; see [docs/ADD_A_BANK.md](docs/ADD_A_BANK.md) |
+| Your own Teller | [apps/teller](apps/teller) (folder or IMAP inbox, Telegram optional). It needs only the scoped teller key |
+| Deploy the contracts | `scripts/deploy-testnet.sh` (uses the `nfa-deployer` identity by alias) |
 
 ## Contracts and evidence (Stellar testnet)
 
@@ -76,26 +116,40 @@ A one-command `docker compose up` is **not done yet** (see the status table belo
 | Flow | Transaction |
 |---|---|
 | First real TestBank proof verified on-chain (Gate 1) | [`91fce226…2500`](https://stellar.expert/explorer/testnet/tx/91fce226a713ac61bda6a5ab0ba913cbf909830f0c259c43ed370a2522332500) |
-| Scripted buy flow: `release_with_proof` | [`21fb234c…cb87`](https://stellar.expert/explorer/testnet/tx/21fb234cde1a2fc02e028ae9553ea132a64268d39969aaf7fc326f69edbecb87) |
-| Hosted desk release, browser e2e | [`68f5497c…e588`](https://stellar.expert/explorer/testnet/tx/68f5497c529d40108502de27fdce31206edda446d73fe9d8f30ca883fa1fe588) |
-| **Real-bank proof** | **not yet:** waits on the Gate 0 header check of a real GTBank/Opay alert |
+| Buy: hosted Teller releases on a proven credit alert | [`68f5497c…e588`](https://stellar.expert/explorer/testnet/tx/68f5497c529d40108502de27fdce31206edda446d73fe9d8f30ca883fa1fe588) |
+| Sell: the desk's debit proof (`claim_paid`) | [`f1a9e5ab…e98e`](https://stellar.expert/explorer/testnet/tx/f1a9e5ab4315bfc2fa1927c74a918f750cf888f85d9effce3f94bd832c2ae98e) |
+| Sell: the seller's own credit proof releases | [`0950df3f…252d`](https://stellar.expert/explorer/testnet/tx/0950df3f10d51b55986e2979e2741bc83f5acdb959b5d548d505e54c2263252d) |
+| Default release after the Classic window | [`5862b02e…4e43`](https://stellar.expert/explorer/testnet/tx/5862b02e3542f92cf60919daa8916aebf2c13f8653651216f7207c3db81a4e43) |
+| Dispute ruled by the arbiter (session-ID check) | [`3351af46…cf7`](https://stellar.expert/explorer/testnet/tx/3351af4633d1dfc58684b066ef93708690018f29cb4e08eb6de47c413ce1acf7) |
+| Late credit closes a dispute (no arbiter fee) | [`0dc235b2…41f2`](https://stellar.expert/explorer/testnet/tx/0dc235b21cb0046ab41e1826de577933290b2efc3933a7a408d1f9096a1841f2) |
+| Second app: match fund settles on a proof | [`ee77acc0…be37`](https://stellar.expert/explorer/testnet/tx/ee77acc0dbf15bacd32e2aa5d5d406e185604e40d5d18f1c681a8066a24abe37) |
+| **Real-bank proof** | **not yet:** waits on the owner's Gate 0 check of a real GTBank/Opay alert |
 
 More in [docs/EVIDENCE.md](docs/EVIDENCE.md).
 
 ## Threat model
 
-37 attacks, each with the test that defends it, in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md). 31 are fully tested, 5 are partial (one named piece still pending, e.g. the debit circuit or multisig) and 1 is pending (T19, KYC name match). Highlights:
+37 attacks, each with the tests that defend it, are listed in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
+- **36 are tested:** removing the defence fails a named test.
+- **T20 is partial:** the proofs are non-hiding UltraHonk (D-001).
+- **T13's multisig admin** is a mainnet item.
 
-| # | Attack | Defence | Status |
-|---|---|---|---|
-| T1/T3 | Screenshot, or a real alert with one digit edited | Only DKIM-signed proofs move money; edits break the signature (blocked live in the e2e) | tested |
-| T7 | Same email used twice | Global nullifier in `nfa_verifier`, shared by every consumer contract | tested |
-| T20 | Inbox data leak | Proving is local; e2e asserts no request carries email bytes | partial: proofs are non-ZK UltraHonk today (D-001) |
-| T21 | Prompt injection against Teller | The release path has no LLM; email text is never an instruction | tested |
-| T22 | Relayer abuse | Function allowlist, per-IP/account/deal limits, fee cap | tested |
-| T27 | Alert signed by amazonses/sendgrid | Only a bank-owned `d=` is accepted | tested |
-| T30 | Self-transfer between the buyer's own accounts | Proof binds the recipient's salted inbox hash | tested |
-| T32 | Teller key stolen | It can only heartbeat and flag; never move funds | tested |
+Highlights:
+
+| # | Attack | Defence |
+|---|---|---|
+| T1/T3 | Screenshot, or a real alert with one digit edited | Only DKIM-signed proofs move money; edits break the signature (blocked live in the e2e) |
+| T7 | Same email used twice | Global nullifier in `nfa_verifier`, shared by every consumer contract |
+| T19 | Payment from a stolen account | Sender name vs the payer's KYC-verified name; a mismatch holds the trade |
+| T21 | Prompt injection against Teller | The release path has no LLM; email text is never an instruction |
+| T27 | Alert signed by amazonses/sendgrid | Only a bank-owned `d=` is accepted, in the registry, the circuit and the prover |
+| T30 | Self-transfer between the buyer's own accounts | The proof binds the recipient's salted inbox hash |
+| T32 | Teller key stolen | It can only heartbeat and flag |
+
+Security review: [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md) covers:
+- Scout static analysis, with every finding triaged and the real ones fixed;
+- cargo/pnpm audit;
+- a 2,000-case property run.
 
 ## Benchmarks (measured, [docs/BENCHMARKS.md](docs/BENCHMARKS.md))
 
@@ -111,46 +165,71 @@ More in [docs/EVIDENCE.md](docs/EVIDENCE.md).
 
 | Bank | Status |
 |---|---|
-| TestBank (fictional) | Supported on testnet: RSA-2048, header-only, `ToAddress` binding |
+| TestBank (fictional) | Supported on testnet: RSA-2048, header-only, `ToAddress` binding, credit and debit |
 | GTBank, Opay, Kuda, Moniepoint, Access, Zenith, UBA, First Bank, PalmPay | Not verified yet: each needs a real alert's DKIM header checked (bank-owned `d=`, `h=` covering from/to/subject/date, no `l=`) |
 
-See [docs/BANKS.md](docs/BANKS.md).
+Anyone can check their own bank locally with `nfa template test` ([docs/ADD_A_BANK.md](docs/ADD_A_BANK.md)). See [docs/BANKS.md](docs/BANKS.md).
 
 ## What's real, what's mocked, what's not done
 
-**Real:** the four contracts on testnet; Noir proofs of DKIM-signed emails verified on Soroban; Circle testnet USDC; passkey smart accounts (Stellar Smart Account Kit / OpenZeppelin accounts) with sponsored fees; in-browser and native proving; Teller's rule-based pipeline; the hosted desk and API; 7 Playwright tests that drive all of this on testnet, in parallel, against the production deployment.
+**Real:**
+- the five contracts on testnet;
+- Noir proofs of DKIM-signed emails verified on Soroban;
+- Circle testnet USDC;
+- passkey smart accounts with sponsored fees;
+- in-browser and native proving;
+- buy and sell, payer protection, bonded disputes and arbiter rulings;
+- Teller's rule-based pipeline (folder and IMAP sources);
+- the hosted desk and API;
+- the match fund;
+- the SDK, MCP server and checkout widget;
+- the CBN indicative rate;
+- 10 browser tests that drive all of this on testnet against the production deployment.
 
 **Mocked or demo-only:**
-- **TestBank** is fictional. Its signing key is a public test key (D-006), so anyone can sign TestBank alerts; that's the point of a test bank.
+- **TestBank** is fictional. Its signing key is a public test key (D-006): anyone can sign TestBank alerts, and that's the point of a test bank.
+- **KYC is a labelled MOCK** (`KYC_PROVIDER=mock`): a typed name, stored once. The Didit path (`KYC_PROVIDER=didit`) refuses until a Didit key is configured.
 - **The demo desk** holds its merchant and Teller keys on the server, because it's a hosted demo of a fictional bank account. A real merchant runs Teller on their own machine with only the scoped teller key.
 - **The faucet** buys testnet USDC on the testnet DEX (D-011).
+- **The demo arbiter** is a key the API holds; a real deployment recruits independent arbiters.
 
 **Limits:**
-- The bank key registry is trusted but transparent: timelocked additions, events, immediate revoke. Its admin is a single testnet key; multisig is planned for mainnet.
+- The registry is trusted but transparent: timelocked additions, events, immediate revoke. Its admin is a single testnet key; multisig is a mainnet item ([docs/MAINNET.md](docs/MAINNET.md)).
 - Auto-release needs email alerts.
 - Bank templates need upkeep when banks change their emails.
 - Disputes involve a human arbiter.
 - The verifier checks non-hiding proofs (D-001).
+- Testnet only.
 
-**Not done yet (honest):**
-- A real-bank template and proof, which waits on Gate 0.
-- The debit circuit, so payer protection works in the contract but not yet in the UI.
-- The KYC name match (T19).
-- The dispute and arbiter console UI.
-- The MCP server, the "Pay with Naira" checkout widget and its demo consumer app.
-- `docker compose up`, Pidgin English, the PWA, the Registry verified-source badge, Telegram for Teller.
+**Not done yet:**
+- **A real-bank template and proof.** Waits on the owner's Gate 0 check.
+- **Telegram live run.** The chat is unit-tested; the live bot needs the owner's bot token, and its Claude replies need an Anthropic key.
+- **Three Scout fixes not yet live.** They are in source but not on testnet until the next contract release ([SECURITY_REVIEW](docs/SECURITY_REVIEW.md)).
+- **Remaining features:** Pidgin English, PWA, the merchant onboarding wizard, a PDF receipt, EURC/USDT0, staking tiers, CCTP deposits, WhatsApp, and the Registry verified-source badge.
 
 Progress is tracked in [PROGRESS.md](PROGRESS.md).
 
 ## For developers
 
-- **Rust:** `nfa-interface`, with `verify_naira_payment(env, verifier, registry, circuit, proof, inputs, expected)`. Example: [contracts/nfa-interface/README.md](contracts/nfa-interface/README.md).
-- **TypeScript:** `@nofakealert/sdk` ([packages/sdk](packages/sdk)) provides typed clients generated from the contracts, readers, `humanError()` and formatting.
-- **Prover:** `@nofakealert/prover` (Node + `@nofakealert/prover/browser`) turns an `.eml` into circuit inputs and proves it natively or with bb.js.
-- **API:** `/desk`, `/testbank/pay`, `/testbank/alert`, `/deals/:id/jobs`, `/faucet`, `/relayer`, `/stats/offchain` ([apps/api](apps/api)).
+| Tool | What it gives you |
+|---|---|
+| **Rust** | `nfa-interface` provides `verify_naira_payment(env, verifier, registry, circuit, proof, inputs, expected)`. Example: [contracts/nfa-interface/README.md](contracts/nfa-interface/README.md). `nfa-match-fund` is a complete second contract built on it |
+| **TypeScript** | [`@nofakealert/sdk`](packages/sdk): `openDeal`, `watchDeal`, `releaseWithProof`, `claimPaid`, `flag`, `getDeal`, and `proveAlert` (Node), plus generated clients and `humanError()` |
+| **Checkout** | [`@nofakealert/checkout`](packages/checkout), "Pay with Naira": a React component any dApp can embed |
+| **MCP** | [`apps/mcp`](apps/mcp) is a stdio server: read-only by default, write tools only with an explicit testnet key. Includes a Claude Desktop config |
+| **Bank template kit** | `nfa template test` (see [docs/ADD_A_BANK.md](docs/ADD_A_BANK.md)) |
+
+Every package has its own README.
 
 ## Repository
 
-`contracts/` (Soroban: escrow, registry, verifier, arbitration, interface) · `circuits/` (Noir) · `packages/` (sdk, prover, bank-templates) · `apps/` (web, api, teller, testbank) · `scripts/` (deploy, e2e) · `docs/`.
+| Directory | Contents |
+|---|---|
+| `contracts/` | Soroban: escrow, registry, verifier, arbitration, match fund, interface |
+| `circuits/` | Noir: TestBank credit and debit, plus the shared library |
+| `packages/` | sdk, prover, bank-templates, checkout, template-kit |
+| `apps/` | web, api, teller, testbank, mcp |
+| `scripts/` | deploy, e2e, toolchain |
+| `docs/` | Documentation |
 
 Built for **Stellar Hacks: Full Orbit** by Gbangbola Oluwagbemiga Philip, founder of SecureFlow (winner, Scaffold Stellar Hackathon 2025) and organiser of a Lagos community meetup. Licence: Apache-2.0.
