@@ -21,7 +21,7 @@ export function tamperAmount(eml: string): string {
 const ADDRESS = /^[GC][A-Z2-7]{55}$/;
 
 export interface Deps {
-  relayer?: { address: string; handle(body: unknown, ip: string): Promise<{ status: number; json: Record<string, unknown> }> };
+  relayer?: { addresses: string[]; handle(body: unknown, ip: string): Promise<{ status: number; json: Record<string, unknown> }> };
   net: NfaNetwork;
   desk: Desk;
   store: Store;

@@ -15,10 +15,14 @@ test("passkey merchant: faucet, create an ad, and release a buyer's deal by prov
     options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
   });
 
+  page.on("console", (m) => { if (m.type() === "error") console.log("[browser]", m.text().slice(0, 300)); });
   await page.goto("/merchant");
   await page.getByRole("button", { name: "Sign in" }).first().click();
   await page.getByRole("button", { name: "Create a new wallet" }).click();
-  await expect(page.getByText("Your desk")).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByText("Your desk")).toBeVisible({ timeout: 120_000 }).catch(async (e) => {
+    console.log("[toasts]", await page.locator("[data-sonner-toast]").allTextContents());
+    throw e;
+  });
 
   await page.getByRole("button", { name: "Get test USDC" }).click();
   await expect(page.getByText("25 testnet USDC on its way")).toBeVisible({ timeout: 90_000 });

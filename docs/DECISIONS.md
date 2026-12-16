@@ -63,7 +63,7 @@ Every non-obvious choice, with the date, the options considered and why. Newest 
 ## D-015 Our own fee relayer instead of SDF's public proxy (2026-12-16)
 - Passkey smart accounts need someone to pay fees. SDF's testnet relayer proxy rejects requests from our origin (CORS allowlist), so `apps/api` exposes `/relayer`, speaking Smart Account Kit's `{ func, auth }` protocol.
 - The relayer can't change what was authorised (the passkey signatures cover the call), so the risk is its own XLM and spam (T22). Defences: only escrow/arbitration user functions and smart-wallet deploys of the audited stellar-accounts v0.8.0 WASM; never token transfers or admin calls; per-IP, per-account and per-deal limits; a 2 XLM fee cap; one submission at a time. Tests: `apps/api/test/relayer.test.ts`.
-- Its key is derived from the desk key with HMAC, so there is one fewer secret to manage. Testnet only.
+- It pays from 4 channel accounts derived from the desk key with HMAC (one fewer secret to manage; testnet only). Each channel submits one transaction at a time and waits for it to land: Stellar keeps one pending transaction per source account and answers `TRY_AGAIN_LATER` to the next, which a parallel e2e run exposed (two wallet deploys at once, the second silently dropped). Submissions time out after 60 s.
 
 ## D-016 A hosted demo desk with its own Teller (2026-12-16)
 - Judges can't run Teller against a Nigerian inbox, so the API hosts one TestBank merchant ("NFA Demo Desk") and its Teller. TestBank "transfers" email the desk a signed alert, which goes through exactly the same pipeline a merchant runs locally.

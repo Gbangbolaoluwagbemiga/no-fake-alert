@@ -117,7 +117,7 @@ See [docs/BANKS.md](docs/BANKS.md).
 
 ## What's real, what's mocked, what's not done
 
-**Real:** the four contracts on testnet; Noir proofs of DKIM-signed emails verified on Soroban; Circle testnet USDC; passkey smart accounts (Stellar Smart Account Kit / OpenZeppelin accounts) with sponsored fees; in-browser and native proving; Teller's rule-based pipeline; the hosted desk and API; 6 Playwright tests that drive all of this on testnet.
+**Real:** the four contracts on testnet; Noir proofs of DKIM-signed emails verified on Soroban; Circle testnet USDC; passkey smart accounts (Stellar Smart Account Kit / OpenZeppelin accounts) with sponsored fees; in-browser and native proving; Teller's rule-based pipeline; the hosted desk and API; 7 Playwright tests that drive all of this on testnet, in parallel, against the production deployment.
 
 **Mocked or demo-only:**
 - **TestBank** is fictional. Its signing key is a public test key (D-006), so anyone can sign TestBank alerts; that's the point of a test bank.

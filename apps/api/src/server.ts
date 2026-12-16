@@ -6,7 +6,7 @@ import { startDesk } from "./desk";
 import { loadEnv } from "./env";
 import { stellarOps } from "./stellar";
 import { openStore } from "./store";
-import { createRelayer, relayerKeypair } from "./relayer";
+import { createRelayer } from "./relayer";
 
 const env = loadEnv();
 const log = (msg: string, data: Record<string, unknown> = {}) => console.log(JSON.stringify({ t: new Date().toISOString(), msg, ...data }));
@@ -15,10 +15,9 @@ await initHasher();
 const store = await openStore(env.DATABASE_URL);
 const ops = stellarOps(TESTNET);
 const desk = await startDesk(env, TESTNET, ops, log);
-const relayerKp = relayerKeypair(env.DEMO_MERCHANT_SECRET);
-await ops.ensureFunded(relayerKp.publicKey()).catch((e) => log("relayer funding failed", { error: String(e) }));
-const relayer = createRelayer(TESTNET, relayerKp, log);
-log("relayer ready", { address: relayer.address });
+const relayer = createRelayer(TESTNET, env.DEMO_MERCHANT_SECRET, log);
+for (const a of relayer.addresses) await ops.ensureFunded(a).catch((e) => log("relayer funding failed", { error: String(e) }));
+log("relayer ready", { channels: relayer.addresses });
 const app = buildApp({
   relayer,
   net: TESTNET,

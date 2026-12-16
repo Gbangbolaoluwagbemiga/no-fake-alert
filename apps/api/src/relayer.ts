@@ -53,18 +53,21 @@ export function checkHostFunction(func: xdr.HostFunction, net: NfaNetwork): Verd
   return { ok: false, reason: "unsupported host function" };
 }
 
-export function relayerKeypair(seedSecret: string) {
-  return Keypair.fromRawEd25519Seed(createHmac("sha256", seedSecret).update("nfa-relayer").digest());
+export function relayerKeypair(seedSecret: string, channel = 0) {
+  return Keypair.fromRawEd25519Seed(createHmac("sha256", seedSecret).update(channel === 0 ? "nfa-relayer" : `nfa-relayer-${channel}`).digest());
 }
 
-export function createRelayer(net: NfaNetwork, kp: Keypair, log: (m: string, d?: Record<string, unknown>) => void) {
-  const server = new rpc.Server(net.rpcUrl);
-  const perIp = limiter(40, 60 * 60_000);
-  const perCaller = limiter(15, 60 * 60_000);
-  const perDeal = limiter(8, 24 * 60 * 60_000);
-  let queue: Promise<unknown> = Promise.resolve();
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-  async function submit(func: xdr.HostFunction, auth: xdr.SorobanAuthorizationEntry[]): Promise<string> {
+/**
+ * A channel: one fee-paying account that submits one transaction at a time and waits for it
+ * to land before the next, because Stellar accepts only one pending transaction per source
+ * account (others get TRY_AGAIN_LATER). Several channels serve concurrent users.
+ */
+function channel(server: rpc.Server, net: NfaNetwork, kp: Keypair) {
+  let tail: Promise<unknown> = Promise.resolve();
+  let pending = 0;
+  async function run(func: xdr.HostFunction, auth: xdr.SorobanAuthorizationEntry[]): Promise<string> {
     const account = await server.getAccount(kp.publicKey());
     const tx = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: net.networkPassphrase })
       .addOperation(Operation.invokeHostFunction({ func, auth }))
@@ -73,13 +76,49 @@ export function createRelayer(net: NfaNetwork, kp: Keypair, log: (m: string, d?:
     const prepared = await server.prepareTransaction(tx);
     if (Number(prepared.fee) > MAX_FEE) throw Object.assign(new Error("fee above the sponsorship cap"), { code: "FEE_LIMIT_EXCEEDED" });
     prepared.sign(kp);
-    const sent = await server.sendTransaction(prepared);
-    if (sent.status === "ERROR") throw Object.assign(new Error("the network rejected the transaction"), { code: "ONCHAIN_FAILED" });
+    let sent = await server.sendTransaction(prepared);
+    for (let i = 0; sent.status === "TRY_AGAIN_LATER" && i < 10; i++) { await sleep(1500); sent = await server.sendTransaction(prepared); }
+    if (sent.status !== "PENDING" && sent.status !== "DUPLICATE") {
+      const code = String((sent.errorResult as { result?: { type?: string } } | undefined)?.result?.type ?? sent.status);
+      throw Object.assign(new Error(`the network rejected the transaction (${code})`), { code: "ONCHAIN_FAILED" });
+    }
+    // Hold the channel until the tx is in a ledger (or failed), so the next one gets a fresh sequence.
+    for (let i = 0; i < 30; i++) {
+      const r = await server.getTransaction(sent.hash);
+      if (r.status !== "NOT_FOUND") break;
+      await sleep(1000);
+    }
     return sent.hash;
   }
-
   return {
     address: kp.publicKey(),
+    get load() { return pending; },
+    submit(func: xdr.HostFunction, auth: xdr.SorobanAuthorizationEntry[]): Promise<string> {
+      pending++;
+      const p = tail.catch(() => {}).then(() => run(func, auth));
+      tail = p;
+      return p.finally(() => { pending--; });
+    },
+  };
+}
+
+export function createRelayer(net: NfaNetwork, seedSecret: string, log: (m: string, d?: Record<string, unknown>) => void, channels = 4) {
+  const server = new rpc.Server(net.rpcUrl);
+  const perIp = limiter(40, 60 * 60_000);
+  const perCaller = limiter(15, 60 * 60_000);
+  const perDeal = limiter(8, 24 * 60 * 60_000);
+  const pool = Array.from({ length: channels }, (_, i) => channel(server, net, relayerKeypair(seedSecret, i)));
+
+  const submit = (func: xdr.HostFunction, auth: xdr.SorobanAuthorizationEntry[]) => {
+    const ch = pool.reduce((a, b) => (b.load < a.load ? b : a));
+    return Promise.race([
+      ch.submit(func, auth),
+      new Promise<never>((_, rej) => setTimeout(() => rej(Object.assign(new Error("relayer timed out talking to the network"), { code: "SIMULATION_FAILED" })), 60_000)),
+    ]);
+  };
+
+  return {
+    addresses: pool.map((c) => c.address),
     /** Handles one SAK relayer request body. Returns the JSON response and HTTP status. */
     async handle(body: unknown, ip: string): Promise<{ status: number; json: Record<string, unknown> }> {
       const fail = (status: number, code: string, message: string) => ({ status, json: { success: false, error: code, message } });
@@ -99,11 +138,7 @@ export function createRelayer(net: NfaNetwork, kp: Keypair, log: (m: string, d?:
       const blocked = lims.find((l) => !l.ok);
       if (blocked) return fail(429, "POOL_CAPACITY", `Sponsorship limit reached. Try again in ${blocked.retryAfter}s.`);
       try {
-        const withTimeout = () => Promise.race([
-          submit(func, auth),
-          new Promise<never>((_, rej) => setTimeout(() => rej(Object.assign(new Error("relayer timed out talking to the network"), { code: "SIMULATION_FAILED" })), 45_000)),
-        ]);
-        const hash = await (queue = queue.catch(() => {}).then(withTimeout)) as string;
+        const hash = await submit(func, auth);
         log("relayed", { kind: v.kind, deal: v.dealId, hash });
         return { status: 200, json: { success: true, data: { hash, status: "PENDING" } } };
       } catch (e) {
