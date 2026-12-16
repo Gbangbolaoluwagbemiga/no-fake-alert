@@ -99,7 +99,11 @@ export function createRelayer(net: NfaNetwork, kp: Keypair, log: (m: string, d?:
       const blocked = lims.find((l) => !l.ok);
       if (blocked) return fail(429, "POOL_CAPACITY", `Sponsorship limit reached. Try again in ${blocked.retryAfter}s.`);
       try {
-        const hash = await (queue = queue.catch(() => {}).then(() => submit(func, auth))) as string;
+        const withTimeout = () => Promise.race([
+          submit(func, auth),
+          new Promise<never>((_, rej) => setTimeout(() => rej(Object.assign(new Error("relayer timed out talking to the network"), { code: "SIMULATION_FAILED" })), 45_000)),
+        ]);
+        const hash = await (queue = queue.catch(() => {}).then(withTimeout)) as string;
         log("relayed", { kind: v.kind, deal: v.dealId, hash });
         return { status: 200, json: { success: true, data: { hash, status: "PENDING" } } };
       } catch (e) {

@@ -47,7 +47,9 @@ export function TestBankView() {
       const kobo = BigInt(Math.round(Number(form.amount.replace(/,/g, "")) * 100));
       const r = await api.alert({ to: form.to, amountKobo: kobo.toString(), last4: form.last4, senderName: form.senderName.toUpperCase(), narration: form.narration, tamper: form.tamper });
       setEml(r.eml);
-      if (pem) setDkim(await verifyDkimInBrowser(r.eml, pem));
+      const key = pem ?? (await (await fetch("/circuits/testbank-nfa2026.pem")).text());
+      if (!pem) setPem(key);
+      setDkim(await verifyDkimInBrowser(r.eml, key));
     } catch (e) { toast.error((e as Error).message); } finally { setSending(false); }
   };
 
