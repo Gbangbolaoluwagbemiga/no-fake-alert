@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { Contract, nativeToScVal, rpc, scValToNative, TransactionBuilder, Account } from "@stellar/stellar-sdk";
-import { TESTNET } from "@nofakealert/sdk";
+import { reader, TESTNET } from "@nofakealert/sdk";
 
 /** USDC balance of any address (C-addresses included), read by simulation. */
 async function usdcBalance(addr: string): Promise<bigint> {
@@ -36,4 +36,10 @@ test("passkey buyer: create a smart wallet, open a deal, pay with TestBank, rece
 
   await page.getByRole("button", { name: /^Send ₦/ }).click();
   await expect(page.getByText("Proof receipt")).toBeVisible({ timeout: 180_000 });
+
+  const dealId = BigInt(/\/deal\/(\d+)/.exec(page.url())![1]!);
+  const deal = await reader().deal(dealId);
+  expect(deal.payer).toMatch(/^C/); // the passkey smart account
+  expect(deal.state).toBe(3);
+  expect(await usdcBalance(deal.payer)).toBe(30_000_000n); // 3 USDC, no trustline needed
 });
