@@ -8,3 +8,5 @@ export * from "./imap";
 export * from "./chat";
 export * from "./assistant";
 export * from "./telegram";
+export * from "./whatsapp";
+export * from "./gmail";

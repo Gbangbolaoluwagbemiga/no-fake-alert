@@ -43,13 +43,22 @@ No LLM is anywhere on this path, and email text is never an instruction (T21,
 | Watched folder (`src/inbox.ts`) | `INBOX_DIR` | Nothing leaves the machine; a mail rule or script drops `.eml` files in. Used by TestBank and the tests. |
 | IMAP (`src/imap.ts`) | `IMAP_HOST`, `IMAP_USER`, `IMAP_PASS` (app password), `IMAP_FROM` | IMAP can't be scoped, so prefer a mailbox that only receives forwarded bank alerts. Teller searches only for `IMAP_FROM` senders. Tested against a real IMAP server in CI (GreenMail): DKIM survives delivery and fetch. |
 | Forwarding rule | a forwarding rule into either of the above | DKIM signs the original `To:`, so forwarding keeps it; check per bank. |
-| Gmail API (read-only) | not built | IMAP with an app password covers Gmail today. |
+| Gmail API (`src/gmail.ts`) | `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `GMAIL_FROM` | The narrowest option: the `gmail.readonly` scope can't send, delete or change mail, the query is fixed to `from:(<bank>) newer_than:2d`, and the merchant can revoke access in their Google account. Messages are fetched raw so DKIM still verifies. Tested with a mocked API (3 tests); not run against a live Google account here. |
 
 ## Chat (optional)
 
-Telegram (grammY) answers the merchant and buyers: deal status, today's trades, earnings.
-Free-text questions go to Claude, which gets a read-only, email-free snapshot and has no
-signer. Its reply is only ever text (D-023).
+Telegram (grammY) and WhatsApp (Meta's WhatsApp Cloud API, `src/whatsapp.ts`) answer the
+merchant and buyers with the same commands: deal status, today's trades, earnings. Both ping
+the merchant when Teller releases, holds or rejects an alert. Free-text questions go to Claude,
+which gets a read-only, email-free snapshot and has no signer. Its reply is only ever text (D-023).
+
+WhatsApp needs `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_MERCHANT_NUMBER`,
+`WHATSAPP_VERIFY_TOKEN` and `WHATSAPP_APP_SECRET`. Outbound pings work from any machine. Inbound
+messages arrive at `POST /whatsapp` on Teller's port, so that needs a public HTTPS URL (a tunnel
+or a hosted Teller); every call's `X-Hub-Signature-256` is checked against the app secret.
+Meta delivers free text only within 24 hours of the merchant's last message to the business
+number. Tested with a mocked Cloud API (6 tests, including a prompt-injection message); not
+run against a live WhatsApp number here, because that needs the owner's Meta business account.
 
 ## Health
 

@@ -21,7 +21,9 @@ import { nativeProver } from "./prover";
 import { Teller } from "./teller";
 import { watchInbox } from "./inbox";
 import { watchImap } from "./imap";
+import { watchGmail } from "./gmail";
 import { startTelegram } from "./telegram";
+import { startWhatsApp } from "./whatsapp";
 import { claudeAssistant } from "./assistant";
 
 const root = resolve(import.meta.dirname, "../../..");
@@ -41,6 +43,12 @@ const Env = z.object({
   /** Optional Telegram: the bot token and the merchant's own chat id (the only chat allowed merchant commands). */
   TELEGRAM_BOT_TOKEN: z.string().optional(),
   TELEGRAM_CHAT_ID: z.string().optional(),
+  // WhatsApp Cloud API (Meta). All five, or none.
+  WHATSAPP_TOKEN: z.string().optional(),
+  WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
+  WHATSAPP_MERCHANT_NUMBER: z.string().regex(/^\d{8,15}$/, "international format, digits only, e.g. 2348012345678").optional(),
+  WHATSAPP_VERIFY_TOKEN: z.string().optional(),
+  WHATSAPP_APP_SECRET: z.string().optional(),
   DASHBOARD_URL: z.string().default("https://no-fake-alert.vercel.app/merchant"),
   /** Optional IMAP source (an app password; ideally a mailbox used only for bank alerts). */
   IMAP_HOST: z.string().optional(),
@@ -52,7 +60,17 @@ const Env = z.object({
   /** Comma-separated bank sender addresses or domains. Teller never fetches other mail. */
   IMAP_FROM: z.string().default("alerts@testbank.nfa").transform((s) => s.split(",").map((x) => x.trim()).filter(Boolean)),
   IMAP_POLL_SECS: z.coerce.number().default(30),
-}).refine((e) => !e.IMAP_HOST || (e.IMAP_USER && e.IMAP_PASS), { message: "IMAP_HOST needs IMAP_USER and IMAP_PASS (an app password)" });
+  // Gmail API, read-only scope (an alternative to IMAP): OAuth client + refresh token for the merchant's own account.
+  GMAIL_CLIENT_ID: z.string().optional(),
+  GMAIL_CLIENT_SECRET: z.string().optional(),
+  GMAIL_REFRESH_TOKEN: z.string().optional(),
+  GMAIL_FROM: z.string().default("alerts@testbank.nfa").transform((s) => s.split(",").map((x) => x.trim()).filter(Boolean)),
+  GMAIL_POLL_SECS: z.coerce.number().default(30),
+}).refine((e) => !e.IMAP_HOST || (e.IMAP_USER && e.IMAP_PASS), { message: "IMAP_HOST needs IMAP_USER and IMAP_PASS (an app password)" })
+  .refine((e) => {
+    const wa = [e.WHATSAPP_TOKEN, e.WHATSAPP_PHONE_NUMBER_ID, e.WHATSAPP_MERCHANT_NUMBER, e.WHATSAPP_VERIFY_TOKEN, e.WHATSAPP_APP_SECRET];
+    return wa.every(Boolean) || !wa.some(Boolean);
+  }, { message: "WhatsApp needs all of WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_MERCHANT_NUMBER, WHATSAPP_VERIFY_TOKEN and WHATSAPP_APP_SECRET" });
 const parsed = Env.safeParse(process.env);
 if (!parsed.success) {
   // Names and messages only: values (secrets) are never printed.
@@ -88,29 +106,49 @@ if (env.IMAP_HOST && env.IMAP_USER && env.IMAP_PASS) {
   );
 }
 
+const read = reader(TESTNET);
+// The LLM is optional and read-only; without ANTHROPIC_API_KEY (or an `ant auth login` profile) the bots answer commands only.
+const llm = process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN || process.env.ANTHROPIC_PROFILE ? claudeAssistant() : null;
+const readModel = {
+  merchant: env.MERCHANT_ADDRESS,
+  metrics: () => teller.metrics,
+  recentJobs: () => [...teller.jobs.values()],
+  deal: (id: bigint) => read.deal(id),
+  merchantDeals: async () => (await read.recentDeals(100)).filter((d) => d.merchant === env.MERCHANT_ADDRESS),
+  reputation: () => read.reputation(env.MERCHANT_ADDRESS),
+};
+if (env.GMAIL_CLIENT_ID && env.GMAIL_CLIENT_SECRET && env.GMAIL_REFRESH_TOKEN) {
+  watchGmail(
+    { clientId: env.GMAIL_CLIENT_ID, clientSecret: env.GMAIL_CLIENT_SECRET, refreshToken: env.GMAIL_REFRESH_TOKEN, from: env.GMAIL_FROM, pollSecs: env.GMAIL_POLL_SECS },
+    (eml, id) => log("gmail alert", { id, job: teller.submit(eml) }),
+    log,
+  );
+}
 if (env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID) {
-  const read = reader(TESTNET);
-  // The LLM is optional and read-only; without ANTHROPIC_API_KEY (or an `ant auth login` profile) the bot answers commands only.
-  const llm = process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN || process.env.ANTHROPIC_PROFILE ? claudeAssistant() : null;
   startTelegram({
     token: env.TELEGRAM_BOT_TOKEN,
     teller,
     log,
     assistant: llm,
     cfg: { merchantChatId: env.TELEGRAM_CHAT_ID, dashboardUrl: env.DASHBOARD_URL, explorerTx: (h) => txUrl(TESTNET, h) },
-    read: {
-      merchant: env.MERCHANT_ADDRESS,
-      metrics: () => teller.metrics,
-      recentJobs: () => [...teller.jobs.values()],
-      deal: (id) => read.deal(id),
-      merchantDeals: async () => (await read.recentDeals(100)).filter((d) => d.merchant === env.MERCHANT_ADDRESS),
-      reputation: () => read.reputation(env.MERCHANT_ADDRESS),
-    },
+    read: readModel,
   });
 }
+const whatsapp = env.WHATSAPP_TOKEN && env.WHATSAPP_PHONE_NUMBER_ID && env.WHATSAPP_MERCHANT_NUMBER && env.WHATSAPP_VERIFY_TOKEN && env.WHATSAPP_APP_SECRET
+  ? startWhatsApp({
+    cfg: { token: env.WHATSAPP_TOKEN, phoneNumberId: env.WHATSAPP_PHONE_NUMBER_ID, merchantNumber: env.WHATSAPP_MERCHANT_NUMBER, verifyToken: env.WHATSAPP_VERIFY_TOKEN, appSecret: env.WHATSAPP_APP_SECRET },
+    teller,
+    read: readModel,
+    chat: { dashboardUrl: env.DASHBOARD_URL, explorerTx: (h) => txUrl(TESTNET, h) },
+    assistant: llm,
+    log,
+  })
+  : null;
 
 createServer((req, res) => {
-  if (req.url === "/healthz") {
+  if (whatsapp && req.url?.startsWith("/whatsapp")) {
+    void whatsapp.handle(req, res);
+  } else if (req.url === "/healthz") {
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify({ ok: true, teller: chain.tellerAddress, merchant: env.MERCHANT_ADDRESS, metrics: teller.metrics }));
   } else {
