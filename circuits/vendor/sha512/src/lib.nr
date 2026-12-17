@@ -4,11 +4,13 @@ mod generate_tables;
 mod encoding;
 mod benchmarks;
 mod formatting;
+mod oracle_tests;
 
 use crate::encoding::{encode_a, encode_e};
 use crate::formatting::{msg_u8_to_u64, reduce_modulo_64, to_u64};
 use crate::permutation::{compress, extend_message, RoundState};
 use crate::tables::{SHA384_INITIAL_HASH_VALUES, SHA512_INITIAL_HASH_VALUES};
+use std::ops::WrappingAdd;
 pub global SHA512_LENGTH_PARAMETER_BYTES: u32 = 16;
 
 /// Size of the message block when packed as 8-byte integer array.
@@ -42,8 +44,7 @@ pub fn sha512_compression(_input: INT_BLOCK, _state: STATE) -> STATE {
         h: encode_e(_state[7] as Field),
     };
 
-    let mut w: [Field; 80] = extend_message(message_input);
-
+    let w: [Field; 80] = extend_message(message_input);
     compress(&mut state, w);
 
     let mut output: STATE = [0; 8];
@@ -63,7 +64,7 @@ pub fn sha512_compression(_input: INT_BLOCK, _state: STATE) -> STATE {
 /// Input is the message to be hashed, produces a 64-byte output
 /// The `IS_SHA512` generic is used to toggle whether a SHA384 or SHA512 hash is desired
 /// (the only diff between SHA384/SHA512 are different initial starting constants, and the SHA384 hash output is truncated)
-fn digest<let N: u32, let IS_SHA512: u1>(msg: [u8; N]) -> [u8; 64] {
+fn digest<let N: u32, let IS_SHA512: u8>(msg: [u8; N]) -> [u8; 64] {
     // noir-fmt:ignore
     let mut h: [u64; 8] = if IS_SHA512 == 1 {
         SHA512_INITIAL_HASH_VALUES
@@ -76,7 +77,8 @@ fn digest<let N: u32, let IS_SHA512: u1>(msg: [u8; N]) -> [u8; 64] {
     let num_blocks = (N + SHA512_LENGTH_PARAMETER_BYTES + SHA512_BLOCK_SIZE) / SHA512_BLOCK_SIZE;
 
     let num_padded_bytes = num_blocks * SHA512_BLOCK_SIZE;
-    let mut padded_msg: [u8; ((N + SHA512_LENGTH_PARAMETER_BYTES + SHA512_BLOCK_SIZE) / SHA512_BLOCK_SIZE) * SHA512_BLOCK_SIZE] = [
+    let mut padded_msg
+        : [u8; ((N + SHA512_LENGTH_PARAMETER_BYTES + SHA512_BLOCK_SIZE) / SHA512_BLOCK_SIZE) * SHA512_BLOCK_SIZE] = [
         0; ((N + SHA512_LENGTH_PARAMETER_BYTES + SHA512_BLOCK_SIZE) / SHA512_BLOCK_SIZE)
             * SHA512_BLOCK_SIZE
     ];
@@ -119,7 +121,8 @@ fn digest<let N: u32, let IS_SHA512: u1>(msg: [u8; N]) -> [u8; 64] {
 /// The `IS_SHA512` generic is used to toggle whether a SHA384 or SHA512 hash is desired
 ///
 /// (the only diff between SHA384/SHA512 are different initial starting constants, and the SHA384 hash output is truncated)
-fn digest_var<let N: u32, let IS_SHA512: u1>(msg: BoundedVec<u8, N>) -> [u8; 64] {
+fn digest_var<let N: u32, let IS_SHA512: u8>(msg: BoundedVec<u8, N>) -> [u8; 64] {
+    std::static_assert(IS_SHA512 <= 1, "IS_SHA512 must be 0 or 1");
     // noir-fmt:ignore
     let mut h: [u64; 8] = if IS_SHA512 == 1 {
         SHA512_INITIAL_HASH_VALUES
@@ -131,7 +134,8 @@ fn digest_var<let N: u32, let IS_SHA512: u1>(msg: BoundedVec<u8, N>) -> [u8; 64]
 
     let num_blocks = (N + SHA512_LENGTH_PARAMETER_BYTES + SHA512_BLOCK_SIZE) / SHA512_BLOCK_SIZE;
 
-    let mut padded_msg: [u8; ((N + SHA512_LENGTH_PARAMETER_BYTES + SHA512_BLOCK_SIZE) / SHA512_BLOCK_SIZE) * SHA512_BLOCK_SIZE] = [
+    let mut padded_msg
+        : [u8; ((N + SHA512_LENGTH_PARAMETER_BYTES + SHA512_BLOCK_SIZE) / SHA512_BLOCK_SIZE) * SHA512_BLOCK_SIZE] = [
         0; ((N + SHA512_LENGTH_PARAMETER_BYTES + SHA512_BLOCK_SIZE) / SHA512_BLOCK_SIZE)
             * SHA512_BLOCK_SIZE
     ];
@@ -167,7 +171,7 @@ fn digest_var<let N: u32, let IS_SHA512: u1>(msg: BoundedVec<u8, N>) -> [u8; 64]
         }
         c = sha512_compression(msg_u8_to_u64(block_bytes), h);
         for j in 0..8 {
-            h[j] = std::wrapping_add(h[j], c[j]);
+            h[j] = h[j].wrapping_add(c[j]);
         }
         if (i < num_used_blocks) {
             output_h = h;
@@ -187,11 +191,11 @@ fn digest_var<let N: u32, let IS_SHA512: u1>(msg: BoundedVec<u8, N>) -> [u8; 64]
 /// methods here are interface-compatible with sha256 blackbox fns
 pub mod sha512 {
     pub fn digest<let N: u32>(msg: [u8; N]) -> [u8; 64] {
-        crate::digest::<_, 1>(msg)
+        crate::digest::<_, 1_u8>(msg)
     }
 
     pub fn sha512_var<let N: u32>(msg: BoundedVec<u8, N>) -> [u8; 64] {
-        crate::digest_var::<_, 1>(msg)
+        crate::digest_var::<_, 1_u8>(msg)
     }
 
     // Fuzz testing the sha512 implementation
@@ -224,8 +228,6 @@ pub mod sha512 {
             0xa5, 0x38, 0x32, 0x7a, 0xf9, 0x27, 0xda, 0x3e,
         ];
 
-        println(f"result {result}");
-        println(f"expected {expected}");
         assert_eq(result, expected);
     }
 
@@ -242,8 +244,6 @@ pub mod sha512 {
             0x2a, 0x9a, 0xc9, 0x4f, 0xa5, 0x4c, 0xa4, 0x9f,
         ];
 
-        println(f"result {result}");
-        println(f"expected {expected}");
         assert_eq(result, expected);
         assert_eq(result_var, expected);
     }
@@ -262,8 +262,6 @@ pub mod sha512 {
             0x54, 0xec, 0x63, 0x12, 0x38, 0xca, 0x34, 0x45,
         ];
 
-        println(f"result {result}");
-        println(f"expected {expected}");
         assert_eq(result, expected);
         assert_eq(result_var, expected);
     }
@@ -291,7 +289,7 @@ pub mod sha512 {
 
 pub mod sha384 {
     pub fn digest<let N: u32>(msg: [u8; N]) -> [u8; 48] {
-        let full_result = crate::digest::<_, 0>(msg);
+        let full_result = crate::digest::<_, 0_u8>(msg);
         let mut r: [u8; 48] = [0; 48];
         for i in 0..48 {
             r[i] = full_result[i];
@@ -300,7 +298,7 @@ pub mod sha384 {
     }
 
     pub fn sha384_var<let N: u32>(msg: BoundedVec<u8, N>) -> [u8; 48] {
-        let full_result = crate::digest_var::<_, 0>(msg);
+        let full_result = crate::digest_var::<_, 0_u8>(msg);
         let mut r: [u8; 48] = [0; 48];
         for i in 0..48 {
             r[i] = full_result[i];
@@ -338,8 +336,6 @@ pub mod sha384 {
             0xd2, 0xf1, 0x48, 0x98, 0xb9, 0x5b,
         ];
 
-        println(f"result {result}");
-        println(f"expected {expected}");
         assert_eq(result, expected);
         assert_eq(result_var, expected);
     }
@@ -357,8 +353,6 @@ pub mod sha384 {
             0xec, 0xa1, 0x34, 0xc8, 0x25, 0xa7,
         ];
 
-        println(f"result {result}");
-        println(f"expected {expected}");
         assert_eq(result, expected);
         assert_eq(result_var, expected);
     }
@@ -376,8 +370,6 @@ pub mod sha384 {
             0x5b, 0x1f, 0xe3, 0xc8, 0x45, 0x2b,
         ];
 
-        println(f"result {result}");
-        println(f"expected {expected}");
         assert_eq(result, expected);
         assert_eq(result_var, expected);
     }

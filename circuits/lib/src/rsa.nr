@@ -47,7 +47,7 @@ pub fn verify_dkim_2048<let N: u32>(
     signature: [Field; KEY_LIMBS_2048],
 ) -> DkimCheck {
     assert_limbs::<KEY_LIMBS_2048, 8>(modulus, redc, signature);
-    let header_hash = sha256_var(header.storage(), header.len() as u64);
+    let header_hash = sha256_var(header.storage(), header.len());
     let params: BigNumParams<KEY_LIMBS_2048, 2048> =
         BigNumParams::new(false, to_u128(modulus), to_u128(redc));
     let sig: RuntimeBigNum<KEY_LIMBS_2048, 2048> = RuntimeBigNum::from_array(params, to_u128(signature));
@@ -70,7 +70,7 @@ pub fn verify_dkim_1024<let N: u32>(
     signature: [Field; KEY_LIMBS_1024],
 ) -> DkimCheck {
     assert_limbs::<KEY_LIMBS_1024, 64>(modulus, redc, signature);
-    let header_hash = sha256_var(header.storage(), header.len() as u64);
+    let header_hash = sha256_var(header.storage(), header.len());
     let params: BigNumParams<KEY_LIMBS_1024, 1024> =
         BigNumParams::new(false, to_u128(modulus), to_u128(redc));
     let sig: RuntimeBigNum<KEY_LIMBS_1024, 1024> = RuntimeBigNum::from_array(params, to_u128(signature));

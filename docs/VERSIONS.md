@@ -17,18 +17,19 @@ Every version here was checked against a source, not guessed. When you change on
 | Wasm target | `wasm32v1-none` | Stellar docs |
 | soroban-sdk | 30.0.0 | software-versions page |
 | stellar-cli | 30.0.1 | software-versions page; also the verifier's CI version |
-| ultrahonk_soroban_verifier | git `NethermindEth/rs-soroban-ultrahonk` @ `84a8ced` (= tag `ultrahonk_soroban_verifier-v0.1.1` + only the SDK 30 bump, PR #113) | crates.io 0.1.1 still requires soroban-sdk ^28; `84a8ced` is one commit ahead of the tag, touching only manifests/CI/docs |
+| ultrahonk_soroban_verifier | git `NethermindEth/rs-soroban-ultrahonk` @ `1b40928` (`develop`, 2026-12-16) | first revision with the zero-knowledge `UltraKeccakZKFlavor` (PRs #118–#121, merged 2026-12-14/15) and `Flavour::{Zk, NonZk}` chosen per key. **The ZK code postdates the OpenZeppelin audit (commit `661db07`) and is unaudited.** Before D-028 we pinned `84a8ced` (v0.1.1 + SDK 30), non-ZK only |
 
 ## Circuits
 
 | Tool | Version | Source / why |
 |---|---|---|
-| nargo | 1.0.0-beta.9 | verifier repo `noir-toolchain` file (with SHA-256 per platform) |
-| bb (Barretenberg) | 0.87.0, `--scheme ultra_honk --oracle_hash keccak`, **no `--zk`** | same; the verifier implements the non-ZK `UltraKeccakFlavor` only |
-| noir_rsa | zkpassport/noir_rsa v0.9.1, vendored | the combination zkemail.nr's beta-11 port uses; compiles on beta.9 with the patches in `circuits/vendor/README.md` |
-| noir-bignum | v0.8.0, vendored + patched (u8 shift amounts) | see `circuits/vendor/README.md` |
-| sha256 | noir-lang/sha256 v0.2.1, vendored + patched (u8 shift amounts) | same |
-| poseidon | noir-lang/poseidon v0.1.1, vendored | same |
+| nargo | 1.0.0 | the verifier's `develop` toolchain for the ZK flavour; SHA-256 per platform in `scripts/install-noir-toolchain.sh` |
+| bb (Barretenberg) | 6.1.0, `-t evm` (UltraHonk, Keccak transcript, **zero-knowledge**) | `-t evm-no-zk` would produce the old non-hiding flavour; see D-028 |
+| noir_rsa | zkpassport/noir_rsa v0.12.1, vendored | the newest release that compiles on nargo 1.0.0; its pinned dependency set is used below unchanged (`circuits/vendor/README.md`) |
+| noir-bignum | zkpassport/noir-bignum v0.11.0-1, vendored | Barrett parameter `floor(2^(2·bits+6)/n)` (`packages/prover/src/limbs.ts`) |
+| sha256 | noir-lang/sha256 v0.3.0, vendored | `sha256_var` takes a `u32` length |
+| sha512, sha1 | zkpassport/sha512 v0.2.0, zac-williamson/sha1 v0.11, vendored | noir_rsa dependencies |
+| poseidon | noir-lang/poseidon v0.3.0, vendored | |
 
 ## TypeScript
 
@@ -36,8 +37,8 @@ Every version here was checked against a source, not guessed. When you change on
 |---|---|---|
 | Node | ≥ 22 (25.6 locally) | |
 | pnpm | 10.29.3 | `packageManager` field |
-| @aztec/bb.js | 0.87.0 | must equal the `bb` CLI version so browser proofs match the on-chain VK |
-| @noir-lang/noir_js | 1.0.0-beta.9 | must equal nargo |
+| @aztec-foundation/bb.js | 6.1.0 | must equal the `bb` CLI version so browser proofs match the on-chain VK. 6.1.0 is published only under this scope (the AztecProtocol v6.1.0 source names it); `@aztec/bb.js` ends at 5.3.0 stable and 6.0.0 nightlies (checked with `npm view`, 2026-12-17) |
+| @noir-lang/noir_js | 1.0.0 | must equal nargo |
 | mailauth | 8.x | independent DKIM signing/verification for TESTBANK and as a test oracle |
 | @stellar/stellar-sdk | 17.x | |
 
@@ -46,7 +47,7 @@ Every version here was checked against a source, not guessed. When you change on
 ```sh
 brew install stellar-cli            # or: cargo install --locked stellar-cli@30.0.1
 rustup target add wasm32v1-none
-./scripts/install-noir-toolchain.sh # nargo 1.0.0-beta.9 + bb 0.87.0, SHA-256 checked
+./scripts/install-noir-toolchain.sh # nargo 1.0.0 + bb 6.1.0, SHA-256 checked
 ```
 
 ## Web, API and agents

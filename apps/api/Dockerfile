@@ -5,7 +5,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certifi
 WORKDIR /app
 ENV HOME=/root PATH=/root/.nargo/bin:/root/.bb/bin:$PATH
 
-# Pinned, checksum-verified Noir toolchain (nargo 1.0.0-beta.9, bb 0.87.0): the on-chain verifier accepts only these.
+# Pinned, checksum-verified Noir toolchain (nargo 1.0.0, bb 6.1.0; ZK UltraHonk, D-028).
 COPY scripts/install-noir-toolchain.sh scripts/
 RUN bash scripts/install-noir-toolchain.sh
 
