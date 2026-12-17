@@ -35,8 +35,8 @@ Today a merchant defends against this by hand. They open their banking app, wait
 
 | Item | Measured | Who bears it today |
 |---|---|---|
-| `release_with_proof` network fee | 0.19 to 0.36 XLM on testnet ([tx 68f5497c](https://stellar.expert/explorer/testnet/tx/68f5497c529d40108502de27fdce31206edda446d73fe9d8f30ca883fa1fe588), [tx 21fb234c](https://stellar.expert/explorer/testnet/tx/21fb234cde1a2fc02e028ae9553ea132a64268d39969aaf7fc326f69edbecb87)) | The relayer (sponsored fees) |
-| `take_ad`, mostly rent for the deal's storage | 0.84 XLM ([BENCHMARKS](BENCHMARKS.md)) | The relayer |
+| `release_with_proof` network fee | 0.18 to 0.47 XLM on testnet with zero-knowledge proofs ([tx 220f2b33](https://stellar.expert/explorer/testnet/tx/220f2b33b9d92698a105bd23fb89a82a1d7466ba5b741a68954198936a8b570c), [tx 21c5651d](https://stellar.expert/explorer/testnet/tx/21c5651dfa05d6682a6e7c11e664a2f1025bdb9cd4779622c846f05f6f91dbbe)) | The relayer (sponsored fees) |
+| `take_ad`, mostly rent for the deal's storage | 1.12 to 1.18 XLM ([BENCHMARKS](BENCHMARKS.md)) | The relayer |
 | Proving | Free: native `bb` takes about 4 to 6 s on the merchant's machine, or about 14 s in a browser | The merchant's own hardware |
 | Arbiter time | Only for disputes | The loser's bond pays the arbiter fee |
 

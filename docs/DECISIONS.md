@@ -5,7 +5,7 @@ Every non-obvious choice, with the date, the options considered and why. Newest 
 ## D-001 Proof system: Noir + UltraHonk via Nethermind's Soroban verifier (2026-12-14)
 - **Options:** (a) Noir/UltraHonk with `rs-soroban-ultrahonk`; (b) RISC Zero (Groth16-wrapped) with Stellar's RISC Zero verifier; (c) Circom + Groth16 on the BN254 host functions.
 - **Chosen:** (a). It's audited (OpenZeppelin, 2026-09), already on soroban-sdk 30, and measured before the window: a header-only RSA-2048 DKIM proof costs ~60M CPU instructions to verify (~15% of the per-tx limit). (b) and (c) stay documented fallbacks; the escrow only talks to `nfa-verifier`, so switching wouldn't touch it.
-- **Known limitation:** the verifier only supports the **non-ZK** UltraKeccak flavour, so proofs are not formally witness-hiding. The email never leaves the prover's device, but the README must not claim zero-knowledge privacy until the ZK flavour lands upstream (rs-soroban-ultrahonk PRs #118-#121). Mitigation: header-only templates keep the witness to a few signed headers.
+- **Superseded in part by D-028 (2026-12-17): proofs are now zero-knowledge.** Original note: **Known limitation:** the verifier only supports the **non-ZK** UltraKeccak flavour, so proofs are not formally witness-hiding. The email never leaves the prover's device, but the README must not claim zero-knowledge privacy until the ZK flavour lands upstream (rs-soroban-ultrahonk PRs #118-#121). Mitigation: header-only templates keep the witness to a few signed headers.
 - **2026-12-17 wording audit:** the app, README, skill.md and checkout had drifted into calling the proofs "zero-knowledge". All of it now says what's true: a Noir/UltraHonk proof of the bank's DKIM-signed email, verified on Stellar; the email is never sent or published; the chain holds only the proof and its public outputs. `verify-claims` now fails on any user-facing "zero-knowledge" (in source or on the live site) that isn't in a sentence saying the proofs aren't hiding yet.
 
 ## D-002 Verifier dependency pinned to a git commit (2026-12-14)
@@ -168,3 +168,9 @@ Every non-obvious choice, with the date, the options considered and why. Newest 
   3. One contract release that also carries the Scout fixes: the escrow is locked to its verifier (D-024), so it's redeployed with it.
   4. Re-run every flow on the new contracts for fresh evidence.
   5. Only then do the README and app say "zero-knowledge". Old transactions stay listed as history.
+- **Done (2026-12-17), all five steps:**
+  - `CircuitInfo.proof_system` (`UltraHonkKeccak` | `UltraHonkKeccakZk`) is fixed by the timelocked registration and picks the verifier flavour; a mislabelled key doesn't verify (test `records_the_proof_system_and_rejects_a_mislabelled_one`).
+  - Release v3 on testnet: verifier `CCFQVQL6…HYU2E` (both TestBank circuits registered as ZK; their vks are derived from source by `deploy-testnet.sh`), escrow `CBRCERVB…5OQPW`, arbitration `CC47L66B…TPPIG` (Scout fix), match fund `CB5OAAB6…SGBJA`. The registry is kept: the new key hash went through the timelock and the old encoding was revoked.
+  - The production browser suite passed 20 of 20 on v3 (one spec fixed: it looked its deal up by scanning recent deals, which raced with parallel specs; it now uses the id `take_ad` returns). Every flow's transaction is in docs/EVIDENCE.md.
+  - Measured on v3: `release_with_proof` 82.3M CPU (20.6% of the 400M limit), fees 0.18–0.47 XLM; browser proof 15.1 s cold / 6.0 s warm; hosted desk alert → release 9–12 s.
+  - `verify-claims` now enforces the new rule: user-facing text may say zero-knowledge, must not repeat the retired "not zero-knowledge" wording, and the README must state that the ZK verifier code is unaudited.

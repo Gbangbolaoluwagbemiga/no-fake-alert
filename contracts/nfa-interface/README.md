@@ -60,6 +60,7 @@ code (101–110) so apps can show a precise message.
 
 ## Limits
 
-Proofs use the non-ZK UltraHonk flavour that Stellar's verifier supports today: the email
-never leaves the prover's machine, but proofs are not formally witness-hiding. See
-`docs/DECISIONS.md` D-001.
+Proofs are zero-knowledge UltraHonk (`UltraKeccakZKFlavor`): the email never leaves the prover's
+machine and the proof reveals nothing beyond its public outputs. The upstream verifier's ZK code
+is newer than its audit and unaudited. `CircuitInfo.proof_system` says which system each
+circuit uses (`docs/DECISIONS.md` D-028).

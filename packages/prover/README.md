@@ -16,5 +16,5 @@ Turns a bank alert `.eml` into the Noir circuit's inputs, and proves it.
 - **Outputs** (`src/outputs.ts`): decodes the 14 public outputs in circuit order.
 
 The email never leaves the device. The web e2e asserts that no request carries email bytes (T20).
-Pinned to nargo 1.0.0-beta.9 and bb 0.87.0 (UltraHonk, keccak), which the on-chain verifier
-accepts ([docs/VERSIONS.md](../../docs/VERSIONS.md)).
+Pinned to nargo 1.0.0 and bb 6.1.0 / `@aztec-foundation/bb.js` 6.1.0, producing zero-knowledge UltraHonk
+proofs (`-t evm`, `UltraKeccakZKFlavor`), which the on-chain verifier is registered for ([docs/VERSIONS.md](../../docs/VERSIONS.md)).

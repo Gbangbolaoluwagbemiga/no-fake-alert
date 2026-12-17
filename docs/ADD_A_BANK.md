@@ -77,10 +77,11 @@ stellar contract invoke --network testnet --source nfa-deployer --id <REGISTRY> 
   -- propose_key --bank_id MYBANK --entry '<json from above>'
 
 # Verification key for the circuit
-bb write_vk --scheme ultra_honk --oracle_hash keccak -b circuits/target/mybank_credit.json -o vk/
+bb write_vk -t evm -b circuits/target/mybank_credit.json -o vk/   # zero-knowledge UltraHonk
 stellar contract invoke --network testnet --source nfa-deployer --id <VERIFIER> \
   -- propose_circuit --circuit_id mybank_cr --bank_id MYBANK --kind 0 \
-  --binding 0 --vk-file-path vk/vk   # kind 0 = credit, binding 0 = ToAddress
+  --binding 0 --proof_system 1 --vk "$(xxd -p vk/vk | tr -d '\n')"
+  # kind 0 = credit, binding 0 = ToAddress, proof_system 1 = UltraHonkKeccakZk
 
 # After the timelock, anyone can execute both
 stellar contract invoke ... --id <REGISTRY> -- execute_key --proposal_id <n>

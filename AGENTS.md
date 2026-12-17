@@ -8,7 +8,7 @@ For AI coding agents (and humans) working in this repo. `CLAUDE.md` is the produ
 | Path | What | Language |
 |---|---|---|
 | `contracts/` | Soroban contracts (cargo workspace, soroban-sdk 30): `nfa-escrow`, `nfa-registry`, `nfa-verifier`, `nfa-arbitration`, `nfa-match-fund`, and the `nfa-interface` crate | Rust |
-| `circuits/` | Noir circuits: `lib` (DKIM, parsing, hashing), `testbank_credit`, `testbank_debit` | Noir 1.0.0-beta.9 |
+| `circuits/` | Noir circuits: `lib` (DKIM, parsing, hashing), `testbank_credit`, `testbank_debit` | Noir 1.0.0 |
 | `packages/bank-templates` | One definition per bank alert format | TS |
 | `packages/prover` | `.eml` → circuit inputs; browser (bb.js) and native (`bb`) proving | TS |
 | `packages/sdk` | `@nofakealert/sdk`: generated contract clients, readers, error messages | TS |
@@ -22,7 +22,7 @@ For AI coding agents (and humans) working in this repo. `CLAUDE.md` is the produ
 ## Toolchain
 
 - Rust stable with `wasm32v1-none`; stellar-cli 30.0.1.
-- Noir: `scripts/install-noir-toolchain.sh` installs nargo 1.0.0-beta.9 and bb 0.87.0 (checksums pinned). The on-chain verifier accepts proofs from exactly these versions. Then `export PATH="$HOME/.nargo/bin:$HOME/.bb/bin:$PATH"`.
+- Noir: `scripts/install-noir-toolchain.sh` installs nargo 1.0.0 and bb 6.1.0 (checksums pinned). Proofs are zero-knowledge UltraHonk (`bb -t evm`); the on-chain circuits are registered for exactly this flavour (D-028). Then `export PATH="$HOME/.nargo/bin:$HOME/.bb/bin:$PATH"`.
 - Node ≥ 22, pnpm 10 (`corepack enable`), then `pnpm install`.
 
 ## Test everything

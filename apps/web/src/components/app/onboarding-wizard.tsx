@@ -64,7 +64,7 @@ export function OnboardingWizard({ profile, save }: { profile: MerchantProfile; 
       const r = await prover.prove(eml, { to: BigInt(profile.toSalt), name: BigInt(profile.nameSalt) }).catch((e: Error) => e);
       if (r instanceof Error) { push([{ id: "proof", ok: false, label: "Proof made in this browser", detail: r.message }]); return; }
       const proveMs = Math.round(performance.now() - started);
-      push([{ id: "proof", ok: true, label: "Proof made in this browser", detail: `UltraHonk proof in ${(proveMs / 1000).toFixed(1)} s. The email never left this device.` }]);
+      push([{ id: "proof", ok: true, label: "Proof made in this browser", detail: `Zero-knowledge UltraHonk proof in ${(proveMs / 1000).toFixed(1)} s. The email never left this device.` }]);
 
       at("verifier");
       const inputs: Buffer[] = [];

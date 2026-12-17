@@ -29,11 +29,10 @@ project itself builds with stable). Run from each contract directory: `cargo +1.
 | `unsafe_unwrap` (match fund `settle`) | 2 | **Fixed in source** | Typed `NotConfigured` (#12) instead of a panic. |
 | `storage_change_events` / "Vec op without access control" / dynamic storage / unbounded loop | 31 | **Reviewed, accepted** | The flagged lists are admin-only and timelocked (bank keys, arbiters, circuits), per-deal (at most 2 nullifiers), or the open-disputes list, which grows only with bonded disputes. Every state change that matters to users emits an event (the API indexer and the registry changelog read them). |
 
-**Not yet on testnet:** the three "fixed in source" items change the arbitration and match-fund
-contracts. Escrow v2 locks its arbitration address (D-024), so taking the arbitration fix live
-means redeploying escrow too. That is planned as one release with the remaining contract work,
-and recorded in PROGRESS.md. Until then the deployed arbitration contract still needs only the
-current admin's signature to transfer admin. Its admin is the `nfa-deployer` testnet key, which has
+**Live on testnet since 2026-12-17:** the three "fixed in source" items shipped in release v3
+(D-028), with arbitration `CC47L66B…TPPIG` and match fund `CB5OAAB6…SGBJA`, together with the
+zero-knowledge verifier and escrow v3 (see docs/EVIDENCE.md). The retired arbitration v2 still
+needs only one admin signature, but escrow v3 doesn't call it and its admin (`nfa-deployer`) has
 never called `transfer_admin`.
 
 ## 2. Dependency advisories
@@ -103,5 +102,5 @@ point and checks these invariants after each step:
 ## 6. Known limits
 
 - **Not externally audited.** Mainnet needs an audit (docs/MAINNET.md).
-- **Proofs are non-hiding UltraHonk (D-001).** Public outputs are hashes and deal-public values, but the proof itself isn't zero-knowledge in the strict sense.
+- **The zero-knowledge verifier code is unaudited.** Proofs are zero-knowledge UltraHonk since release v3 (D-028), verified by `rs-soroban-ultrahonk` `develop` @ `1b40928`. Its ZK flavour (PRs #118–#121) landed after the OpenZeppelin audit of `661db07`. Each circuit records its proof system, so a flaw in the ZK path can be answered by revoking the circuit at once and registering a fixed or different one through the timelock.
 - **Single admin keys on testnet.** Multisig is planned for mainnet.

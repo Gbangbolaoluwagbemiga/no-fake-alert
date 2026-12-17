@@ -23,6 +23,42 @@ Current ids are in [`deployments/testnet.json`](../deployments/testnet.json).
 
 Superseded: escrow `CCT2KGSONA7UW7EEAK53B3P32TVKJGPC7WMB57ICEUSECJ235R34OAYX` and its arbitration `CDYG4K2GX6TUV2KJSTUMTBICAN23AFRONR6EHRBZ6KNSJMGLITXUERWH` had the PRNG footprint bug (D-014). Its test funds were withdrawn ([`34991b7a…`](https://stellar.expert/explorer/testnet/tx/34991b7af90f768868909963e6eea0815d981d38c4f469937545eab4f1fd066f), [`9ddfd5b3…`](https://stellar.expert/explorer/testnet/tx/9ddfd5b38cf9d287c9e6eac8bd4cbfaf1904be68b4f1e04a3ba7f978c5e26d06)) and the verifier stopped accepting it as a consumer ([`108019be…`](https://stellar.expert/explorer/testnet/tx/108019beabf66b273db492c35593004648a5acd5600690880de5387e51ecc62c)).
 
+## Zero-knowledge release (v3, 2026-12-17; D-028)
+
+Every flow below ran on the v3 contracts with **zero-knowledge** UltraHonk proofs (`UltraKeccakZKFlavor`,
+bb 6.1.0), from the production Playwright run of 2026-12-17 (20 of 20 tests passed). The verifier
+code for the ZK flavour is newer than its audit and is **unaudited** (docs/VERSIONS.md).
+
+| Step | Tx |
+|---|---|
+| **Release v3 (D-028).** New escrow allowed to consume alerts on the new verifier | [`f12d4dfebcd44114973afc115693792488a290d87b00249bfcda451d5cc36c30`](https://stellar.expert/explorer/testnet/tx/f12d4dfebcd44114973afc115693792488a290d87b00249bfcda451d5cc36c30) |
+| Retired escrow v2 can no longer consume alerts | [`92cb4df821cf8a4f46ae82609ee14926b7efc0866cbc7661f402e6dc96fa34ed`](https://stellar.expert/explorer/testnet/tx/92cb4df821cf8a4f46ae82609ee14926b7efc0866cbc7661f402e6dc96fa34ed) |
+| Demo arbiter registered on arbitration v3 | [`d3222e14bc5ecbf03a1711321fd0ff91275a98239bc8c167d5041be20575d928`](https://stellar.expert/explorer/testnet/tx/d3222e14bc5ecbf03a1711321fd0ff91275a98239bc8c167d5041be20575d928) |
+| TestBank key hash under the new key encoding proposed (timelock) | [`6f43ecf02b469dc15bb3de4566427674641cf15907deeb9a8d4ef4146dfe3d6b`](https://stellar.expert/explorer/testnet/tx/6f43ecf02b469dc15bb3de4566427674641cf15907deeb9a8d4ef4146dfe3d6b) |
+| …executed after the timelock | [`a0a620c60d75ab566028296eb11a58664c7fb5c353e1fe611c2c07ce88858bf4`](https://stellar.expert/explorer/testnet/tx/a0a620c60d75ab566028296eb11a58664c7fb5c353e1fe611c2c07ce88858bf4) |
+| Old key encoding revoked (immediate) | [`c2fc826e53c74613d642b9f6b1c429b2ae47fd8dc91e1bf811df79df01c943c2`](https://stellar.expert/explorer/testnet/tx/c2fc826e53c74613d642b9f6b1c429b2ae47fd8dc91e1bf811df79df01c943c2) |
+| Circuit `tb_credit` activated as `UltraHonkKeccakZk` (vk SHA-256 `fff96c9c…f881`, derived from source) | [`fba6f26f5d5d21d9ee0d4a5106252e189445dc0a41a55e4817d96a363127ac40`](https://stellar.expert/explorer/testnet/tx/fba6f26f5d5d21d9ee0d4a5106252e189445dc0a41a55e4817d96a363127ac40) |
+| Circuit `tb_debit` activated as `UltraHonkKeccakZk` | [`4d48ec047ed4d3343c21968ce616046a2fc4fef95e6b721a236602a7572b5791`](https://stellar.expert/explorer/testnet/tx/4d48ec047ed4d3343c21968ce616046a2fc4fef95e6b721a236602a7572b5791) |
+| Match fund v2 allowed to consume alerts | [`fb1bf6ea6563082c61259cb2921c93c7083cdf0d611f3834f18094c8ba322f89`](https://stellar.expert/explorer/testnet/tx/fb1bf6ea6563082c61259cb2921c93c7083cdf0d611f3834f18094c8ba322f89) |
+| **Buy flow:** deal opened on the demo desk's ad | [`a97e2cbba19f380d8c02886d5f4bfa45048717f2e67725c423596967d475f960`](https://stellar.expert/explorer/testnet/tx/a97e2cbba19f380d8c02886d5f4bfa45048717f2e67725c423596967d475f960) |
+| …released by a zero-knowledge credit-alert proof | [`21c5651dfa05d6682a6e7c11e664a2f1025bdb9cd4779622c846f05f6f91dbbe`](https://stellar.expert/explorer/testnet/tx/21c5651dfa05d6682a6e7c11e664a2f1025bdb9cd4779622c846f05f6f91dbbe) |
+| **Passkey buyer:** debit proof → `PaidClaimed` | [`765ed29887e2d24a3877247f9368d8210baad7d04757054a5347407c27e2a4c2`](https://stellar.expert/explorer/testnet/tx/765ed29887e2d24a3877247f9368d8210baad7d04757054a5347407c27e2a4c2) |
+| …released by the desk's credit proof | [`048bf8e01f4517e709398ab2f134e248c8c300f041646522ce4edc01169794bf`](https://stellar.expert/explorer/testnet/tx/048bf8e01f4517e709398ab2f134e248c8c300f041646522ce4edc01169794bf) |
+| **Sell flow:** passkey seller locks USDC | [`343c79a7d003337fc1d2debe385e7f932f8ad126cb3b991753cb7f93f88bc372`](https://stellar.expert/explorer/testnet/tx/343c79a7d003337fc1d2debe385e7f932f8ad126cb3b991753cb7f93f88bc372) |
+| …the desk proves its debit | [`6bb06c881bc5ee10eb331f149804a930e5ab7e05f0af48f457b17f8e6843191a`](https://stellar.expert/explorer/testnet/tx/6bb06c881bc5ee10eb331f149804a930e5ab7e05f0af48f457b17f8e6843191a) |
+| …the seller's own credit alert releases | [`220f2b33b9d92698a105bd23fb89a82a1d7466ba5b741a68954198936a8b570c`](https://stellar.expert/explorer/testnet/tx/220f2b33b9d92698a105bd23fb89a82a1d7466ba5b741a68954198936a8b570c) |
+| **Merchant onboarding:** a buyer's deal on a new passkey merchant's ad, released by a proof made in the merchant's browser | [`587121f9f11244e887af1578b0f42ee768c1a2d78a7be4ce55acbe0331b5d6ca`](https://stellar.expert/explorer/testnet/tx/587121f9f11244e887af1578b0f42ee768c1a2d78a7be4ce55acbe0331b5d6ca) |
+| **Dispute (T15/T17/T25):** Teller auto-flags with a bond | [`d11eba35e3a6b1aea294adfc01be578683796435915ab3f90105a0b21425a967`](https://stellar.expert/explorer/testnet/tx/d11eba35e3a6b1aea294adfc01be578683796435915ab3f90105a0b21425a967) |
+| …payer matches the bond | [`a947f2f06b21953b5634d5025b7c77393be3754e624b1d7d288eec338d11532a`](https://stellar.expert/explorer/testnet/tx/a947f2f06b21953b5634d5025b7c77393be3754e624b1d7d288eec338d11532a) |
+| …evidence hash submitted | [`b144da513b54ecfff890023ba6cbe26268c3d1efd1248bef8fe5adb550f252da`](https://stellar.expert/explorer/testnet/tx/b144da513b54ecfff890023ba6cbe26268c3d1efd1248bef8fe5adb550f252da) |
+| …arbiter rules for the payer (session-ID check) | [`6943c41ef956faded068c82838236322c46e021423adc5a8dc5bea68e8b6e7c9`](https://stellar.expert/explorer/testnet/tx/6943c41ef956faded068c82838236322c46e021423adc5a8dc5bea68e8b6e7c9) |
+| **Late credit (T29/T37):** Teller auto-flags | [`c55538820979cec0dd057a15e8ebece2779d7ccc937fcff15735e8a932521355`](https://stellar.expert/explorer/testnet/tx/c55538820979cec0dd057a15e8ebece2779d7ccc937fcff15735e8a932521355) |
+| …a late genuine credit releases, refunds bonds and closes the dispute | [`3dc18c55695271998f57d3bf1dbf72c50890b62b8eb5224875811b926c884d5b`](https://stellar.expert/explorer/testnet/tx/3dc18c55695271998f57d3bf1dbf72c50890b62b8eb5224875811b926c884d5b) |
+| **Match fund:** passkey donor pledges | [`d39ff7c2090555d5e1c4474cbeb6349d7438ad4008f5aa1c3c02f9ba88c19c51`](https://stellar.expert/explorer/testnet/tx/d39ff7c2090555d5e1c4474cbeb6349d7438ad4008f5aa1c3c02f9ba88c19c51) |
+| …the school's proven credit alert unlocks matched USDC | [`d1cb5b070c0a289200590a2c49b2c960a6ed031417830dcec9282556b5e6872d`](https://stellar.expert/explorer/testnet/tx/d1cb5b070c0a289200590a2c49b2c960a6ed031417830dcec9282556b5e6872d) |
+
+Earlier sections are history: they ran on the non-hiding verifier v1 (D-001) and escrow v1/v2.
+
 ## Gate 1: a TESTBANK alert proof verified on Stellar testnet
 
 | Step | Tx |
@@ -71,7 +107,7 @@ Releases by the hosted Teller, each preceded in the e2e by a forged alert that w
 
 The Playwright suite (`apps/web/e2e`, run against https://no-fake-alert.vercel.app) also creates passkey smart accounts through our relayer, opens deals with them, and releases a merchant's deal with a proof generated in the browser. Every run produces fresh transactions; they show up on the escrow's page on stellar.expert.
 
-## Sell direction (escrow v2, 2026-12-16)
+## Sell direction (escrow v2, 2026-12-16; history)
 
 A seller locks USDC; the desk pays naira through TestBank and proves its **debit** alert on-chain
 (`claim_paid`). Run with `pnpm --filter @nofakealert/api e2e:sell` against a local API (local desk
@@ -85,7 +121,7 @@ production too.
 | 7 | Seller flags "not received", bond from their wallet | `0c173485db6e2c8979dc89d17122046f998df3cf6e6730e5a322da85da35dc85` |
 | 5 | No answer within the Classic window (15 min on testnet): the desk calls `finalize_default` | `5862b02e3542f92cf60919daa8916aebf2c13f8653651216f7207c3db81a4e43` |
 
-## Disputes on escrow v2 (production Playwright run, 2026-12-16)
+## Disputes on escrow v2 (production Playwright run, 2026-12-16; history)
 
 | Deal | Step | Tx |
 |---|---|---|

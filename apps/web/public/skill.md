@@ -11,7 +11,7 @@ No Fake Alert releases USDC only when a proof (Noir/UltraHonk) of the bank's own
 - the recipient (a salted hash of the `To:` address);
 - the time.
 
-The email itself is proven where it sits and never sent anywhere; the chain sees only the proof and its public outputs. Proofs aren't formally hiding yet (non-ZK UltraHonk, the only flavour Stellar's verifier accepts today), so don't describe them as zero-knowledge.
+The email itself is proven where it sits and never sent anywhere; the chain sees only the proof and its public outputs. Proofs are zero-knowledge UltraHonk (`UltraKeccakZKFlavor`, bb 6.1.0): they reveal nothing about the email beyond the public outputs. The upstream zero-knowledge verifier code is unaudited; say so if you describe it.
 
 Network: **Stellar testnet**. App: https://no-fake-alert.vercel.app. Source: https://github.com/Gbangbolaoluwagbemiga/no-fake-alert
 

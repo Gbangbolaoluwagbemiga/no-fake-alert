@@ -6,9 +6,9 @@
 | Criterion | Score | Evidence / what's missing |
 |---|---|---|
 | Working product (30) | 7/10 | Fresh clone → `docker compose up` → buy, fund and TestBank specs pass locally. Production passes all 20 browser tests on testnet (buy, sell, disputes, passkeys, onboarding, receipt, PWA, agents; 2026-12-17). **Missing: the real-bank proof (Gate 0).** |
-| Innovation (25) | 8/10 | proofs of DKIM-signed bank emails verified on Soroban (non-hiding UltraHonk, D-001); both-proofs incentive design; Teller auto-release; the proof as a building block (second contract `nfa_match_fund`, checkout widget, SDK, MCP) |
+| Innovation (25) | 8/10 | zero-knowledge proofs of DKIM-signed bank emails verified on Soroban (UltraKeccakZK, D-028; the upstream ZK verifier code is unaudited); both-proofs incentive design; Teller auto-release; the proof as a building block (second contract `nfa_match_fund`, checkout widget, SDK, MCP) |
 | Market fit (25) | 5/10 | Mobile-first passkey flow, both directions, the CBN indicative rate. Pidgin UI (awaiting the owner's review), PWA with push, merchant onboarding wizard. **Missing: any real bank template, real merchant feedback (owner-led).** |
-| Code quality (20) | 8/10 | CI green; 36/37 threat rows tested; property tests (2,000-case run); Scout + audits triaged; a README per package. **Missing: the Registry verified-source badge; three Scout fixes await the next contract release.** |
+| Code quality (20) | 8/10 | CI green; 37/37 threat rows tested; property tests (2,000-case run); Scout + audits triaged; a README per package. **Missing: the Registry verified-source badge.** |
 
 ## Phases
 | # | Phase | Status | How to verify | Tests | Gaps |
@@ -16,7 +16,7 @@
 | 0 | Gate 0: bank email check | **blocked on owner** | `docs/research/gate0-bank-check.md`; or run `nfa template test` on a real alert ([docs/ADD_A_BANK.md](docs/ADD_A_BANK.md)) | n/a | Owner must check real GTBank/Opay headers |
 | 1 | Repo scaffold | done | `.github/workflows/ci.yml`; `docs/VERSIONS.md` | CI: fmt, clippy, contract, circuit and TS tests; web lint and build; e2e on main | – |
 | 2 | Gate 1 spike | done | tx [`91fce226…2500`](https://stellar.expert/explorer/testnet/tx/91fce226a713ac61bda6a5ab0ba913cbf909830f0c259c43ed370a2522332500) (`docs/EVIDENCE.md`) | verifier tests incl. real proof + budget | Real-bank proof waits on Gate 0 |
-| 3 | Contracts core | done | `cd contracts && cargo test --workspace` | 90 (escrow 51, arbitration 13, registry 8, verifier 9, match fund 9) | Multisig admin (mainnet, `docs/MAINNET.md`) |
+| 3 | Contracts core | done | `cd contracts && cargo test --workspace` | 91 (escrow 51, arbitration 13, registry 8, verifier 10, match fund 9) | Multisig admin (mainnet, `docs/MAINNET.md`) |
 | 4 | Circuits complete | done (TestBank) | `cd circuits && nargo test --workspace`; prover tests run both circuits | 37 circuit + 14 prover tests (credit, debit, T27 selection) | Real bank template (Gate 0) |
 | 5 | Provers + benchmarks | done | `docs/BENCHMARKS.md`; `/testbank` proves in the browser | prover 14; e2e T20 | Peak browser memory not measured |
 | 6 | Web happy path | done | https://no-fake-alert.vercel.app | 20 Playwright tests on testnet, all passing against production (2026-12-17) | – |
@@ -24,7 +24,7 @@
 | 8 | Payer protection + disputes | done | `/deal/[id]` protection panel, `/disputes`, `/arbiter`; e2e dispute specs | 2 dispute browser tests + contract tests (T14–T18, T25, T28, T29, T35, T37) | – |
 | 9 | Reputation, explorer, registry, banks, developers | done | `/proofs`, `/proof/[id]`, `/banks` (changelog from events), `/stats`, `/developers` | e2e (receipt) | – |
 | 10 | SDK, Rust crate, MCP, AGENTS.md | done | `packages/sdk` (`example:buy` live), `contracts/nfa-interface`, `apps/mcp`, `AGENTS.md` | SDK 11, MCP 7 | – |
-| 11 | Hardening | in progress | `docs/SECURITY_REVIEW.md`, `docs/THREAT_MODEL.md` (36/37 tested) | 2,000-case property run; Scout triaged | Registry verified-source badge; next contract release (3 Scout fixes) |
+| 11 | Hardening | in progress | `docs/SECURITY_REVIEW.md`, `docs/THREAT_MODEL.md` (37/37 tested) | 2,000-case property run; Scout triaged and fixes live (release v3) | Registry verified-source badge |
 | 12 | One-command run | done | `docker compose up` from a fresh clone (D-020) | buy + fund + TestBank specs pass against the local stack | – |
 | 13 | Market evidence | not started | | | Owner-led: 3–5 Lagos merchants, real quotes only |
 | 14 | Submission | in progress | README, `docs/ARCHITECTURE.md`, `docs/EVIDENCE.md` | | `docs/DEMO.md`, `docs/SUBMISSION.md`, demo video (owner) |
@@ -46,3 +46,4 @@
 - 2026-12-17: Found while testing onboarding: the PWA service worker (since d8facc2) stalled in-browser proving on controlled pages, production included. Fixed (worker scripts and wasm bypass the cache, D-026). New regression test fails on the old worker and passes on the fix.
 - 2026-12-17: Full production Playwright run: 16 of 19 passed on the first try. All three failures were in the tests or their setup, not the product. Passkey and dispute selectors broke on the new language toggle and a duplicated "In dispute" label; the faucet's per-IP limit (5 an hour) was hit by back-to-back runs, so it's now 20; and one friendbot fetch failed (setup now retries). All three pass on rerun, and the new agent-discovery test passes too (20 tests).
 - 2026-12-17: Claims made checkable. `verify-claims` checks every cited tx (36, all successful on testnet), every contract (10) and the live URLs, and runs in CI. Every shortened hash in the docs now links its full hash. `docs/BUSINESS.md` names the first buyer, the cost and a proposed price, with sources. `skill.md` and `llms.txt` are served for agents. The "zero-knowledge" wording is removed wherever D-001 rules it out, with a guard against it coming back.
+- 2026-12-17: **Zero-knowledge proofs, live (D-028).** Upstream `rs-soroban-ultrahonk` `develop` gained the ZK flavour on Dec 14–15. Moved circuits to nargo 1.0.0 (zkpassport noir_rsa v0.12.1 library set), proving to bb 6.1.0 / `@aztec-foundation/bb.js` 6.1.0 (`-t evm`), and the verifier to `Flavour::Zk` with the proof system recorded per circuit. Tests: 37 circuit, 91 contract, 112 TypeScript, all passing. Testnet release v3 (verifier, escrow, arbitration with the Scout fix, match fund; registry kept, new key hash timelocked in, old encoding revoked). Production browser suite 20/20 on v3; every flow's tx in docs/EVIDENCE.md. Costs: `release_with_proof` 82.3M CPU (20.6% of the limit), 0.18–0.47 XLM; browser proof 15.1 s cold / 6.0 s warm. Caveat kept everywhere: the upstream ZK verifier code is unaudited.

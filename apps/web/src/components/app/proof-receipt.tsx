@@ -107,7 +107,7 @@ export function ProofReceipt({ id }: { id: string }) {
               <ul className="space-y-3 text-sm text-muted-foreground">
                 {hidden.map((h) => <li key={h} className="flex gap-2"><span className="mt-2 h-1.5 w-6 shrink-0 rounded bg-muted-foreground/40 blur-[1px]" />{h}</li>)}
               </ul>
-              <p className="mt-4 text-[11px] text-muted-foreground">The email was proven on the merchant&apos;s own machine and never sent anywhere; the chain holds only the proof and the outputs on the left. The proofs aren&apos;t formally hiding yet (D-001), so we don&apos;t call them zero-knowledge.</p>
+              <p className="mt-4 text-[11px] text-muted-foreground">The email was proven on the merchant&apos;s own machine and never sent anywhere; the chain holds only the proof and the outputs on the left. The proof is zero-knowledge: it reveals nothing about the email beyond those outputs.</p>
             </section>
           </div>
 

@@ -40,12 +40,12 @@ What the admin **can** do, and how it's contained:
 
 ## 4. Proving and verification
 
-- The verifier is Nethermind's UltraHonk Soroban verifier at a pinned revision of the
-  OpenZeppelin-audited line (`docs/VERSIONS.md`). Re-check for newer audited releases and
-  re-measure budgets before launch.
-- **Zero-knowledge:** the move to zero-knowledge proofs (`UltraKeccakZKFlavor`, bb 6.1) is decision D-028. The ZK code
-  in the upstream verifier came after its OpenZeppelin audit, so a mainnet launch needs either a
-  new audit of that code or our own review of it.
+- The verifier is Nethermind's UltraHonk Soroban verifier, pinned to `develop` @ `1b40928`
+  (`docs/VERSIONS.md`). Re-check for newer audited releases and re-measure budgets before launch.
+- **Zero-knowledge:** proofs are zero-knowledge since testnet release v3 (`UltraKeccakZKFlavor`,
+  bb 6.1; D-028). The ZK code in the upstream verifier came after its OpenZeppelin audit, so a
+  mainnet launch needs either a new audit of that code or our own review of it. Until then the
+  non-hiding flavour stays registrable per circuit as a fallback.
 - Real-bank templates need Gate 0 evidence per bank (`docs/BANKS.md`), plus a monitoring job that
   alerts when a bank changes its alert format, because a template mismatch stops auto-release.
 

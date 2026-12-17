@@ -86,18 +86,22 @@ for (const [name, url] of LIVE) {
 }
 for (const c of shortened) failures.push(`shortened hash a judge can't look up (${where(c)}): ${c.text}`);
 
-// D-001: Stellar's verifier accepts only non-hiding UltraHonk proofs, so nothing user-facing may call
-// them zero-knowledge, except a sentence that says they aren't (yet).
-const ZK = /zero[- ]knowledge|\bZK proofs?\b/gi;
-const DISCLAIMS = /\b(not|n't|non-|no longer|until|yet|isn't|aren't|don't)\b|non-?ZK/i;
+// D-028: proofs are zero-knowledge since release v3. User-facing text may say so, but must not
+// repeat the retired D-001 wording that they aren't, and the README must carry the audit caveat.
+const STALE = /non-hiding|aren't formally hiding|not formally (witness-)?hiding|don(&apos;|&#x27;|')t call (this|them) zero-knowledge|describe them as zero-knowledge/gi;
+const HISTORY = /\b(history|historical|retired|v1|before|earlier|superseded|original note)\b/i;
 function zkClaims(name: string, text: string) {
-  for (const m of text.matchAll(ZK)) {
+  for (const m of text.matchAll(STALE)) {
     const at = m.index ?? 0;
     const start = Math.max(text.lastIndexOf(".", at), text.lastIndexOf("\n", at)) + 1;
     const ends = [text.indexOf(".", at), text.indexOf("\n", at)].filter((i) => i >= 0);
     const sentence = text.slice(start, ends.length ? Math.min(...ends) : text.length);
-    if (!DISCLAIMS.test(sentence)) failures.push(`claims zero-knowledge, which D-001 rules out (${name}): ${sentence.trim().slice(0, 140)}`);
+    if (!HISTORY.test(sentence)) failures.push(`says the proofs aren't zero-knowledge, which D-028 retired (${name}): ${sentence.trim().slice(0, 140)}`);
   }
+}
+{
+  const readme = readFileSync(join(ROOT, "README.md"), "utf8");
+  if (!/zero-knowledge/i.test(readme) || !/unaudited/i.test(readme)) failures.push("README must say the proofs are zero-knowledge and that the ZK verifier code is unaudited (D-028)");
 }
 const userFacing = ["README.md", "apps/web/public/skill.md", "apps/web/public/llms.txt", "packages/checkout/package.json"];
 const walk = (dir: string): string[] => readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap((e) =>

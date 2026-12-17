@@ -193,7 +193,7 @@ export function ProvenPrivate() {
             ))}
           </ul>
           <p className="mt-5 text-xs text-muted-foreground">
-            Honest note: the email never leaves the device that proves it, and the chain receives only the proof and its public outputs. Today&apos;s Soroban verifier accepts only non-hiding UltraHonk proofs, so we don&apos;t call this zero-knowledge yet (D-001 in the repo).
+            Honest note: the email never leaves the device that proves it, and the chain receives only the proof and its public outputs. The proofs are zero-knowledge (UltraHonk with masking), so even the proof reveals nothing beyond those outputs. The upstream zero-knowledge verifier code is new and not yet audited (D-028 in the repo).
           </p>
         </motion.div>
       </div>
