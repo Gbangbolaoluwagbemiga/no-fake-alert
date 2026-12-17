@@ -54,9 +54,11 @@ test("passkey merchant: faucet, create an ad, and release a buyer's deal by prov
   t.sign(buyer);
   await horizon.submitTransaction(t);
   const { escrow } = clients(TESTNET, { publicKey: buyer.publicKey(), ...basicNodeSigner(buyer, TESTNET.networkPassphrase) });
-  await (await escrow.take_ad({ ad_id: ad.id, taker: buyer.publicKey(), amount: 20_000_000n, recipient: undefined })).signAndSend();
-  const deals = await reader().recentDeals(10);
-  const deal = deals.find((d) => d.payer === buyer.publicKey())!;
+  // take_ad returns the deal id: read that deal directly (other specs open deals concurrently).
+  const sent = await (await escrow.take_ad({ ad_id: ad.id, taker: buyer.publicKey(), amount: 20_000_000n, recipient: undefined })).signAndSend();
+  const dealId = sent.result.unwrap();
+  const deal = await reader().deal(Number(dealId));
+  expect(deal.payer).toBe(buyer.publicKey());
 
   // TestBank emails the merchant's inbox; the merchant proves it here.
   const r = await (await fetch(`${API}/testbank/alert`, {
