@@ -16,6 +16,13 @@ name: release-contracts
 on:
   push:
     tags: ["v*"]
+  # Re-attest a tag that was released while the repository was private: rebuilds it, requires the
+  # bytes to equal the published SHA256SUMS, then attests them. It never replaces a release.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to rebuild, compare and attest (e.g. v0.4.2)"
+        required: true
 
 permissions:
   id-token: write
@@ -28,8 +35,12 @@ jobs:
     defaults:
       run:
         working-directory: contracts
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
       # Pinned so a rebuild of the same tag gives the same wasm hash (scripts/verify-wasm.sh).
       - uses: dtolnay/rust-toolchain@master
         with:
@@ -47,10 +58,19 @@ jobs:
           for pkg in nfa-registry nfa-verifier nfa-escrow nfa-arbitration nfa-match-fund; do
             stellar contract build --package "$pkg" --out-dir ../release \
               --meta source_repo=github:${{ github.repository }} \
-              --meta source_ref=${{ github.ref_name }} \
+              --meta source_ref="$TAG" \
               --meta home_domain=no-fake-alert.vercel.app
           done
           cd ../release && sha256sum *.wasm | tee SHA256SUMS
+      - name: an existing release must match this rebuild byte for byte
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$TAG" --repo "${{ github.repository }}" --pattern SHA256SUMS --output published.sums
+          diff <(sort published.sums) <(sort SHA256SUMS) && echo "rebuild of $TAG equals the published release"
+          rm published.sums
       # GitHub only stores attestations for public repositories (or organisation plans), so this
       # step runs once the repository is public. Re-running this workflow on the same tag then
       # attests the very same bytes already deployed, because an attestation is keyed by digest.
@@ -60,10 +80,11 @@ jobs:
         with:
           subject-path: release/*.wasm
       - name: publish the release
+        if: ${{ github.event_name == 'push' }}
         working-directory: release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${{ github.ref_name }}" *.wasm SHA256SUMS \
-            --title "Contracts ${{ github.ref_name }}" \
+          gh release create "$TAG" *.wasm SHA256SUMS \
+            --title "Contracts $TAG" \
             --notes "Built in GitHub Actions run ${{ github.run_id }} from ${{ github.sha }} with stellar-cli 30.0.1. Each wasm carries a build-provenance attestation: gh attestation verify <file> --repo ${{ github.repository }}"
