@@ -1,5 +1,6 @@
+import { CCTP_TESTNET } from "@nofakealert/sdk";
 import { createHmac } from "node:crypto";
-import { Address, BASE_FEE, Keypair, Operation, TransactionBuilder, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
+import { Address, BASE_FEE, Keypair, Operation, TransactionBuilder, nativeToScVal, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
 import type { NfaNetwork } from "@nofakealert/sdk";
 import { limiter } from "./ratelimit";
 
@@ -122,6 +123,20 @@ export function createRelayer(net: NfaNetwork, seedSecret: string, log: (m: stri
 
   return {
     addresses: pool.map((c) => c.address),
+    /**
+     * Submits Circle's `mint_and_forward` for an attested CCTP transfer. It needs no signature
+     * (the hook data in Circle's signed message fixes who receives the USDC), so the relayer
+     * only pays the fee; callers must check the message first (checkCctpForRecipient).
+     */
+    async mintAndForward(message: string, attestation: string) {
+      const bytes = (h: string) => nativeToScVal(Buffer.from(h.replace(/^0x/, ""), "hex"), { type: "bytes" });
+      const func = xdr.HostFunction.hostFunctionTypeInvokeContract(new xdr.InvokeContractArgs({
+        contractAddress: Address.fromString(CCTP_TESTNET.forwarder).toScAddress(),
+        functionName: "mint_and_forward",
+        args: [bytes(message), bytes(attestation)],
+      }));
+      return submit(func, []);
+    },
     /** Handles one SAK relayer request body. Returns the JSON response and HTTP status. */
     async handle(body: unknown, ip: string): Promise<{ status: number; json: Record<string, unknown> }> {
       const fail = (status: number, code: string, message: string) => ({ status, json: { success: false, error: code, message } });

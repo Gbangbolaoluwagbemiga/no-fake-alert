@@ -73,6 +73,14 @@ export const api = {
   kyc: (address: string) => call<{ verified: boolean; provider: "mock" | "didit" | null; mock: boolean }>(`/kyc/${address}`),
   kycMock: (address: string, fullName: string) => call<{ verified: boolean }>("/kyc/mock", { method: "POST", body: JSON.stringify({ address, fullName }) }),
   jobs: (dealId: string) => call<{ jobs: TellerJob[] }>(`/deals/${dealId}/jobs`),
+  /** 200 { tx, usdc } once minted; 202 { pending } while Circle's attestation is not ready. */
+  cctpClaim: async (b: { source: string; burnTx: string; recipient: string }) => {
+    const r = await fetch(`${API_URL}/cctp/claim`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) });
+    const j = (await r.json().catch(() => ({}))) as { tx?: string; usdc?: number; pending?: boolean; message?: string; error?: string };
+    if (r.status === 202) return { pending: true as const, message: j.message ?? "Waiting for Circle's attestation." };
+    if (!r.ok) throw new Error(j.error ?? `HTTP ${r.status}`);
+    return { pending: false as const, tx: j.tx!, usdc: j.usdc! };
+  },
   faucet: (address: string) => call<{ tx: string; usdc: number }>("/faucet", { method: "POST", body: JSON.stringify({ address }) }),
   alert: (b: { to: string; amountKobo: string; last4: string; senderName: string; narration: string; tamper: boolean }) =>
     call<{ eml: string; amount: string }>("/testbank/alert", { method: "POST", body: JSON.stringify(b) }),

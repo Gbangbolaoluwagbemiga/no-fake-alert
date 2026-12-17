@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { z } from "zod";
-import { formatNaira, humanError, reader, type NfaNetwork } from "@nofakealert/sdk";
+import { CCTP_TESTNET, checkCctpForRecipient, fetchCctpAttestation, formatNaira, humanError, reader, type CctpSource, type NfaNetwork } from "@nofakealert/sdk";
 import { sentHash } from "@nofakealert/teller";
 import { koboToNaira } from "@nofakealert/bank-templates";
 import { loadOrCreateKey, signCreditAlert, signDebitAlert, tamperAmount } from "@nofakealert/testbank";
@@ -27,7 +27,11 @@ const ADDRESS = /^[GC][A-Z2-7]{55}$/;
 
 export interface Deps {
   indexer?: { indexed: number; lastLedger: number; error: string | null };
-  relayer?: { addresses: string[]; handle(body: unknown, ip: string): Promise<{ status: number; json: Record<string, unknown> }> };
+  relayer?: {
+    addresses: string[];
+    handle(body: unknown, ip: string): Promise<{ status: number; json: Record<string, unknown> }>;
+    mintAndForward?(message: string, attestation: string): Promise<string>;
+  };
   net: NfaNetwork;
   desk: Desk;
   sell?: SellDesk;
@@ -164,6 +168,36 @@ export function buildApp({ net, desk, sell, rate, push, fund, kyc, store, ops, c
       const msg = (e as Error).message;
       return c.json({ error: /trustline|TrustLine/i.test(msg) ? "That G-address has no USDC trustline. Add one, or use a passkey wallet (no trustline needed)." : humanError(e) }, 502);
     }
+  });
+
+  /**
+   * Claims a Circle CCTP transfer to Stellar for a merchant (deposit from another chain).
+   * Circle's signed message fixes the recipient, so this endpoint only pays the fee, and only
+   * after checking the message is bound for Stellar, routed through Circle's forwarder and
+   * addressed to `recipient`. Not ready yet -> 202; the web app polls.
+   */
+  const cctpLimit = limiter(10, 60 * 60_000);
+  app.post("/cctp/claim", async (c) => {
+    if (!relayer?.mintAndForward) return c.json({ error: "CCTP claims aren't enabled here." }, 503);
+    const b = z.object({
+      source: z.enum(Object.keys(CCTP_TESTNET.sources) as [CctpSource, ...CctpSource[]]),
+      burnTx: z.string().regex(/^0x[0-9a-fA-F]{64}$/),
+      recipient: z.string().regex(ADDRESS),
+    }).safeParse(await c.req.json().catch(() => ({})));
+    if (!b.success) return c.json({ error: "Send { source, burnTx (0x… 32-byte hash), recipient (G… or C…) }." }, 400);
+    let att: { message: string; attestation: string };
+    try {
+      att = await fetchCctpAttestation(CCTP_TESTNET.sources[b.data.source].domain, b.data.burnTx, { timeoutMs: 0 });
+    } catch (e) {
+      return c.json({ pending: true, message: (e as Error).message }, 202);
+    }
+    let amount: bigint;
+    try { amount = checkCctpForRecipient(att.message, b.data.recipient).amount; }
+    catch (e) { return c.json({ error: (e as Error).message }, 400); }
+    const lim = cctpLimit(ip(c));
+    if (!lim.ok) return c.json({ error: `Too many claims. Try again in ${lim.retryAfter}s.` }, 429);
+    const tx = await relayer.mintAndForward(att.message, att.attestation);
+    return c.json({ tx, usdc: Number(amount) / 1e6 });
   });
 
   /** Fee sponsorship for passkey smart accounts (Smart Account Kit relayer protocol). T22. */

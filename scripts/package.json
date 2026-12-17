@@ -5,15 +5,18 @@
   "dependencies": {
     "@nofakealert/bank-templates": "workspace:*",
     "@nofakealert/prover": "workspace:*",
-    "@noir-lang/noir_js": "1.0.0",
+    "@nofakealert/sdk": "workspace:*",
     "@nofakealert/testbank": "workspace:*",
-    "@stellar/stellar-sdk": "^17.5.0"
+    "@noir-lang/noir_js": "1.0.0",
+    "@stellar/stellar-sdk": "^17.5.0",
+    "viem": "2.58.14"
   },
   "scripts": {
     "registry-entry": "tsx registry-entry.ts",
     "e2e:testnet": "tsx e2e-testnet.ts",
     "prove-fixture": "tsx prove-fixture.ts",
     "typecheck": "tsc -p .",
-    "verify-claims": "tsx verify-claims.ts"
+    "verify-claims": "tsx verify-claims.ts",
+    "cctp-deposit": "tsx cctp-deposit.ts"
   }
 }

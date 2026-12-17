@@ -4,10 +4,10 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bot, Coins, Cpu, FileUp, Layers, Loader2, Pause, Play, Plus, ShieldCheck, Store, Terminal, Wallet } from "lucide-react";
+import { ArrowLeftRight, Bot, Coins, Cpu, FileUp, Layers, Loader2, Pause, Play, Plus, ShieldCheck, Store, Terminal, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { Buffer } from "buffer";
-import { assetSymbol, decodeReference, formatAsset, formatNaira, nairaFor, parseAsset, shortAddress, type DealView } from "@nofakealert/sdk";
+import { CCTP_TESTNET, assetSymbol, cctpHookData, decodeReference, forwarderBytes32, formatAsset, formatNaira, nairaFor, parseAsset, shortAddress, type DealView } from "@nofakealert/sdk";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -112,6 +112,7 @@ function Dashboard({ address }: { address: string }) {
             {profile && <OnboardingWizard profile={profile} save={saveProfile} />}
             {profile && <CreateAd address={address} profile={profile} balance={bal.data ?? 0n} busy={busy} run={run} submit={w.submit} />}
             {profile && <TellerSetup address={address} profile={profile} adIds={mine.map((a) => a.id)} />}
+            <CrossChainDeposit address={address} />
           </div>
           <div className="space-y-6">
             <section className="rounded-3xl border bg-card/70 p-6">
@@ -144,6 +145,71 @@ function Dashboard({ address }: { address: string }) {
 }
 
 type Run = (label: string, fn: () => Promise<unknown>, ok: string) => Promise<void>;
+
+/**
+ * Deposit from another chain with Circle CCTP: burn USDC on Ethereum Sepolia or Base Sepolia
+ * toward Stellar, then claim it here. Circle's forwarder mints it straight to this wallet,
+ * ready to lock into an ad. The burn parameters below are the only ones that work: any other
+ * mint recipient or caller strands the funds on Circle's side.
+ */
+function CrossChainDeposit({ address }: { address: string }) {
+  const qc = useQueryClient();
+  const [source, setSource] = useState<"base-sepolia" | "ethereum-sepolia">("base-sepolia");
+  const [burnTx, setBurnTx] = useState("");
+  const [state, setState] = useState<{ busy: boolean; note: string | null; tx: string | null }>({ busy: false, note: null, tx: null });
+  const fwd = forwarderBytes32();
+  const hook = cctpHookData(address);
+  const claim = async () => {
+    setState({ busy: true, note: "Asking Circle for the attestation…", tx: null });
+    try {
+      for (let i = 0; i < 120; i++) {
+        const r = await api.cctpClaim({ source, burnTx: burnTx.trim(), recipient: address });
+        if (!r.pending) {
+          setState({ busy: false, note: `${r.usdc} USDC minted to your wallet. Lock it into an ad above.`, tx: r.tx });
+          toast.success(`${r.usdc} USDC arrived from ${source}`);
+          await qc.invalidateQueries();
+          return;
+        }
+        setState({ busy: true, note: `${r.message} Checking again every 10 s.`, tx: null });
+        await new Promise((res) => setTimeout(res, 10_000));
+      }
+      throw new Error("Still no attestation after 20 minutes. Try the claim again later.");
+    } catch (e) {
+      setState({ busy: false, note: null, tx: null });
+      toast.error((e as Error).message);
+    }
+  };
+  return (
+    <section className="rounded-3xl border bg-card/70 p-6" data-testid="cctp-deposit">
+      <p className="mb-1 flex items-center gap-2 font-semibold"><ArrowLeftRight className="size-4 text-verified" /> Deposit USDC from another chain</p>
+      <p className="mb-4 text-xs text-muted-foreground">Circle CCTP (testnet): burn USDC on {source === "base-sepolia" ? "Base Sepolia" : "Ethereum Sepolia"} with <span className="font-mono">depositForBurnWithHook</span> to Stellar (domain 27), then paste the burn transaction. Or run <span className="font-mono">pnpm --filter @nofakealert/scripts cctp-deposit</span>.</p>
+      <div className="mb-3 flex gap-2 text-xs">
+        {(["base-sepolia", "ethereum-sepolia"] as const).map((x) => (
+          <button key={x} type="button" onClick={() => setSource(x)} className={cn("rounded-full border px-3 py-1", source === x ? "border-verified bg-verified/10 text-verified" : "text-muted-foreground")}>{x}</button>
+        ))}
+      </div>
+      <dl className="mb-4 space-y-1.5 rounded-2xl border bg-background/50 p-3 font-mono text-[11px]">
+        {[
+          ["TokenMessengerV2", CCTP_TESTNET.sources[source].tokenMessenger],
+          ["destinationDomain", "27"],
+          ["mintRecipient = destinationCaller", fwd],
+          ["burnToken (USDC)", CCTP_TESTNET.sources[source].usdc],
+          ["minFinalityThreshold", "2000"],
+          ["hookData (your wallet)", hook],
+        ].map(([k, v]) => (
+          <div key={k} className="flex items-start gap-2"><dt className="w-48 shrink-0 text-muted-foreground">{k}</dt><dd className="min-w-0 flex-1 break-all">{v}</dd><CopyButton value={v!} /></div>
+        ))}
+      </dl>
+      <div className="flex gap-2">
+        <Input className="font-mono text-xs" placeholder="0x… burn transaction hash" value={burnTx} onChange={(e) => setBurnTx(e.target.value)} />
+        <Button disabled={state.busy || !/^0x[0-9a-fA-F]{64}$/.test(burnTx.trim())} onClick={claim} className="gap-1.5">
+          {state.busy ? <Loader2 className="animate-spin" /> : <ArrowLeftRight />} Claim
+        </Button>
+      </div>
+      {state.note && <p className="mt-2 text-xs text-muted-foreground">{state.note} {state.tx && <a className="text-verified underline" href={`https://stellar.expert/explorer/testnet/tx/${state.tx}`} target="_blank" rel="noreferrer">View tx</a>}</p>}
+    </section>
+  );
+}
 
 const TIER_NAMES = ["Untiered", "Starter", "Verified", "Pro"];
 

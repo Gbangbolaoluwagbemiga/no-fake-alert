@@ -37,3 +37,10 @@ describe("relayer allowlist (T22)", () => {
     expect(checkHostFunction(deploy("00".repeat(32)), TESTNET).ok).toBe(false);
   });
 });
+
+describe("CCTP claims stay off the general relayer", () => {
+  it("refuses a raw mint_and_forward on /relayer: claims go through /cctp/claim, which checks the recipient first", () => {
+    const v = checkHostFunction(call("CA66Q2WFBND6V4UEB7RD4SAXSVIWMD6RA4X3U32ELVFGXV5PJK4T4VSZ", "mint_and_forward"), TESTNET);
+    expect(v.ok).toBe(false);
+  });
+});
