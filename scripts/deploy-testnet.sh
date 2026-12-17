@@ -6,6 +6,8 @@
 #                                                 # (zero-knowledge UltraHonk, D-028; 5-min timelock again)
 #   REUSE_REGISTRY=1 scripts/deploy-testnet.sh    # keep the live registry and its executed bank keys
 #   DEMO_ARBITER=G... scripts/deploy-testnet.sh   # register the API's hosted demo arbiter (public address)
+#   WASM_DIR=dir scripts/deploy-testnet.sh        # deploy prebuilt wasm (scripts/deploy-release.sh passes the
+#                                                 # attested GitHub release artifacts) instead of building
 #
 # Uses the dedicated `nfa-deployer` identity by alias only. Writes contract ids to
 # deployments/testnet.json. Timelocks are 300 s on testnet (48 h on mainnet): docs/DECISIONS.md.
@@ -15,14 +17,16 @@ cd "$(dirname "$0")/.."
 NET=testnet
 SRC=nfa-deployer
 TIMELOCK=300
-WASM=contracts/target/wasm32v1-none/release
+WASM=${WASM_DIR:-contracts/target/wasm32v1-none/release}
 # Circle's testnet USDC (issuer GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5)
 USDC=$(stellar contract id asset --asset USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5 --network $NET)
+# Circle's testnet EURC (issuer GB3Q6QDZYTHWT7E5PVS3W7FUT5GVAFC5KSZFFLPU25GO7VTC3NM2ZTVO, home domain circle.com)
+EURC=$(stellar contract id asset --asset EURC:GB3Q6QDZYTHWT7E5PVS3W7FUT5GVAFC5KSZFFLPU25GO7VTC3NM2ZTVO --network $NET)
 ADMIN=$(stellar keys address $SRC)
 
 invoke() { stellar contract invoke --network $NET --source $SRC "$@"; }
 
-(cd contracts && stellar contract build >/dev/null)
+[[ -n "${WASM_DIR:-}" ]] || (cd contracts && stellar contract build >/dev/null)
 
 CIRCUIT_PROPOSALS='{}'
 if [[ "${DEPLOY_VERIFIER:-0}" == 1 ]]; then
@@ -51,11 +55,14 @@ else
     -- --admin "$ADMIN" --timelock_secs $TIMELOCK)
 fi
 
-ESCROW_CONFIG=$(jq -nc --arg admin "$ADMIN" --arg reg "$REGISTRY" --arg ver "$VERIFIER" --arg usdc "$USDC" '{
-  admin: $admin, registry: $reg, verifier: $ver, arbitration: null, assets: [$usdc],
+# Staking tiers (bond reserve -> per-deal cap, 7-decimal units): Starter 0 -> 25, Verified 20 -> 100, Pro 100 -> 1,000.
+ESCROW_CONFIG=$(jq -nc --arg admin "$ADMIN" --arg reg "$REGISTRY" --arg ver "$VERIFIER" --arg usdc "$USDC" --arg eurc "$EURC" '{
+  admin: $admin, registry: $reg, verifier: $ver, arbitration: null, assets: [$usdc, $eurc],
   window_teller: 600, window_classic: 900, auto_flag_after: 180, pay_window: 3600,
   escalate_after: 1800, min_bond: "20000000", bond_bps: 500, arbiter_fee_bps: 1000,
-  max_deal: "10000000000"}')
+  max_deal: "10000000000",
+  tiers: [{min_reserve: "0", max_deal: "250000000"}, {min_reserve: "200000000", max_deal: "1000000000"},
+          {min_reserve: "1000000000", max_deal: "10000000000"}]}')
 ESCROW=$(stellar contract deploy --network $NET --source $SRC --wasm $WASM/nfa_escrow.wasm --alias nfa-escrow \
   -- --config "$ESCROW_CONFIG")
 
@@ -89,8 +96,8 @@ mkdir -p deployments
 PREV=$(cat deployments/testnet.json 2>/dev/null || echo '{}')
 # Merge, so ids written by other scripts (e.g. match_fund) survive.
 jq --arg v "$VERIFIER" --arg r "$REGISTRY" --arg e "$ESCROW" --arg a "$ARBITRATION" --arg u "$USDC" \
-  --arg admin "$ADMIN" --argjson p "$PROPOSAL" --argjson c "$CIRCUIT_PROPOSALS" --argjson t $TIMELOCK \
-  '. + {network: "testnet", admin: $admin, usdc: $u, verifier: $v, registry: $r, escrow: $e, arbitration: $a,
+  --arg eurc "$EURC" --arg admin "$ADMIN" --argjson p "$PROPOSAL" --argjson c "$CIRCUIT_PROPOSALS" --argjson t $TIMELOCK \
+  '. + {network: "testnet", admin: $admin, usdc: $u, eurc: $eurc, verifier: $v, registry: $r, escrow: $e, arbitration: $a,
     timelock_secs: $t, pending: {registry_testbank_proposal: $p, verifier_circuit_proposals: $c}}' <<<"$PREV" > deployments/testnet.json
 cat deployments/testnet.json
 echo "After ${TIMELOCK}s, anyone may activate the pending proposals:"

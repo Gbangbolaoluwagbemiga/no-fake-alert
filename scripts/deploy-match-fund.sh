@@ -7,11 +7,11 @@ cd "$(dirname "$0")/.."
 
 NET=testnet
 SRC=nfa-deployer
-WASM=contracts/target/wasm32v1-none/release
+WASM=${WASM_DIR:-contracts/target/wasm32v1-none/release}
 VERIFIER=$(jq -r .verifier deployments/testnet.json)
 REGISTRY=$(jq -r .registry deployments/testnet.json)
 
-(cd contracts && stellar contract build --package nfa-match-fund >/dev/null)
+[[ -n "${WASM_DIR:-}" ]] || (cd contracts && stellar contract build --package nfa-match-fund >/dev/null)
 FUND=$(stellar contract deploy --network $NET --source $SRC --wasm $WASM/nfa_match_fund.wasm --alias nfa-match-fund \
   -- --verifier "$VERIFIER" --registry "$REGISTRY")
 stellar contract invoke --network $NET --source $SRC --id "$VERIFIER" -- set_consumer --consumer "$FUND" --allowed true
