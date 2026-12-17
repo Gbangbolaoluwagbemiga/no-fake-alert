@@ -69,7 +69,7 @@ export function buildApp({ net, desk, sell, rate, push, fund, kyc, store, ops, c
   app.use("*", cors({ origin: (o) => (corsOrigins.includes(o) || corsOrigins.includes("*") ? o : null), allowMethods: ["GET", "POST"] }));
   app.onError((e, c) => c.json({ error: humanError(e) }, 500));
 
-  app.get("/healthz", (c) => c.json({ ok: true, desk: { ready: desk.state.ready, adId: desk.state.adId, eurcAdId: desk.state.eurcAdId, error: desk.state.error }, sell: sell ? { ready: sell.state.ready, adId: sell.state.adId, error: sell.state.error } : null, indexer: indexer ?? null }));
+  app.get("/healthz", (c) => c.json({ ok: true, desk: { ready: desk.state.ready, adId: desk.state.adId, eurcAdId: desk.state.eurcAdId, eurcError: desk.state.eurcError, error: desk.state.error }, sell: sell ? { ready: sell.state.ready, adId: sell.state.adId, error: sell.state.error } : null, indexer: indexer ?? null }));
 
   /** Public facts about the demo desk: what a taker needs to pay it. */
   app.get("/desk", (c) =>

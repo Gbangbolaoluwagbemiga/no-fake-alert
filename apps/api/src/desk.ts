@@ -38,7 +38,7 @@ export const DESK_EURC = {
   maxAmount: 25n * UNIT,
   targetLiquidity: 40n * UNIT,
   lowLiquidity: 15n * UNIT,
-  bondReserve: 5n * UNIT,
+  bondReserve: 2n * UNIT,
 };
 
 /** Salts derived from the merchant key: stable across restarts, never stored or logged. */
@@ -58,7 +58,7 @@ export async function startDesk(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
   const read = reader(net);
   const { escrow } = clients(net, { publicKey: merchant.publicKey(), ...basicNodeSigner(merchant, net.networkPassphrase) });
 
-  const state = { adId: null as number | null, eurcAdId: null as number | null, ready: false, error: null as string | null };
+  const state = { adId: null as number | null, eurcAdId: null as number | null, eurcError: null as string | null, ready: false, error: null as string | null };
   // Hosted demo arbiter (testnet): registered in nfa_arbitration by the admin; rules desk disputes from the arbiter console.
   const arbiter = Keypair.fromRawEd25519Seed(createHmac("sha256", env.DEMO_MERCHANT_SECRET).update("nfa-arbiter").digest());
 
@@ -89,18 +89,14 @@ export async function startDesk(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
   }
 
   /** Keeps enough EURC in the merchant wallet, buying it on the testnet DEX when low. */
-  async function ensureEurc(min: bigint) {
+  /**
+   * EURC the desk holds. Unlike USDC it can't be bought: nobody sells EURC on the testnet DEX
+   * (checked 2026-12-17: 10 USDC routes to 0.0000005 EURC), so it comes from Circle's public
+   * faucet (faucet.circle.com, Stellar testnet) sent to the desk merchant's address.
+   */
+  async function eurcHeld() {
     await ops.ensureTrustline(merchant, EURC);
-    let bal = await ops.assetBalance(merchant.publicKey(), EURC);
-    if (bal >= min) return bal;
-    const xlm = await ops.xlmBalance(merchant.publicKey());
-    const spend = Math.min(1_000, Math.floor(xlm - 50));
-    if (spend > 10) {
-      await ops.buyAsset(merchant, EURC, spend, 1);
-      bal = await ops.assetBalance(merchant.publicKey(), EURC);
-      log("desk bought testnet EURC on the DEX", { eurc: Number(bal) / 1e7 });
-    }
-    return bal;
+    return ops.assetBalance(merchant.publicKey(), EURC);
   }
 
   /**
@@ -108,8 +104,11 @@ export async function startDesk(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
    * testnet EURC market only logs and retries instead of failing the desk.
    */
   async function bootstrapEurc() {
-    await ensureEurc(DESK_EURC.targetLiquidity + DESK_EURC.bondReserve);
+    const held = await eurcHeld();
     let ad = await findEurcAd();
+    if (!ad && held < DESK_EURC.bondReserve + DESK_EURC.minAmount) {
+      throw new Error(`desk holds ${Number(held < 0n ? 0n : held) / 1e7} EURC; send testnet EURC from faucet.circle.com (Stellar testnet) to ${merchant.publicKey()}`);
+    }
     if (!ad) {
       const sent = await ops.submit(merchant.publicKey(), () => escrow.create_ad({
         merchant: merchant.publicKey(),
@@ -138,13 +137,24 @@ export async function startDesk(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
     await topUpEurc();
   }
 
+  /**
+   * Auto-flags spend bonds from the reserve, and the reserve sets the staking tier (the deal
+   * cap). Restoring it keeps the desk's advertised limits true after a dispute.
+   */
+  async function keepStake(adId: number, reserve: bigint, target: bigint, asset: string) {
+    if (reserve >= target) return;
+    const sent = await ops.submit(merchant.publicKey(), () => escrow.deposit_bond_reserve({ ad_id: adId, amount: target - reserve }));
+    log("desk bond reserve restored", { ad: adId, asset, amount: Number(target - reserve) / 1e7, tx: sentHash(sent) });
+  }
+
   async function topUpEurc() {
     const id = state.eurcAdId;
     if (id === null) return;
     const ad = await read.ad(id);
+    if ((await eurcHeld()) >= DESK_EURC.bondReserve) await keepStake(id, ad.bond_reserve, DESK_EURC.bondReserve, "EURC");
     if (ad.liquidity >= DESK_EURC.lowLiquidity) return;
     const want = DESK_EURC.targetLiquidity - ad.liquidity;
-    const bal = await ensureEurc(want);
+    const bal = await eurcHeld();
     const amount = bal < want ? bal : want;
     if (amount <= 0n) return;
     const sent = await ops.submit(merchant.publicKey(), () => escrow.deposit_liquidity({ ad_id: id, amount }));
@@ -211,6 +221,7 @@ export async function startDesk(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
     const adId = state.adId;
     if (adId === null) return;
     const ad = await read.ad(adId);
+    await keepStake(adId, ad.bond_reserve, DESK.bondReserve, "USDC");
     if (ad.liquidity >= DESK.lowLiquidity) return;
     const want = DESK.targetLiquidity - ad.liquidity;
     const bal = await ensureUsdc(want);
@@ -240,8 +251,8 @@ export async function startDesk(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
   };
   await boot();
   const bootEurc = async () => {
-    try { await bootstrapEurc(); log("desk EURC ad ready", { ad: state.eurcAdId }); }
-    catch (e) { log("desk EURC ad not ready; retrying in 5 min", { error: (e as Error).message.slice(0, 300) }); setTimeout(bootEurc, 5 * 60_000); }
+    try { await bootstrapEurc(); state.eurcError = null; log("desk EURC ad ready", { ad: state.eurcAdId }); }
+    catch (e) { state.eurcError = (e as Error).message.slice(0, 300); log("desk EURC ad not ready; retrying in 5 min", { error: state.eurcError }); setTimeout(bootEurc, 5 * 60_000); }
   };
   void bootEurc();
   teller.startHeartbeat(() => (state.adId === null ? [] : [state.adId]), env.HEARTBEAT_SECS);

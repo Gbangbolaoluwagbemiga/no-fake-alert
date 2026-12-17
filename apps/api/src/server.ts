@@ -18,7 +18,7 @@ const env = loadEnv();
 const log = (msg: string, data: Record<string, unknown> = {}) => console.log(JSON.stringify({ t: new Date().toISOString(), msg, ...data }));
 
 await initHasher();
-const store = await openStore(env.DATABASE_URL);
+const store = await openStore(env.DATABASE_URL, TESTNET.contracts.escrow);
 const ops = stellarOps(TESTNET);
 const kyc = kycService(store, env.KYC_PROVIDER);
 const desk = await startDesk(env, TESTNET, ops, log, kyc);

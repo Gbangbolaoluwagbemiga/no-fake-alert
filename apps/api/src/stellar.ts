@@ -70,12 +70,6 @@ export function stellarOps(net: NfaNetwork) {
       if (a.balances.some((x) => "asset_code" in x && x.asset_code === asset.getCode() && x.asset_issuer === asset.getIssuer())) return null;
       return classic(kp, [Operation.changeTrust({ asset })]);
     },
-    /** Buys a testnet asset on the DEX with XLM (path payment to self). */
-    async buyAsset(kp: Keypair, asset: Asset, sendXlm: number, minOut: number) {
-      return classic(kp, [Operation.pathPaymentStrictSend({
-        sendAsset: Asset.native(), sendAmount: sendXlm.toFixed(7), destination: kp.publicKey(), destAsset: asset, destMin: minOut.toFixed(7), path: [],
-      })]);
-    },
     /** SAC transfer, which works for G- and C-addresses (passkey smart accounts need no trustline). */
     sacTransfer(kp: Keypair, token: string, to: string, amount: bigint) {
       return serial(kp.publicKey(), () => retrying(async () => {

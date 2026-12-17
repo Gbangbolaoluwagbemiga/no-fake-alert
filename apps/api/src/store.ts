@@ -24,7 +24,13 @@ export interface Store {
   setKv(key: string, value: string): Promise<void>;
 }
 
-export async function openStore(url?: string): Promise<Store> {
+/**
+ * `scope` names the deployment (the escrow contract id). Every release starts deal ids at 0, so
+ * events, jobs, evidence, push subscriptions and the indexer cursor are kept per deployment:
+ * deal 0 of a new escrow never inherits the timeline of deal 0 of an old one. Counters and KYC
+ * records are not deployment-specific and stay shared.
+ */
+export async function openStore(url?: string, scope = "default"): Promise<Store> {
   if (!url) {
     const c: Record<string, number> = {};
     const jobs: Array<{ id: string; dealId: string | null; outcome: string; tx: string | null; steps: unknown; created_at: string }> = [];
@@ -58,41 +64,43 @@ export async function openStore(url?: string): Promise<Store> {
   await sql`create index if not exists events_contract on events (contract, ledger desc)`;
   await sql`create table if not exists kv (key text primary key, value text not null)`;
   await sql`create table if not exists evidence (hash text primary key, deal_id text not null, by_party text not null, body jsonb not null, created_at timestamptz not null default now())`;
+  for (const t of ["events", "jobs", "evidence"]) await sql`alter table ${sql(t)} add column if not exists scope text not null default ''`;
+  const kvKey = (k: string) => (k.startsWith("push.deal.") ? `${scope}:${k}` : k);
   return {
     async getKv(k) {
-      const r = await sql<{ value: string }[]>`select value from kv where key = ${k}`;
+      const r = await sql<{ value: string }[]>`select value from kv where key = ${kvKey(k)}`;
       return r[0]?.value ?? null;
     },
-    async setKv(k, v) { await sql`insert into kv (key, value) values (${k}, ${v}) on conflict (key) do update set value = excluded.value`; },
+    async setKv(k, v) { await sql`insert into kv (key, value) values (${kvKey(k)}, ${v}) on conflict (key) do update set value = excluded.value`; },
     async incr(k, by = 1) { await sql`insert into counters (key, value) values (${k}, ${by}) on conflict (key) do update set value = counters.value + ${by}`; },
     async counters() {
       const rows = await sql<{ key: string; value: string }[]>`select key, value from counters`;
       return Object.fromEntries(rows.map((r) => [r.key, Number(r.value)]));
     },
     async saveJob(j) {
-      await sql`insert into jobs (id, deal_id, outcome, tx, steps) values (${j.id}, ${j.dealId}, ${j.outcome}, ${j.tx}, ${sql.json(j.steps as never)})
+      await sql`insert into jobs (id, deal_id, outcome, tx, steps, scope) values (${j.id}, ${j.dealId}, ${j.outcome}, ${j.tx}, ${sql.json(j.steps as never)}, ${scope})
         on conflict (id) do update set outcome = excluded.outcome, tx = excluded.tx, steps = excluded.steps, deal_id = excluded.deal_id`;
     },
     async jobsForDeal(d) {
       return sql<Array<{ id: string; outcome: string; tx: string | null; steps: unknown; created_at: string }>>`
-        select id, outcome, tx, steps, created_at from jobs where deal_id = ${d} order by created_at`;
+        select id, outcome, tx, steps, created_at from jobs where deal_id = ${d} and scope = ${scope} order by created_at`;
     },
     async cursor() {
-      const r = await sql<{ value: string }[]>`select value from kv where key = 'indexer.cursor'`;
+      const r = await sql<{ value: string }[]>`select value from kv where key = ${`indexer.cursor:${scope}`}`;
       return r[0]?.value ?? null;
     },
     async save(evs, c) {
       await sql.begin(async (tx) => {
         for (const e of evs) {
-          await tx`insert into events (id, ledger, tx, contract, topic, deal_id, value, at)
-            values (${e.id}, ${e.ledger}, ${e.tx}, ${e.contract}, ${e.topic}, ${e.dealId}, ${tx.json(e.value as never)}, ${e.at}) on conflict (id) do nothing`;
+          await tx`insert into events (id, ledger, tx, contract, topic, deal_id, value, at, scope)
+            values (${e.id}, ${e.ledger}, ${e.tx}, ${e.contract}, ${e.topic}, ${e.dealId}, ${tx.json(e.value as never)}, ${e.at}, ${scope}) on conflict (id) do nothing`;
         }
-        await tx`insert into kv (key, value) values ('indexer.cursor', ${c}) on conflict (key) do update set value = excluded.value`;
+        await tx`insert into kv (key, value) values (${`indexer.cursor:${scope}`}, ${c}) on conflict (key) do update set value = excluded.value`;
       });
     },
     async events(q) {
       const rows = await sql<Array<{ id: string; ledger: number; tx: string; contract: string; topic: string; deal_id: string | null; value: unknown; at: Date }>>`
-        select * from events where true
+        select * from events where scope = ${scope}
         ${q.dealId ? sql`and deal_id = ${q.dealId}` : sql``}
         ${q.contract ? sql`and contract = ${q.contract}` : sql``}
         ${q.topic ? sql`and topic = ${q.topic}` : sql``}
@@ -100,10 +108,10 @@ export async function openStore(url?: string): Promise<Store> {
       return rows.map((r) => ({ id: r.id, ledger: r.ledger, tx: r.tx, contract: r.contract, topic: r.topic, dealId: r.deal_id, value: r.value, at: new Date(r.at).toISOString() }));
     },
     async putEvidence(e) {
-      await sql`insert into evidence (hash, deal_id, by_party, body) values (${e.hash}, ${e.dealId}, ${e.by}, ${sql.json(e.body as never)}) on conflict (hash) do nothing`;
+      await sql`insert into evidence (hash, deal_id, by_party, body, scope) values (${e.hash}, ${e.dealId}, ${e.by}, ${sql.json(e.body as never)}, ${scope}) on conflict (hash) do nothing`;
     },
     async evidence(d) {
-      const rows = await sql<Array<{ hash: string; by_party: string; body: unknown; created_at: Date }>>`select * from evidence where deal_id = ${d} order by created_at`;
+      const rows = await sql<Array<{ hash: string; by_party: string; body: unknown; created_at: Date }>>`select * from evidence where deal_id = ${d} and scope = ${scope} order by created_at`;
       return rows.map((r) => ({ hash: r.hash, by: r.by_party, body: r.body, created_at: new Date(r.created_at).toISOString() }));
     },
   };
