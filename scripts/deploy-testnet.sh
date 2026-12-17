@@ -2,7 +2,8 @@
 # Deploys the No Fake Alert contracts to Stellar testnet and wires them together.
 #
 #   scripts/deploy-testnet.sh            # registry, escrow, arbitration (reuses the live verifier)
-#   DEPLOY_VERIFIER=1 scripts/deploy-testnet.sh   # also a fresh verifier (needs the 5-min timelock again)
+#   DEPLOY_VERIFIER=1 scripts/deploy-testnet.sh   # also a fresh verifier, with the TestBank circuits proposed
+#                                                 # (zero-knowledge UltraHonk, D-028; 5-min timelock again)
 #   REUSE_REGISTRY=1 scripts/deploy-testnet.sh    # keep the live registry and its executed bank keys
 #   DEMO_ARBITER=G... scripts/deploy-testnet.sh   # register the API's hosted demo arbiter (public address)
 #
@@ -23,9 +24,23 @@ invoke() { stellar contract invoke --network $NET --source $SRC "$@"; }
 
 (cd contracts && stellar contract build >/dev/null)
 
+CIRCUIT_PROPOSALS='{}'
 if [[ "${DEPLOY_VERIFIER:-0}" == 1 ]]; then
   stellar contract deploy --network $NET --source $SRC --wasm $WASM/nfa_verifier.wasm --alias nfa-verifier \
     -- --admin "$ADMIN" --timelock_secs $TIMELOCK
+  VERIFIER=$(stellar contract alias show nfa-verifier --network $NET)
+  # Verification keys are derived here from the circuits compiled from source, never copied in.
+  (cd circuits && nargo compile --workspace)
+  VK_DIR=$(mktemp -d)
+  # circuit_id:package:kind (0 credit, 1 debit). ProofSystem 1 = UltraHonkKeccakZk (bb -t evm).
+  for c in tb_credit:testbank_credit:0 tb_debit:testbank_debit:1; do
+    IFS=: read -r ID PKG KIND <<<"$c"
+    bb write_vk -t evm -b "circuits/target/$PKG.json" -o "$VK_DIR/$PKG" >/dev/null
+    PID=$(invoke --id "$VERIFIER" -- propose_circuit --circuit_id "$ID" --bank_id TESTBANK --kind "$KIND" \
+      --binding 0 --proof_system 1 --vk "$(xxd -p "$VK_DIR/$PKG/vk" | tr -d '\n')")
+    CIRCUIT_PROPOSALS=$(jq -c --arg id "$ID" --argjson p "$PID" '. + {($id): $p}' <<<"$CIRCUIT_PROPOSALS")
+  done
+  rm -rf "$VK_DIR"
 fi
 VERIFIER=$(stellar contract alias show nfa-verifier --network $NET)
 
@@ -59,12 +74,14 @@ if [[ -n "${DEMO_ARBITER:-}" ]]; then
   invoke --id "$ARBITRATION" -- add_arbiter --arbiter "$DEMO_ARBITER"
 fi
 
-# TESTBANK's DKIM key, hashed from the public key itself (not from a proof).
-# A reused registry already holds it, so nothing is proposed.
+# TESTBANK's DKIM key, hashed from the public key itself (not from a proof). Proposed only if the
+# registry doesn't already list this exact key hash (the hash covers the circuit's key encoding,
+# so a circuit-library upgrade can change it: D-028).
+ENTRY=$(pnpm -s --dir scripts registry-entry --key ../fixtures/testbank/keys/nfa2026._domainkey.alerts.testbank.nfa.txt \
+  --dkim-domain alerts.testbank.nfa --from-domain testbank.nfa --selector nfa2026 --binding ToAddress --kinds credit,debit)
+KEY_HASH=$(jq -r .key_hash <<<"$ENTRY")
 PROPOSAL=null
-if [[ "${REUSE_REGISTRY:-0}" != 1 ]]; then
-  ENTRY=$(pnpm -s --dir scripts registry-entry --key ../fixtures/testbank/keys/nfa2026._domainkey.alerts.testbank.nfa.txt \
-    --dkim-domain alerts.testbank.nfa --from-domain testbank.nfa --selector nfa2026 --binding ToAddress --kinds credit,debit)
+if ! invoke --send=no --id "$REGISTRY" -- keys --bank_id TESTBANK | jq -e --arg h "$KEY_HASH" 'any(.[]; .key_hash == $h and (.revoked | not))' >/dev/null; then
   PROPOSAL=$(invoke --id "$REGISTRY" -- propose_key --bank_id TESTBANK --entry "$ENTRY")
 fi
 
@@ -72,10 +89,12 @@ mkdir -p deployments
 PREV=$(cat deployments/testnet.json 2>/dev/null || echo '{}')
 # Merge, so ids written by other scripts (e.g. match_fund) survive.
 jq --arg v "$VERIFIER" --arg r "$REGISTRY" --arg e "$ESCROW" --arg a "$ARBITRATION" --arg u "$USDC" \
-  --arg admin "$ADMIN" --argjson p "$PROPOSAL" --argjson t $TIMELOCK \
+  --arg admin "$ADMIN" --argjson p "$PROPOSAL" --argjson c "$CIRCUIT_PROPOSALS" --argjson t $TIMELOCK \
   '. + {network: "testnet", admin: $admin, usdc: $u, verifier: $v, registry: $r, escrow: $e, arbitration: $a,
-    timelock_secs: $t, pending: {registry_testbank_proposal: $p}}' <<<"$PREV" > deployments/testnet.json
+    timelock_secs: $t, pending: {registry_testbank_proposal: $p, verifier_circuit_proposals: $c}}' <<<"$PREV" > deployments/testnet.json
 cat deployments/testnet.json
-[[ "$PROPOSAL" == null ]] && exit 0
-echo "TESTBANK key proposal $PROPOSAL executes after ${TIMELOCK}s:"
-echo "  stellar contract invoke --network $NET --source $SRC --id $REGISTRY -- execute_key --proposal_id $PROPOSAL"
+echo "After ${TIMELOCK}s, anyone may activate the pending proposals:"
+[[ "$PROPOSAL" != null ]] && echo "  stellar contract invoke --network $NET --source $SRC --id $REGISTRY -- execute_key --proposal_id $PROPOSAL"
+for PID in $(jq -r '.[]' <<<"$CIRCUIT_PROPOSALS"); do
+  echo "  stellar contract invoke --network $NET --source $SRC --id $VERIFIER -- execute_circuit --proposal_id $PID"
+done

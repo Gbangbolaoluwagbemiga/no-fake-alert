@@ -12,7 +12,7 @@ A sponsor funds a campaign (for example, a school) in USDC and promises to match
 - The matched USDC then goes **only** to the beneficiary.
 - `close` returns the unspent budget after the deadline plus a grace period.
 
-Testnet: `CANE6EGYGAN6Q5E2SREZNRJX73JSB4HXJ5AKP3LFJAZYGHPCJJNEH2SO`. It's allowlisted as a nullifier consumer on nfa-verifier.
+Testnet: `CB5OAAB6BSWUC67FHK4W6LP7V6HPMNRZAMUJWNVQRJDWJIDQT55SGBJA`. It's allowlisted as a nullifier consumer on nfa-verifier.
 
 `match_for(kobo, rate, bps) = kobo × 10^7 × bps / (rate × 10000)`, rounded once (down).
 

@@ -45,7 +45,7 @@ Write tools exist only with `NFA_MCP_WRITE=1` and a **testnet** key in `NFA_MCP_
 
 ## Option 3: from another Soroban contract (`nfa-interface` crate)
 
-`verify_naira_payment(env, verifier, registry, circuit_id, proof, public_inputs, expected)` returns `PaymentFacts` (amount, recipient, time, nullifier and the rest), or a typed `PaymentError`. An example consumer, `nfa_match_fund`, is deployed on testnet: `CANE6EGYGAN6Q5E2SREZNRJX73JSB4HXJ5AKP3LFJAZYGHPCJJNEH2SO`.
+`verify_naira_payment(env, verifier, registry, circuit_id, proof, public_inputs, expected)` returns `PaymentFacts` (amount, recipient, time, nullifier and the rest), or a typed `PaymentError`. An example consumer, `nfa_match_fund`, is deployed on testnet: `CB5OAAB6BSWUC67FHK4W6LP7V6HPMNRZAMUJWNVQRJDWJIDQT55SGBJA`.
 
 ## HTTP API (read-only parts need no key)
 
@@ -65,10 +65,10 @@ Base: https://api-production-01a06e64.up.railway.app
 
 | Contract | Id |
 |---|---|
-| nfa_escrow | `CCXL6WXFEYJA7MQVHLN7CUKN2VGVDQLRUKHNPX3KTGN5VIMUTRCBB4DD` |
-| nfa_verifier | `CDQKPXRZM5H6NMRNN5WBJM3S5RBREXCNK2ZDHGCPXH3LYRWB5IFCWHH3` |
+| nfa_escrow | `CBRCERVBEHC4V4CFGBJYVFMH2Q6TZBVWWKOR24T4AEMFADGEREH5OQPW` |
+| nfa_verifier | `CCFQVQL6U3DLBD5U6TVIJQ3T4GOUVQB4UM57BGSETTSMLWIM4C3HYU2E` |
 | nfa_registry | `CDLIJBI3NTT3WIT54ZUHAWQSZ5OIN2RDHPR4MWGBD4WKDF3J4TS3H6Y6` |
-| nfa_arbitration | `CDGXE6U4BFKFLLN5STE3M3MIIKLIPPAGJ5T6OU7M2VUJFIOYMX2W7KLU` |
+| nfa_arbitration | `CC47L66BQTYDMFKE66PLWHRPYMRRQ3DAQLYAB3UG6R6LPP37MWBTPPIG` |
 
 ## Rules an agent must keep
 

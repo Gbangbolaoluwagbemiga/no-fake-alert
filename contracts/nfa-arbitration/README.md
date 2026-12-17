@@ -2,7 +2,7 @@
 
 Bonded disputes for nfa-escrow.
 
-Testnet: `CDGXE6U4BFKFLLN5STE3M3MIIKLIPPAGJ5T6OU7M2VUJFIOYMX2W7KLU`.
+Testnet: `CC47L66BQTYDMFKE66PLWHRPYMRRQ3DAQLYAB3UG6R6LPP37MWBTPPIG`.
 
 1. **Opening:**
    - `open_dispute` is called only by the escrow when the locker flags "not received" (with a bond);

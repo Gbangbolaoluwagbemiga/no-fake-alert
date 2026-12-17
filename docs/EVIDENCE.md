@@ -8,13 +8,17 @@ Current ids are in [`deployments/testnet.json`](../deployments/testnet.json).
 
 | Contract | Id |
 |---|---|
-| nfa_verifier | `CDQKPXRZM5H6NMRNN5WBJM3S5RBREXCNK2ZDHGCPXH3LYRWB5IFCWHH3` |
-| nfa_registry | `CDLIJBI3NTT3WIT54ZUHAWQSZ5OIN2RDHPR4MWGBD4WKDF3J4TS3H6Y6` |
-| nfa_escrow | `CCXL6WXFEYJA7MQVHLN7CUKN2VGVDQLRUKHNPX3KTGN5VIMUTRCBB4DD` (v2, since 2026-12-16 13:20; D-024) |
+| nfa_verifier | `CCFQVQL6U3DLBD5U6TVIJQ3T4GOUVQB4UM57BGSETTSMLWIM4C3HYU2E` (v2, zero-knowledge UltraHonk, since 2026-12-17 08:40; D-028) |
+| nfa_verifier v1 (retired) | `CDQKPXRZM5H6NMRNN5WBJM3S5RBREXCNK2ZDHGCPXH3LYRWB5IFCWHH3`: non-hiding UltraHonk (D-001); every proof transaction below dated before 2026-12-17 08:40 was verified here |
+| nfa_registry | `CDLIJBI3NTT3WIT54ZUHAWQSZ5OIN2RDHPR4MWGBD4WKDF3J4TS3H6Y6` (unchanged; its changelog carries both TestBank key hashes) |
+| nfa_escrow | `CBRCERVBEHC4V4CFGBJYVFMH2Q6TZBVWWKOR24T4AEMFADGEREH5OQPW` (v3, since 2026-12-17 08:40; D-028) |
+| nfa_escrow v2 (retired) | `CCXL6WXFEYJA7MQVHLN7CUKN2VGVDQLRUKHNPX3KTGN5VIMUTRCBB4DD`: deals from 2026-12-16 13:20 to 2026-12-17 08:40 (D-024) |
 | nfa_escrow v1 (retired) | `CAKEY2ZZKY4QSKKMJJF6SWMWZJDXAL4MVPKO4WI35RZ3ZFQRZRGFKWBH`: the deals and transactions below dated before 13:20 on 2026-12-16 ran here |
-| nfa_arbitration | `CDGXE6U4BFKFLLN5STE3M3MIIKLIPPAGJ5T6OU7M2VUJFIOYMX2W7KLU` (v2) |
+| nfa_arbitration | `CC47L66BQTYDMFKE66PLWHRPYMRRQ3DAQLYAB3UG6R6LPP37MWBTPPIG` (v3: `transfer_admin` needs both admins, SECURITY_REVIEW §1) |
+| nfa_arbitration v2 (retired) | `CDGXE6U4BFKFLLN5STE3M3MIIKLIPPAGJ5T6OU7M2VUJFIOYMX2W7KLU` |
 | nfa_arbitration v1 (retired) | `CCUVSGXDMQADJP7XUPXOBH6A7BOXBJPD6VBBRWQ5UV6X5YMZWYMTRSZF` |
-| nfa_match_fund | `CANE6EGYGAN6Q5E2SREZNRJX73JSB4HXJ5AKP3LFJAZYGHPCJJNEH2SO` |
+| nfa_match_fund | `CB5OAAB6BSWUC67FHK4W6LP7V6HPMNRZAMUJWNVQRJDWJIDQT55SGBJA` (v2; rounds once, typed `NotConfigured`) |
+| nfa_match_fund v1 (retired) | `CANE6EGYGAN6Q5E2SREZNRJX73JSB4HXJ5AKP3LFJAZYGHPCJJNEH2SO` |
 | USDC (Circle testnet, SAC) | `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` |
 
 Superseded: escrow `CCT2KGSONA7UW7EEAK53B3P32TVKJGPC7WMB57ICEUSECJ235R34OAYX` and its arbitration `CDYG4K2GX6TUV2KJSTUMTBICAN23AFRONR6EHRBZ6KNSJMGLITXUERWH` had the PRNG footprint bug (D-014). Its test funds were withdrawn ([`34991b7a…`](https://stellar.expert/explorer/testnet/tx/34991b7af90f768868909963e6eea0815d981d38c4f469937545eab4f1fd066f), [`9ddfd5b3…`](https://stellar.expert/explorer/testnet/tx/9ddfd5b38cf9d287c9e6eac8bd4cbfaf1904be68b4f1e04a3ba7f978c5e26d06)) and the verifier stopped accepting it as a consumer ([`108019be…`](https://stellar.expert/explorer/testnet/tx/108019beabf66b273db492c35593004648a5acd5600690880de5387e51ecc62c)).

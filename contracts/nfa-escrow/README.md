@@ -4,7 +4,7 @@ The No Fake Alert marketplace. It holds merchants' ads and liquidity, opens deal
 unique naira amount, and releases USDC only on a verified bank-alert proof, by hand from
 the locker, by default after the payer proves a debit, or by an arbiter's ruling.
 
-Testnet: `CCXL6WXFEYJA7MQVHLN7CUKN2VGVDQLRUKHNPX3KTGN5VIMUTRCBB4DD` (v2, D-024).
+Testnet: `CBRCERVBEHC4V4CFGBJYVFMH2Q6TZBVWWKOR24T4AEMFADGEREH5OQPW` (v3, D-028: zero-knowledge proofs; v2 `CCXL6WXF…BB4DD` is retired).
 
 | Group | Functions |
 |---|---|
