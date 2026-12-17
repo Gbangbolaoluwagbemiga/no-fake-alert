@@ -1306,6 +1306,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "nfa-attest"
+version = "0.4.0"
+dependencies = [
+ "nfa-interface",
+ "nfa-registry",
+ "nfa-verifier",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "nfa-escrow"
 version = "0.4.0"
 dependencies = [

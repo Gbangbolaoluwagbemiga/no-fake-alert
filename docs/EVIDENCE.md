@@ -13,6 +13,7 @@ Current ids are in [`deployments/testnet.json`](../deployments/testnet.json).
 | nfa_escrow | `CCNJTA6N7TOYG2BHY72F2DBQZKJZLIMTUHMULSLTS66JBQ7ZPVYFW3Q6` (release v0.4.2: staking tiers, EURC) |
 | nfa_arbitration | `CAZJPYNKPPNJUBDRY6NQQQDJNP6H5QROMOHCE6CSJZS73C4GEMDIVAS2` (release v0.4.2) |
 | nfa_match_fund | `CB7TTIXHNS56377P7WL77HCMHHEWMMJ2TTQYCEOOWEC7X7N6P5PEIAHK` (release v0.4.2) |
+| nfa_attest | `CA3XLN7KEHNJOGSUS2IGUSWKBSPVWFXR4YX3DIQQ6NIVSUUOE6DA6I5A` (2026-12-17, built locally by `scripts/deploy-attest.sh`; not yet in a CI release, D-030) |
 | Admin of verifier, registry, escrow and arbitration | `GAVA6PZ2SVXDECRSVCGZ6FUHYTABB3X6HMLUCUIW2DIGSVCDAPFIK6MQ`: a 2-of-3 multisig account (master key weight 0) |
 | EURC (Circle testnet, SAC) | `CCUUDM434BMZMYWYDITHFXHDMIVTGGD6T2I5UKNX5BSLXLW7HVR4MCGZ` (issuer `GB3Q6QDZ…NM2ZTVO`, home domain circle.com) |
 | nfa_verifier v2 (retired 2026-12-17 13:09) | `CCFQVQL6U3DLBD5U6TVIJQ3T4GOUVQB4UM57BGSETTSMLWIM4C3HYU2E`: the "Zero-knowledge release (v3)" section below ran here |
@@ -183,6 +184,20 @@ production too.
 | 3 | A late genuine credit closes the dispute (`LateCredit`, no arbiter fee) | `0dc235b21cb0046ab41e1826de577933290b2efc3933a7a408d1f9096a1841f2` |
 
 On v1, deal 25 was ruled by the demo arbiter in `c0d95664f74a83336d324018d15d0298c58fece18926560c9e53c46a7964c5a4`.
+
+## Proof of payment for any platform: nfa-attest (2026-12-17; D-030)
+
+`pnpm --filter @nofakealert/scripts e2e:attest` uses two test platform keys (`nfa-e2e-platform-a`, `nfa-e2e-platform-b`). Neither stands for a real company.
+
+| Step | Result | Tx |
+|---|---|---|
+| The multisig allowlists nfa-attest as a nullifier consumer on the verifier (signers 1 and 2) | `is_consumer` → true | `44feca62c6de483dcd717be15f5485cef55e91bf1ba34a12bbaddfdb9d5f6ef3` |
+| Platform A: `open_order` for ₦50,000; the contract picks ₦50,995 and reference NFA-EHQMN9 | Open | `d0d4b3cf5422e61e1ee3160d9da254545159dff68e64508d045cc0d10e7ceb40` |
+| Platform B: the same merchant and ₦50,995 while A's order is open | refused, `AmountInUse` (#7), simulated | none |
+| A relayer key submits the zero-knowledge proof of the merchant's TestBank alert (proved locally in 3.2 s) | A's order Verified, 16 s from alert | `ab16631775a9e3a6593619fdbda7d35ea85d2a72e1da6d4cb4125d90eca3e47b` |
+| Platform B: `open_order` for ₦50,995 once A is verified | Open | `f3249271fd8e89a3a991b57917e00c5bd821876ad57e356a372f07f33028425a` |
+| The same alert submitted for B's order | refused, `AlreadyUsed` (#110), simulated | none |
+| Platform B: `cancel_order` | Cancelled | `f738345c3ef724d21cb009298e254489f2d1a4a027616b6947ab1021e6faf1d9` |
 
 ## Second app: Naira Match Fund
 
