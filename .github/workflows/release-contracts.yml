@@ -55,7 +55,7 @@ jobs:
         run: |
           rustc --version && stellar --version
           mkdir -p ../release
-          for pkg in nfa-registry nfa-verifier nfa-escrow nfa-arbitration nfa-match-fund; do
+          for pkg in nfa-registry nfa-verifier nfa-escrow nfa-arbitration nfa-match-fund nfa-attest; do
             stellar contract build --package "$pkg" --out-dir ../release \
               --meta source_repo=github:${{ github.repository }} \
               --meta source_ref="$TAG" \
