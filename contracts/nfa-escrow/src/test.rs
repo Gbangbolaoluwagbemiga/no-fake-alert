@@ -8,7 +8,9 @@
 extern crate std;
 
 use super::*;
-use nfa_interface::{BindingMethod, CircuitInfo, EscrowClient, PaymentFacts, VerifierError};
+use nfa_interface::{
+    BindingMethod, CircuitInfo, EscrowClient, PaymentFacts, ProofSystem, VerifierError,
+};
 use nfa_registry::{KeyEntry, NfaRegistry, NfaRegistryClient};
 use soroban_sdk::{
     contract, contractimpl, contracttype, symbol_short,
@@ -1334,6 +1336,7 @@ fn real_testbank_proof_releases_deal() {
         &bank(),
         &AlertKind::Credit,
         &BindingMethod::ToAddress,
+        &ProofSystem::UltraHonkKeccakZk,
         &Bytes::from_slice(&env, VK),
     );
     verifier.execute_circuit(&cp);

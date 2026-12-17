@@ -1,10 +1,10 @@
 //! # nfa-verifier
 //!
-//! Adapter between No Fake Alert and Nethermind's audited UltraHonk verifier
-//! (`ultrahonk_soroban_verifier`, see docs/VERSIONS.md).
+//! Adapter between No Fake Alert and Nethermind's UltraHonk verifier
+//! (`ultrahonk_soroban_verifier`, see docs/VERSIONS.md and D-028).
 //!
-//! - **Circuits** are registered per `circuit_id` with the bank, alert kind and recipient
-//!   binding they prove. Registration is timelocked so users can see a new circuit coming;
+//! - **Circuits** are registered per `circuit_id` with the bank, alert kind, recipient
+//!   binding and proof system (zero-knowledge or not) they prove. Registration is timelocked so users can see a new circuit coming;
 //!   revocation is immediate (emergency). The verification key is never taken from a caller.
 //! - **verify** checks a proof and decodes the 14 public outputs into [`PaymentFacts`].
 //! - **Nullifiers** are global: one alert email can settle one payment, across every app
@@ -13,12 +13,13 @@
 #![no_std]
 
 use nfa_interface::{
-    AlertKind, BindingMethod, CircuitInfo, PaymentFacts, VerifierError as Error, NUM_PUBLIC_INPUTS,
+    AlertKind, BindingMethod, CircuitInfo, PaymentFacts, ProofSystem, VerifierError as Error,
+    NUM_PUBLIC_INPUTS,
 };
 use soroban_sdk::{
     contract, contractevent, contractimpl, contracttype, Address, Bytes, BytesN, Env, Symbol, Vec,
 };
-use ultrahonk_soroban_verifier::{UltraHonkVerifier, PROOF_BYTES};
+use ultrahonk_soroban_verifier::{Flavour, UltraHonkVerifier};
 
 const DAY_LEDGERS: u32 = 17_280;
 const TTL_THRESHOLD: u32 = 30 * DAY_LEDGERS;
@@ -127,6 +128,14 @@ fn small_u32(b: &BytesN<32>) -> Result<u32, Error> {
     u32::try_from(small(b)?).map_err(|_| Error::PublicInputOutOfRange)
 }
 
+/// The upstream verifier flavour for a registered proof system.
+fn flavour(system: ProofSystem) -> Flavour {
+    match system {
+        ProofSystem::UltraHonkKeccak => Flavour::NonZk,
+        ProofSystem::UltraHonkKeccakZk => Flavour::Zk,
+    }
+}
+
 fn load_circuit(env: &Env, circuit_id: &Symbol) -> Result<CircuitEntry, Error> {
     let key = Key::Circuit(circuit_id.clone());
     let entry: CircuitEntry = env
@@ -167,16 +176,20 @@ impl NfaVerifier {
     }
 
     /// Proposes `vk` for `circuit_id`. It becomes usable after the timelock, via `execute_circuit`.
+    /// `proof_system` says which UltraHonk flavour `vk` was written for; the key is parsed
+    /// with that flavour now, so a mislabelled key is rejected before anyone relies on it.
     pub fn propose_circuit(
         env: Env,
         circuit_id: Symbol,
         bank_id: Symbol,
         kind: AlertKind,
         binding: BindingMethod,
+        proof_system: ProofSystem,
         vk: Bytes,
     ) -> Result<u32, Error> {
         require_admin(&env)?;
-        UltraHonkVerifier::new(&env, &vk).map_err(|_| Error::InvalidVerificationKey)?;
+        UltraHonkVerifier::new(&env, flavour(proof_system), &vk)
+            .map_err(|_| Error::InvalidVerificationKey)?;
         let vk_hash: BytesN<32> = env.crypto().sha256(&vk).into();
         let id: u32 = env
             .storage()
@@ -189,6 +202,7 @@ impl NfaVerifier {
                 bank_id: bank_id.clone(),
                 kind,
                 binding,
+                proof_system,
                 vk_hash: vk_hash.clone(),
             },
             vk,
@@ -276,15 +290,13 @@ impl NfaVerifier {
         if public_inputs.len() != NUM_PUBLIC_INPUTS {
             return Err(Error::WrongPublicInputCount);
         }
-        if proof.len() as usize != PROOF_BYTES {
-            return Err(Error::InvalidProof);
-        }
         let mut flat = Bytes::new(&env);
         for pi in public_inputs.iter() {
             flat.extend_from_array(&pi.to_array());
         }
-        let verifier =
-            UltraHonkVerifier::new(&env, &entry.vk).map_err(|_| Error::InvalidVerificationKey)?;
+        // The verifier checks the proof length for the flavour itself.
+        let verifier = UltraHonkVerifier::new(&env, flavour(entry.info.proof_system), &entry.vk)
+            .map_err(|_| Error::InvalidVerificationKey)?;
         verifier
             .verify(&proof, &flat)
             .map_err(|_| Error::InvalidProof)?;

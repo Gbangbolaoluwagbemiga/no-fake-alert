@@ -2311,7 +2311,7 @@ checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
 [[package]]
 name = "ultrahonk_soroban_verifier"
 version = "0.1.1"
-source = "git+https://github.com/NethermindEth/rs-soroban-ultrahonk?rev=84a8ced89bb9019a768166ad9d1e5fa4722bef5e#84a8ced89bb9019a768166ad9d1e5fa4722bef5e"
+source = "git+https://github.com/NethermindEth/rs-soroban-ultrahonk?rev=1b40928cf90a696bfe7b7f6883690c4e3cac3b98#1b40928cf90a696bfe7b7f6883690c4e3cac3b98"
 dependencies = [
  "soroban-sdk",
 ]

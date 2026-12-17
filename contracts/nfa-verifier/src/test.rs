@@ -44,6 +44,7 @@ fn register(s: &Setup) {
         &symbol_short!("TESTBANK"),
         &AlertKind::Credit,
         &BindingMethod::ToAddress,
+        &ProofSystem::UltraHonkKeccakZk,
         &Bytes::from_slice(&s.env, VK),
     );
     s.env.ledger().with_mut(|l| l.timestamp += TIMELOCK);
@@ -58,6 +59,7 @@ fn timelock_blocks_early_activation() {
         &symbol_short!("TESTBANK"),
         &AlertKind::Credit,
         &BindingMethod::ToAddress,
+        &ProofSystem::UltraHonkKeccakZk,
         &Bytes::from_slice(&s.env, VK),
     );
     assert_eq!(
@@ -85,6 +87,7 @@ fn rejects_a_malformed_verification_key() {
         &symbol_short!("TESTBANK"),
         &AlertKind::Credit,
         &BindingMethod::ToAddress,
+        &ProofSystem::UltraHonkKeccakZk,
         &bad,
     );
     assert_eq!(r, Err(Ok(VerifierError::InvalidVerificationKey)));
@@ -108,6 +111,34 @@ fn verifies_a_real_testbank_alert_proof() {
     let mut r = [0u8; 32];
     r[1..11].copy_from_slice(b"NFA-7F3K2Q");
     assert_eq!(facts.reference.to_array(), r);
+}
+
+#[test]
+fn records_the_proof_system_and_rejects_a_mislabelled_one() {
+    let s = setup();
+    register(&s);
+    assert_eq!(
+        s.client.circuit(&symbol_short!("tb_credit")).proof_system,
+        ProofSystem::UltraHonkKeccakZk
+    );
+    // The same zero-knowledge key registered as the non-hiding flavour must not verify the
+    // zero-knowledge proof: the flavour is part of what the timelocked registration fixes.
+    let pid = s.client.propose_circuit(
+        &symbol_short!("tb_nonzk"),
+        &symbol_short!("TESTBANK"),
+        &AlertKind::Credit,
+        &BindingMethod::ToAddress,
+        &ProofSystem::UltraHonkKeccak,
+        &Bytes::from_slice(&s.env, VK),
+    );
+    s.env.ledger().with_mut(|l| l.timestamp += TIMELOCK);
+    s.client.execute_circuit(&pid);
+    let r = s.client.try_verify(
+        &symbol_short!("tb_nonzk"),
+        &Bytes::from_slice(&s.env, PROOF),
+        &inputs(&s.env, PUBLIC_INPUTS),
+    );
+    assert!(r.is_err());
 }
 
 #[test]

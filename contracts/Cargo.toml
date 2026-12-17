@@ -12,7 +12,7 @@ repository = "https://github.com/Gbangbolaoluwagbemiga/no-fake-alert"
 soroban-sdk = "30.0.0"
 # Nethermind's UltraHonk verifier: v0.1.1 (OpenZeppelin-audited line) plus only the
 # Soroban SDK 30 bump. crates.io 0.1.1 still targets SDK 28. See docs/VERSIONS.md.
-ultrahonk_soroban_verifier = { git = "https://github.com/NethermindEth/rs-soroban-ultrahonk", rev = "84a8ced89bb9019a768166ad9d1e5fa4722bef5e" }
+ultrahonk_soroban_verifier = { git = "https://github.com/NethermindEth/rs-soroban-ultrahonk", rev = "1b40928cf90a696bfe7b7f6883690c4e3cac3b98" }
 
 [profile.release]
 opt-level = "z"

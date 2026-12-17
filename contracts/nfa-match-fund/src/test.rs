@@ -3,7 +3,7 @@
 extern crate std;
 
 use super::*;
-use nfa_interface::{BindingMethod, CircuitInfo, PaymentFacts, VerifierError};
+use nfa_interface::{BindingMethod, CircuitInfo, PaymentFacts, ProofSystem, VerifierError};
 use nfa_registry::{KeyEntry, NfaRegistry, NfaRegistryClient};
 use soroban_sdk::{
     contract, contractimpl, symbol_short,
@@ -489,6 +489,7 @@ fn real_testbank_proof_settles_a_pledge_through_the_real_verifier() {
         &bank(),
         &AlertKind::Credit,
         &BindingMethod::ToAddress,
+        &ProofSystem::UltraHonkKeccakZk,
         &Bytes::from_slice(&env, VK),
     );
     verifier.execute_circuit(&cp);

@@ -41,6 +41,20 @@ pub enum BindingMethod {
     BodyAccount = 1,
 }
 
+/// The proof system a circuit's verification key belongs to. Recorded per circuit so a
+/// stronger system (e.g. a hash-based, post-quantum one) can be registered next to the
+/// current ones through the same timelock, without changing any consumer contract.
+#[contracttype]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u32)]
+pub enum ProofSystem {
+    /// UltraHonk over Keccak transcripts, non-hiding (`UltraKeccakFlavor`).
+    UltraHonkKeccak = 0,
+    /// UltraHonk over Keccak transcripts with zero-knowledge masking (`UltraKeccakZKFlavor`):
+    /// the proof reveals nothing about the private inputs beyond the public outputs.
+    UltraHonkKeccakZk = 1,
+}
+
 /// What a registered circuit proves, set when the circuit is registered (timelocked).
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -48,6 +62,7 @@ pub struct CircuitInfo {
     pub bank_id: Symbol,
     pub kind: AlertKind,
     pub binding: BindingMethod,
+    pub proof_system: ProofSystem,
     /// SHA-256 of the verification key, so anyone can check which circuit is live.
     pub vk_hash: BytesN<32>,
 }
