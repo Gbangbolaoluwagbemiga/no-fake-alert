@@ -5,13 +5,13 @@ description: Check whether a Nigerian naira bank transfer really happened, and s
 
 # No Fake Alert, for agents
 
-No Fake Alert releases USDC only when a zero-knowledge proof of the bank's own DKIM-signed alert email verifies on Stellar. A screenshot or an SMS can't release anything. The proof shows:
+No Fake Alert releases USDC only when a proof (Noir/UltraHonk) of the bank's own DKIM-signed alert email verifies on Stellar. A screenshot or an SMS can't release anything. The proof shows:
 - the bank's registered key signed the email;
 - the exact naira amount;
 - the recipient (a salted hash of the `To:` address);
 - the time.
 
-Nothing else in the email is revealed.
+The email itself is proven where it sits and never sent anywhere; the chain sees only the proof and its public outputs. Proofs aren't formally hiding yet (non-ZK UltraHonk, the only flavour Stellar's verifier accepts today), so don't describe them as zero-knowledge.
 
 Network: **Stellar testnet**. App: https://no-fake-alert.vercel.app. Source: https://github.com/Gbangbolaoluwagbemiga/no-fake-alert
 

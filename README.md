@@ -1,7 +1,7 @@
 # No Fake Alert
 
 **The problem.** Since the big exchanges left naira P2P, Nigerian traders settle with strangers by looking at screenshots and SMS alerts, and the "fake alert" (a Photoshopped transfer, a spoofed bank SMS) robs them every day.
-**The fix.** USDC is released only when a zero-knowledge proof of the bank's own DKIM-signed alert email verifies on Stellar. No screenshots, no SMS, no shared bank logins.
+**The fix.** USDC is released only when a proof (Noir/UltraHonk) of the bank's own DKIM-signed alert email verifies on Stellar. No screenshots, no SMS, no shared bank logins.
 **For** Nigerian P2P merchants first, everyday Nigerians buying dollars with a passkey, and any Stellar app that wants to accept a naira bank transfer without trusting anyone.
 
 > Testnet only. TestBank is a fictional bank with a real DKIM key in the on-chain registry, so anyone can run the whole flow without a Nigerian bank account.
@@ -12,7 +12,7 @@
 
 | Claim | How to check it |
 |---|---|
-| A ZK proof of a DKIM-signed bank email is verified **on Stellar** | [tx 91fce226…2500](https://stellar.expert/explorer/testnet/tx/91fce226a713ac61bda6a5ab0ba913cbf909830f0c259c43ed370a2522332500) calls `nfa_verifier`. Or prove one in your own browser at [/testbank](https://no-fake-alert.vercel.app/testbank) (about 14 s) and watch the deployed verifier accept it |
+| A proof of a DKIM-signed bank email is verified **on Stellar** | [tx 91fce226…2500](https://stellar.expert/explorer/testnet/tx/91fce226a713ac61bda6a5ab0ba913cbf909830f0c259c43ed370a2522332500) calls `nfa_verifier`. Or prove one in your own browser at [/testbank](https://no-fake-alert.vercel.app/testbank) (about 14 s) and watch the deployed verifier accept it |
 | A proven credit alert releases USDC with no human involved | [tx 68f5497c…e588](https://stellar.expert/explorer/testnet/tx/68f5497c529d40108502de27fdce31206edda446d73fe9d8f30ca883fa1fe588), or do it yourself in two minutes (below) |
 | A forged alert (one digit edited) can't release anything | Press **Try a fake alert** on any deal, or flip **Tamper** on [/testbank](https://no-fake-alert.vercel.app/testbank) |
 | Disputes, default release and late-credit resolution run on-chain | The transaction for each flow is in [Contracts and evidence](#contracts-and-evidence-stellar-testnet) |
@@ -46,7 +46,7 @@
    - proves the email and calls `release_with_proof`.
 
    The USDC lands in your smart account. Measured on the hosted desk: **8.5 s from alert to release**.
-5. Open **Proof receipt** to see what was proven (bank, exact amount, recipient, reference, time) and what stayed private.
+5. Open **Proof receipt** to see what was proven (bank, exact amount, recipient, reference, time) and what was never sent or published.
 
 **Also try:**
 - **Sell USDC** (the switch on /market). You lock USDC, and the desk pays your TestBank demo account and proves its debit alert on-chain. Then either:
@@ -98,11 +98,11 @@ match-fund and TestBank Playwright specs against the local stack all pass.
 
 ```sh
 pnpm install
-pnpm -r test                                    # 109 TypeScript tests (+4 IMAP tests against a real mail server in CI)
+pnpm -r test                                    # 112 TypeScript tests (+4 IMAP tests against a real mail server in CI; the SDK's native-proof test needs bb on PATH)
 cd contracts && cargo test --workspace          # 90 contract tests, incl. real-proof tests and property tests
 cd circuits && nargo test --workspace           # 37 circuit tests
 E2E_BASE_URL=https://no-fake-alert.vercel.app pnpm --filter @nofakealert/web exec playwright test --project=desktop
-                                                # 10 browser tests on real testnet (passkeys included)
+                                                # 20 browser tests on real testnet (passkeys included)
 ```
 
 Toolchain (pinned, see [docs/VERSIONS.md](docs/VERSIONS.md)):
@@ -199,7 +199,7 @@ Anyone can check their own bank locally with `nfa template test` ([docs/ADD_A_BA
 - the CBN indicative rate;
 - merchant onboarding: ads unlock only after one alert is proven end to end in the browser (D-027);
 - the PDF proof receipt, the installable PWA with per-deal push, and English/Pidgin UI;
-- 10 browser tests that drive all of this on testnet against the production deployment.
+- 20 browser tests that drive all of this on testnet against the production deployment.
 
 **Mocked or demo-only:**
 - **TestBank** is fictional. Its signing key is a public test key (D-006): anyone can sign TestBank alerts, and that's the point of a test bank.

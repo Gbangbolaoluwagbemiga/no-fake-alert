@@ -61,7 +61,7 @@ export function FundView() {
         <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-verified"><Blocks className="size-4" /> Built on No Fake Alert</p>
         <h1 className="font-display text-4xl font-semibold sm:text-5xl">Naira Match Fund</h1>
         <p className="mt-3 max-w-3xl text-muted-foreground">
-          A second app, not a P2P market: a sponsor&apos;s USDC matches every naira donation to a school&apos;s bank account, and pays out only when a zero-knowledge proof of the school&apos;s signed bank alert shows the money arrived. Its contract knows nothing about trading. All the bank logic is one call to <code className="rounded bg-secondary px-1.5 py-0.5 text-xs">verify_naira_payment()</code>.
+          A second app, not a P2P market: a sponsor&apos;s USDC matches every naira donation to a school&apos;s bank account, and pays out only when a proof of the school&apos;s DKIM-signed bank alert, verified on Stellar, shows the money arrived. Its contract knows nothing about trading. All the bank logic is one call to <code className="rounded bg-secondary px-1.5 py-0.5 text-xs">verify_naira_payment()</code>.
         </p>
         <div className="mt-8 grid gap-6 lg:grid-cols-[1.1fr_1fr]">
           <div className="space-y-6">

@@ -155,7 +155,7 @@ function AlertCard({ kind, scanning, verdict, source }: { kind: "fake" | "real";
               {fake ? "FORGED" : "VERIFIED"}
             </div>
             <p className={cn("max-w-[80%] text-center text-[10.5px] font-medium leading-snug", fake ? "text-forged" : "text-verified")}>
-              {fake ? "No bank signature. Can't even be submitted." : "DKIM signature valid. Zero-knowledge proof accepted."}
+              {fake ? "No bank signature. Can't even be submitted." : "DKIM signature valid. Proof verified on Stellar."}
             </p>
           </motion.div>
         )}

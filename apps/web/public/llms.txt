@@ -1,6 +1,6 @@
 # No Fake Alert
 
-> USDC on Stellar is released only when a zero-knowledge proof of the bank's own DKIM-signed alert email verifies on-chain. It ends the "fake alert" scam in Nigerian naira P2P trading. Stellar testnet.
+> USDC on Stellar is released only when a proof (Noir/UltraHonk) of the bank's own DKIM-signed alert email verifies on-chain. It ends the "fake alert" scam in Nigerian naira P2P trading. Stellar testnet.
 
 ## For agents
 - [skill.md](https://no-fake-alert.vercel.app/skill.md): MCP tools, SDK helpers, the Rust crate, API endpoints, contract IDs and the rules an agent must keep

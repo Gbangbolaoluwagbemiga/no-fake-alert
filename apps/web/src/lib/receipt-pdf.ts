@@ -21,7 +21,7 @@ export interface ReceiptFacts {
 export const ngn = (kobo: bigint) => `NGN ${(kobo / 100n).toLocaleString("en-US")}.${(kobo % 100n).toString().padStart(2, "0")}`;
 
 /**
- * A one-page A4 receipt for a released deal: what was proven, what stayed private, and the
+ * A one-page A4 receipt for a released deal: what was proven, what was never sent or published, and the
  * transaction anyone can check. Only on-chain facts go in; nothing from the email does.
  */
 export async function receiptPdf(f: ReceiptFacts): Promise<Uint8Array> {
@@ -64,7 +64,7 @@ export async function receiptPdf(f: ReceiptFacts): Promise<Uint8Array> {
   for (const [k, v] of rows) { text(k, 50, 11, font, grey); text(v, 160, 11); y -= 20; }
 
   y -= 14;
-  text("NOT REVEALED", 50, 10, bold, grey);
+  text("NEVER SENT OR PUBLISHED", 50, 10, bold, grey);
   y -= 20;
   for (const h of ["The email body and every other header", "The recipient's email address (only a salted hash)", "The sender's account number", "Balances and other transactions"]) {
     text(`-  ${h}`, 50, 11, font, grey);

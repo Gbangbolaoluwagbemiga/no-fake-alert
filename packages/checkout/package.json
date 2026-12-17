@@ -1,7 +1,7 @@
 {
   "name": "@nofakealert/checkout",
   "version": "0.1.0",
-  "description": "\"Pay with Naira\": an embeddable checkout that lets any Stellar dApp accept a Nigerian bank transfer, settled by a zero-knowledge proof of the bank's signed alert.",
+  "description": "\"Pay with Naira\": an embeddable checkout that lets any Stellar dApp accept a Nigerian bank transfer, settled by a proof of the bank's DKIM-signed alert, verified on Stellar.",
   "license": "Apache-2.0",
   "type": "module",
   "exports": { ".": "./src/index.ts" },

@@ -40,7 +40,7 @@ export function ProofsView() {
   return (
     <Shell>
       <PageHead eyebrow="Proof explorer" title="Every release, with its proof.">
-        Deals released because a bank alert was proven on Stellar. Open any receipt to see what was proven and what stayed private.
+        Deals released because a bank alert was proven on Stellar. Open any receipt to see what was proven and what was never sent or published.
       </PageHead>
       <div className="mt-10 overflow-hidden rounded-3xl border bg-card/70">
         <div className="grid grid-cols-[80px_1fr_1fr_1fr_120px] gap-4 border-b px-5 py-3 text-xs uppercase tracking-wider text-muted-foreground max-md:hidden">

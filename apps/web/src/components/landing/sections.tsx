@@ -78,7 +78,7 @@ const STEPS = [
   {
     icon: Cpu,
     title: "A proof is made on your device",
-    body: "A zero-knowledge circuit checks the signature and pulls out only the amount, reference, recipient and time. Your inbox never leaves your machine.",
+    body: "A Noir circuit checks the bank's signature and outputs only the amount, reference, recipient hash and time. The email itself never leaves your machine.",
     visual: "prove",
   },
   {
@@ -183,7 +183,7 @@ export function ProvenPrivate() {
           </dl>
         </motion.div>
         <motion.div {...fadeUp} transition={{ ...fadeUp.transition, delay: 0.1 }} className="rounded-3xl border border-border/70 bg-card/40 p-6">
-          <p className="mb-5 flex items-center gap-2 text-sm font-semibold text-muted-foreground"><EyeOff className="size-4" /> Never revealed</p>
+          <p className="mb-5 flex items-center gap-2 text-sm font-semibold text-muted-foreground"><EyeOff className="size-4" /> Never sent or published</p>
           <ul className="space-y-3">
             {hidden.map((h) => (
               <li key={h} className="flex items-center justify-between gap-4 border-b border-border/40 pb-3 last:border-0">
@@ -193,7 +193,7 @@ export function ProvenPrivate() {
             ))}
           </ul>
           <p className="mt-5 text-xs text-muted-foreground">
-            Honest note: today&apos;s Soroban verifier checks non-hiding UltraHonk proofs, so private inputs are protected by the circuit design rather than full zero-knowledge. See D-001 in the repo.
+            Honest note: the email never leaves the device that proves it, and the chain receives only the proof and its public outputs. Today&apos;s Soroban verifier accepts only non-hiding UltraHonk proofs, so we don&apos;t call this zero-knowledge yet (D-001 in the repo).
           </p>
         </motion.div>
       </div>

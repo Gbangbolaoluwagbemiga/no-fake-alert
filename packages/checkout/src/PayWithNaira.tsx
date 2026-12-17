@@ -22,7 +22,7 @@ export interface PayWithNairaProps {
 
 /**
  * "Pay with Naira": shows exact bank-transfer instructions and settles only when a
- * zero-knowledge proof of the bank's DKIM-signed alert verifies on Stellar. The email is
+ * proof of the bank's DKIM-signed alert verifies on Stellar. The email is
  * handed to `prove` in the browser and never uploaded by this component.
  */
 export function PayWithNaira({ request, prove, submit, onPaid, paidLabel = "I've paid", explorerTx, onSettled, theme = {} }: PayWithNairaProps) {

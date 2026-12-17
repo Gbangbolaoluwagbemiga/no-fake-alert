@@ -103,10 +103,11 @@ export function ProofReceipt({ id }: { id: string }) {
               </dl>
             </section>
             <section className="p-7 sm:p-9">
-              <p className="mb-4 flex items-center gap-2 text-sm font-semibold text-muted-foreground"><EyeOff className="size-4" /> Not revealed</p>
+              <p className="mb-4 flex items-center gap-2 text-sm font-semibold text-muted-foreground"><EyeOff className="size-4" /> Never sent or published</p>
               <ul className="space-y-3 text-sm text-muted-foreground">
                 {hidden.map((h) => <li key={h} className="flex gap-2"><span className="mt-2 h-1.5 w-6 shrink-0 rounded bg-muted-foreground/40 blur-[1px]" />{h}</li>)}
               </ul>
+              <p className="mt-4 text-[11px] text-muted-foreground">The email was proven on the merchant&apos;s own machine and never sent anywhere; the chain holds only the proof and the outputs on the left. The proofs aren&apos;t formally hiding yet (D-001), so we don&apos;t call them zero-knowledge.</p>
             </section>
           </div>
 

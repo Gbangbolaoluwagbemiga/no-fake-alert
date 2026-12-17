@@ -21,9 +21,9 @@ const en = {
   "nav.developers": "Developers",
   "lang.label": "Language",
 
-  "hero.badge": "Zero-knowledge proofs of bank emails, verified on Stellar",
+  "hero.badge": "Proofs of bank-signed emails, verified on Stellar",
   "hero.title": "Fake alerts end here.",
-  "hero.sub": "USDC is released only when a zero-knowledge proof of the bank's own signed alert email checks out on Stellar. No screenshots, no spoofed SMS, no shared bank logins.",
+  "hero.sub": "USDC is released only when a proof of the bank's own signed alert email checks out on Stellar. No screenshots, no spoofed SMS, no shared bank logins.",
   "hero.p1": "Passkey sign-in, no seed phrase",
   "hero.p2": "Fees sponsored",
   "hero.p3": "Email never leaves your device",
@@ -71,9 +71,9 @@ const pcm: Partial<Record<Key, string>> = {
   "nav.banks": "Bank dem",
   "lang.label": "Language",
 
-  "hero.badge": "Zero-knowledge proof of bank email, wey Stellar don check",
+  "hero.badge": "Proof of bank-signed email, wey Stellar don check",
   "hero.title": "Fake alert don end.",
-  "hero.sub": "USDC no go comot unless di bank im own signed alert email pass zero-knowledge check for Stellar. No screenshot, no fake SMS, nobody go share bank login.",
+  "hero.sub": "USDC no go comot unless di bank im own signed alert email pass proof check for Stellar. No screenshot, no fake SMS, nobody go share bank login.",
   "hero.p1": "Sign in with passkey, no seed phrase",
   "hero.p2": "We dey pay di fee",
   "hero.p3": "Your email no dey comot your phone",

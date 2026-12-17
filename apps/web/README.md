@@ -9,7 +9,7 @@ Next.js 16, Tailwind 4, shadcn/ui and Motion. Live at https://no-fake-alert.verc
 | `/deal/[id]` | Pay (buy) or get paid (sell), with a countdown, a live Teller timeline, payer protection and disputes |
 | `/merchant` | Onboarding wizard (one alert proven end to end before ads unlock), ads, liquidity, bond reserve, Teller heartbeat, releases by proof |
 | `/disputes`, `/arbiter` | Dispute centre (evidence, bonds) and arbiter console (session-ID check, ruling) |
-| `/proof/[dealId]`, `/proofs` | Proof receipts: what was proven, what stayed private, the tx |
+| `/proof/[dealId]`, `/proofs` | Proof receipts: what was proven, what was never sent or published, the tx |
 | `/banks` | Registry keys and the timelocked changelog |
 | `/testbank` | Sign a TestBank alert, check DKIM with WebCrypto, prove it in the browser |
 | `/fund` | Naira Match Fund, the second app on `verify_naira_payment` |

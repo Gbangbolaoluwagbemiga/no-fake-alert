@@ -4,7 +4,8 @@
  *    testnet transaction (Horizon keeps testnet history, unlike RPC's ~7-day window);
  *  - every contract ID cited exists on testnet (its instance is readable over RPC);
  *  - no hash is cited only in shortened form (a judge can't look up `03522fd1…`);
- *  - the live web app and API answer.
+ *  - the live web app and API answer;
+ *  - nothing user-facing (source or the live site) calls the proofs zero-knowledge (D-001).
  * Lines that cite a hash of something else (wasm, sha256, a key) are skipped by keyword.
  *
  *   pnpm --filter @nofakealert/scripts verify-claims
@@ -84,6 +85,28 @@ for (const [name, url] of LIVE) {
   if (r instanceof Error || !r.ok) failures.push(`${name} ${url}: ${r instanceof Error ? r.message : r.status}`);
 }
 for (const c of shortened) failures.push(`shortened hash a judge can't look up (${where(c)}): ${c.text}`);
+
+// D-001: Stellar's verifier accepts only non-hiding UltraHonk proofs, so nothing user-facing may call
+// them zero-knowledge, except a sentence that says they aren't (yet).
+const ZK = /zero[- ]knowledge|\bZK proofs?\b/gi;
+const DISCLAIMS = /\b(not|n't|non-|no longer|until|yet|isn't|aren't|don't)\b|non-?ZK/i;
+function zkClaims(name: string, text: string) {
+  for (const m of text.matchAll(ZK)) {
+    const at = m.index ?? 0;
+    const start = Math.max(text.lastIndexOf(".", at), text.lastIndexOf("\n", at)) + 1;
+    const ends = [text.indexOf(".", at), text.indexOf("\n", at)].filter((i) => i >= 0);
+    const sentence = text.slice(start, ends.length ? Math.min(...ends) : text.length);
+    if (!DISCLAIMS.test(sentence)) failures.push(`claims zero-knowledge, which D-001 rules out (${name}): ${sentence.trim().slice(0, 140)}`);
+  }
+}
+const userFacing = ["README.md", "apps/web/public/skill.md", "apps/web/public/llms.txt", "packages/checkout/package.json"];
+const walk = (dir: string): string[] => readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap((e) =>
+  e.isDirectory() ? walk(join(dir, e.name)) : /\.(tsx?|md)$/.test(e.name) ? [join(dir, e.name)] : []);
+for (const f of [...userFacing, ...walk("apps/web/src"), ...walk("packages/checkout/src")]) zkClaims(f, readFileSync(join(ROOT, f), "utf8"));
+for (const path of ["/", "/market", "/proofs", "/testbank", "/developers", "/skill.md", "/llms.txt"]) {
+  const r = await fetch(`https://no-fake-alert.vercel.app${path}`).catch(() => null);
+  if (r?.ok) zkClaims(`live ${path}`, (await r.text()).replace(/<[^>]+>/g, " "));
+}
 
 console.log(`checked ${txs.size} transactions, ${contracts.size} contracts, ${LIVE.length} live URLs, in ${docs().length} documents`);
 if (failures.length) {
