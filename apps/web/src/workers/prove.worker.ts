@@ -7,6 +7,11 @@
  * worker fetches exactly two static files (the compiled circuit and TestBank's public key)
  * and bb.js's public proving parameters (CRS); no request carries email bytes. The e2e
  * test checks every request made while proving.
+ *
+ * The CRS is served by this site (/crs, fetched and SHA-256-checked at build time by
+ * scripts/fetch-crs.mjs), so proving doesn't depend on Aztec's CDN being reachable from the
+ * visitor's network. bb.js hard-codes its CDN hosts, so its requests are redirected here, with
+ * the original URL as a fallback.
  */
 import { Noir, type CompiledCircuit, type InputMap } from "@noir-lang/noir_js";
 import { Barretenberg, UltraHonkBackend } from "@aztec-foundation/bb.js";
@@ -27,6 +32,22 @@ export type ProveMessage =
       threads: number;
     }
   | { type: "error"; message: string };
+
+const CRS_HOSTS = ["https://crs.aztec-cdn.foundation/", "https://crs.aztec-labs.com/"];
+const networkFetch = self.fetch.bind(self);
+self.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+  const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+  const host = CRS_HOSTS.find((h) => url.startsWith(h));
+  if (host) {
+    try {
+      const r = await networkFetch(`/crs/${url.slice(host.length)}`, init);
+      if (r.ok) return r;
+    } catch {
+      // fall through to the CDN
+    }
+  }
+  return networkFetch(input, init);
+};
 
 const circuits: Partial<Record<"credit" | "debit", CompiledCircuit>> = {};
 let pem: string | null = null;

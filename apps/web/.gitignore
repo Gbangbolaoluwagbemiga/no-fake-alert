@@ -43,3 +43,6 @@ yarn-error.log*
 next-env.d.ts
 test-results/
 playwright-report/
+
+# Proving parameters, fetched and hash-checked at build time (scripts/fetch-crs.mjs)
+public/crs/
