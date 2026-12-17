@@ -39,6 +39,7 @@ The activated verification keys and bank key, as read back with `circuit --circu
 | Step | Tx |
 |---|---|
 | **Release v0.4.2 (D-029).** Built in GitHub Actions; `scripts/verify-wasm.sh v0.4.2` rebuilds the tag locally and gets the same SHA-256 for all five on-chain contracts (verifier `5d26fced…`, registry `a3d1baee…`, escrow `179030d4…`, arbitration `059eaac6…`, match fund `38828675…`) | — |
+| **GitHub build provenance:** `release-contracts.yml` re-run for v0.4.2 after the repo went public; the rebuild equalled the published SHA256SUMS and was attested. `gh attestation verify` passes for the wasm fetched from all five contracts ([run 50071756674](https://github.com/Gbangbolaoluwagbemiga/no-fake-alert/actions/runs/50071756674)) | — |
 | Verifier deployed (after its wasm upload) | [`5786ad2d…`](https://stellar.expert/explorer/testnet/tx/5786ad2d22eb1840705d1b7c7e6dee5a6b1a465c682858debd475b9fc36bf7d2) |
 | Circuit `tb_credit` proposed (timelocked) | [`6ec52125…`](https://stellar.expert/explorer/testnet/tx/6ec52125ab02a981f4a560909d6049bf2eab44a8e5c6cbe439853d55e16ecd1b) |
 | Circuit `tb_debit` proposed (timelocked) | [`3a17d0c4…`](https://stellar.expert/explorer/testnet/tx/3a17d0c414e07a503b7349ef34a0c6bbf428137f96149eacd490a9c251a7c56d) |

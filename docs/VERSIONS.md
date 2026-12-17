@@ -44,7 +44,7 @@ Every version here was checked against a source, not guessed. When you change on
 | viem | 2.58.14 (scripts only) | the EVM side of `scripts/cctp-deposit.ts` (approve + `depositForBurnWithHook` on Ethereum/Base Sepolia) |
 | Circle CCTP V2 (testnet) | Stellar domain 27; CctpForwarder `CA66Q2WF…4VSZ`; EVM TokenMessengerV2 `0x8FE6B999…2DAA`; Iris sandbox | Circle's developer docs for CCTP on Stellar, constants in `packages/sdk/src/cctp.ts` |
 | Circle EURC (testnet) | SAC `CCUUDM43…MCGZ`, issuer `GB3Q6QDZ…NM2ZTVO` (home domain circle.com) | `stellar.toml` of circle.com; no testnet DEX liquidity (D-029) |
-| GitHub Actions for releases | `actions/attest-build-provenance@v2`, stellar-cli 30.0.1 | `.github/workflows/release-contracts.yml`; attestations need a public repo |
+| GitHub Actions for releases | `actions/attest-build-provenance@v2`, stellar-cli 30.0.1 | `.github/workflows/release-contracts.yml`; attestations need a public repo (public since 2026-12-17; v0.4.2 attested by a `workflow_dispatch` re-run) |
 
 ## Install
 

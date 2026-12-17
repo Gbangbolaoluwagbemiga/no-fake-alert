@@ -19,7 +19,7 @@
 | The bank key is in an on-chain registry with a timelock | [`nfa_registry`](https://stellar.expert/explorer/testnet/contract/CCAGVCWZSVJK7HBS7GTKBGEYH22ZTA7TPUHIDMR76KPRQGW4AVCSQZVF) and the change log at [/banks](https://no-fake-alert.vercel.app/banks) |
 | Bigger merchant stake, bigger deal limit (staking tiers), enforced on-chain | `ad_tier` on any ad; a deal over the tier cap is refused with `AboveTierLimit` (#38), then accepted after staking: [tx ca7dea32](https://stellar.expert/explorer/testnet/tx/ca7dea32a9db908b363d7f58bb7fb85624e75f505d8b4dd6f5b99dee87e03e09) → [tx 34da59d8](https://stellar.expert/explorer/testnet/tx/34da59d8a99f7a7f951b81898adf93066699a1ff7ca967d25e7fef24ddf052c4) (`pnpm --filter @nofakealert/scripts e2e:testnet`) |
 | No single key can change bank keys, circuits, arbiters or escrow settings | Every admin is [`GAVA6PZ2…`](https://stellar.expert/explorer/testnet/account/GAVA6PZ2SVXDECRSVCGZ6FUHYTABB3X6HMLUCUIW2DIGSVCDAPFIK6MQ), a 2-of-3 multisig account with its master key disabled. One signature is refused; two are accepted: [tx a1a02eb3](https://stellar.expert/explorer/testnet/tx/a1a02eb3bec653a1f5a01402b594c2f9594fccb7d189f62c995c3182cf0e0d58) |
-| The deployed contracts are exactly this source | `scripts/verify-wasm.sh v0.4.2` rebuilds the tag and compares SHA-256 with `stellar contract fetch` for all five contracts (all match). The wasm was built in GitHub Actions ([release workflow](.github/workflows/release-contracts.yml)) |
+| The deployed contracts are exactly this source | `stellar contract fetch --id <contract> -o c.wasm && gh attestation verify c.wasm --repo Gbangbolaoluwagbemiga/no-fake-alert` passes for all five (GitHub build provenance). Or `scripts/verify-wasm.sh v0.4.2`, which rebuilds the tag and compares SHA-256 with `stellar contract fetch` for all five contracts (all match). The wasm was built in GitHub Actions ([release workflow](.github/workflows/release-contracts.yml)) |
 | Every hash and contract in these docs is real | `pnpm --filter @nofakealert/scripts verify-claims` checks every transaction hash cited in the docs (all succeeded on testnet), every contract ID and the live URLs. It runs in CI |
 
 **Who pays and why they'd switch:** a Nigerian P2P USDC merchant stops checking alerts by hand and stops losing trades to forged screenshots. The pricing is proposed, not live. See [docs/BUSINESS.md](docs/BUSINESS.md).
@@ -63,7 +63,7 @@
 | KYC-backed name match | **Mock provider (labelled MOCK)**; Didit needs an API key | API tests |
 | Teller's Telegram and WhatsApp chat (rule-based commands; the LLM only talks) | Built and tested; **needs the owner's bot token / Meta WhatsApp credentials** to run live | Teller tests (WhatsApp: signature check, webhook, commands) |
 
-**Not done:** a real-bank template and proof (Gate 0, owner); USDT0 (Tether has no testnet deployment on Stellar); the GitHub build-provenance attestation and verified-source badge (they need a public repo); live runs of WhatsApp, Gmail and a CCTP burn (owner credentials).
+**Not done:** a real-bank template and proof (Gate 0, owner); USDT0 (Tether has no testnet deployment on Stellar); the stellar.expert verified-source badge (the contracts carry `source_repo` meta and a GitHub attestation, but stellar.expert doesn't show a validation for them yet); live runs of WhatsApp, Gmail and a CCTP burn (owner credentials).
 
 ![A forged alert is blocked; the real one is proven and releases USDC](docs/media/deal-released.png)
 
@@ -268,7 +268,7 @@ Anyone can check their own bank locally with `nfa template test` ([docs/ADD_A_BA
 - **A real-bank template and proof.** Waits on the owner's Gate 0 check.
 - **Telegram live run.** The chat is unit-tested; the live bot needs the owner's bot token, and its Claude replies need an Anthropic key.
 - **USDT0:** Tether has no testnet deployment on Stellar, so it isn't offered (we don't fake one).
-- **Build provenance badge:** the release workflow attests the wasm with GitHub artifact attestations, which GitHub offers only for public repositories. Until the repo is public, `scripts/verify-wasm.sh` is the check.
+- **stellar.expert verified-source badge:** not shown yet. The wasm the contracts run is attested by GitHub ([run](https://github.com/Gbangbolaoluwagbemiga/no-fake-alert/actions/runs/50071756674)) and reproducible (`scripts/verify-wasm.sh`), but stellar.expert hasn't picked up a validation for these contracts.
 - **Live runs needing owner credentials:** WhatsApp (Meta Cloud API), Gmail (OAuth client), a CCTP burn (a Sepolia key with test USDC), and testnet EURC for the desk's EURC ad (Circle faucet).
 - **Pidgin strings** are written but await review by a native speaker (the owner).
 
