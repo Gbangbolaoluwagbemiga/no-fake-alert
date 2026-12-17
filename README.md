@@ -12,11 +12,14 @@
 
 | Claim | How to check it |
 |---|---|
-| A zero-knowledge proof of a DKIM-signed bank email is verified **on Stellar** | [tx 21c5651d](https://stellar.expert/explorer/testnet/tx/21c5651dfa05d6682a6e7c11e664a2f1025bdb9cd4779622c846f05f6f91dbbe) calls `nfa_verifier`, whose circuits are registered as `UltraHonkKeccakZk` (read it: `circuit --circuit_id tb_credit`). Or prove one in your own browser at [/testbank](https://no-fake-alert.vercel.app/testbank) (6–15 s) and watch the deployed verifier accept it |
-| A proven credit alert releases USDC with no human involved | [tx 21c5651d](https://stellar.expert/explorer/testnet/tx/21c5651dfa05d6682a6e7c11e664a2f1025bdb9cd4779622c846f05f6f91dbbe), or do it yourself in two minutes (below) |
+| A zero-knowledge proof of a DKIM-signed bank email is verified **on Stellar** | [tx 63727d71](https://stellar.expert/explorer/testnet/tx/63727d71f8f17c738bbac2f87dafa77c1eaa53d7bfd05e54cbb050e30d610a3b) calls `nfa_verifier`, whose circuits are registered as `UltraHonkKeccakZk` (read it: `circuit --circuit_id tb_credit`). Or prove one in your own browser at [/testbank](https://no-fake-alert.vercel.app/testbank) (6–15 s) and watch the deployed verifier accept it |
+| A proven credit alert releases USDC with no human involved | [tx 63727d71](https://stellar.expert/explorer/testnet/tx/63727d71f8f17c738bbac2f87dafa77c1eaa53d7bfd05e54cbb050e30d610a3b), or do it yourself in two minutes (below) |
 | A forged alert (one digit edited) can't release anything | Press **Try a fake alert** on any deal, or flip **Tamper** on [/testbank](https://no-fake-alert.vercel.app/testbank) |
 | Disputes, default release and late-credit resolution run on-chain | The transaction for each flow is in [Contracts and evidence](#contracts-and-evidence-stellar-testnet) |
-| The bank key is in an on-chain registry with a timelock | [`nfa_registry`](https://stellar.expert/explorer/testnet/contract/CDLIJBI3NTT3WIT54ZUHAWQSZ5OIN2RDHPR4MWGBD4WKDF3J4TS3H6Y6) and the change log at [/banks](https://no-fake-alert.vercel.app/banks) |
+| The bank key is in an on-chain registry with a timelock | [`nfa_registry`](https://stellar.expert/explorer/testnet/contract/CCAGVCWZSVJK7HBS7GTKBGEYH22ZTA7TPUHIDMR76KPRQGW4AVCSQZVF) and the change log at [/banks](https://no-fake-alert.vercel.app/banks) |
+| Bigger merchant stake, bigger deal limit (staking tiers), enforced on-chain | `ad_tier` on any ad; a deal over the tier cap is refused with `AboveTierLimit` (#38), then accepted after staking: [tx ca7dea32](https://stellar.expert/explorer/testnet/tx/ca7dea32a9db908b363d7f58bb7fb85624e75f505d8b4dd6f5b99dee87e03e09) → [tx 34da59d8](https://stellar.expert/explorer/testnet/tx/34da59d8a99f7a7f951b81898adf93066699a1ff7ca967d25e7fef24ddf052c4) (`pnpm --filter @nofakealert/scripts e2e:testnet`) |
+| No single key can change bank keys, circuits, arbiters or escrow settings | Every admin is [`GAVA6PZ2…`](https://stellar.expert/explorer/testnet/account/GAVA6PZ2SVXDECRSVCGZ6FUHYTABB3X6HMLUCUIW2DIGSVCDAPFIK6MQ), a 2-of-3 multisig account with its master key disabled. One signature is refused; two are accepted: [tx a1a02eb3](https://stellar.expert/explorer/testnet/tx/a1a02eb3bec653a1f5a01402b594c2f9594fccb7d189f62c995c3182cf0e0d58) |
+| The deployed contracts are exactly this source | `scripts/verify-wasm.sh v0.4.2` rebuilds the tag and compares SHA-256 with `stellar contract fetch` for all five contracts (all match). The wasm was built in GitHub Actions ([release workflow](.github/workflows/release-contracts.yml)) |
 | Every hash and contract in these docs is real | `pnpm --filter @nofakealert/scripts verify-claims` checks every transaction hash cited in the docs (all succeeded on testnet), every contract ID and the live URLs. It runs in CI |
 
 **Who pays and why they'd switch:** a Nigerian P2P USDC merchant stops checking alerts by hand and stops losing trades to forged screenshots. The pricing is proposed, not live. See [docs/BUSINESS.md](docs/BUSINESS.md).
@@ -28,34 +31,39 @@
 | Feature | Status | Checked by |
 |---|---|---|
 | Forged alert (one digit edited) is stamped FORGED and never reaches the chain | Live on testnet | e2e `testbank.spec` (T1/T3), `deal.spec` |
-| Real alert → zero-knowledge proof on the merchant's machine → `release_with_proof` → USDC to the buyer, 9–12 s on the hosted desk | Live on testnet | [tx 21c5651d](https://stellar.expert/explorer/testnet/tx/21c5651dfa05d6682a6e7c11e664a2f1025bdb9cd4779622c846f05f6f91dbbe), e2e `deal.spec` |
+| Real alert → zero-knowledge proof on the merchant's machine → `release_with_proof` → USDC to the buyer, 9–15 s on the hosted desk | Live on testnet | [tx 63727d71](https://stellar.expert/explorer/testnet/tx/63727d71f8f17c738bbac2f87dafa77c1eaa53d7bfd05e54cbb050e30d610a3b), e2e `deal.spec` |
 | The same proof made in your browser and accepted by `nfa_verifier` | Live on testnet | e2e `testbank.spec` (T20), [/testbank](https://no-fake-alert.vercel.app/testbank) |
 
 **Key supporting features: what makes the loop safe to trust.**
 
 | Feature | Status | Checked by |
 |---|---|---|
-| Payer protection: a debit proof, then default release if the merchant stalls | Live on testnet | [tx 765ed298](https://stellar.expert/explorer/testnet/tx/765ed29887e2d24a3877247f9368d8210baad7d04757054a5347407c27e2a4c2) (debit proof), default release [tx 5862b02e](https://stellar.expert/explorer/testnet/tx/5862b02e3542f92cf60919daa8916aebf2c13f8653651216f7207c3db81a4e43) (v2), e2e `dispute.spec` |
-| Bonded "not received" disputes, an arbiter ruling with a session-ID check, late credit auto-resolving | Live on testnet | [tx 6943c41e](https://stellar.expert/explorer/testnet/tx/6943c41ef956faded068c82838236322c46e021423adc5a8dc5bea68e8b6e7c9) (ruling), [tx 3dc18c55](https://stellar.expert/explorer/testnet/tx/3dc18c55695271998f57d3bf1dbf72c50890b62b8eb5224875811b926c884d5b) (late credit), e2e `dispute.spec` ×2 |
-| Teller: watches a folder or IMAP inbox, proves locally, releases, sends heartbeats, auto-flags | Live (hosted desk); IMAP tested against a real mail server in CI | `apps/teller` (31 tests + 4 IMAP) |
-| Bank key registry with a timelock and immediate revoke | Live on testnet | [`nfa_registry`](https://stellar.expert/explorer/testnet/contract/CDLIJBI3NTT3WIT54ZUHAWQSZ5OIN2RDHPR4MWGBD4WKDF3J4TS3H6Y6), [/banks](https://no-fake-alert.vercel.app/banks) |
+| Payer protection: a debit proof, then default release if the merchant stalls | Live on testnet | [tx 1432158d](https://stellar.expert/explorer/testnet/tx/1432158db24b468d9be770a92fbfa89fea2c4e06f01c6c579c17e85d206f0629) (debit proof, v4), [tx 765ed298](https://stellar.expert/explorer/testnet/tx/765ed29887e2d24a3877247f9368d8210baad7d04757054a5347407c27e2a4c2) (debit proof), default release [tx 5862b02e](https://stellar.expert/explorer/testnet/tx/5862b02e3542f92cf60919daa8916aebf2c13f8653651216f7207c3db81a4e43) (v2), e2e `dispute.spec` |
+| Bonded "not received" disputes, an arbiter ruling with a session-ID check, late credit auto-resolving | Live on testnet | [tx 7b0f94ed](https://stellar.expert/explorer/testnet/tx/7b0f94edc6bdfedbb3ff0e46776683c41d5dbcab3c94e05569a15ea4ed8a3fba) (ruling), [tx ef90f893](https://stellar.expert/explorer/testnet/tx/ef90f893ac9dabee24ff5ad7121342fc504bebf01d941608d5c85dce3ff0644d) (late credit), e2e `dispute.spec` ×2 |
+| Teller: watches a folder, IMAP or the Gmail API (read-only), proves locally, releases, sends heartbeats, auto-flags | Live (hosted desk); IMAP tested against a real mail server in CI; Gmail tested against a mocked API | `apps/teller` (40 tests + 4 IMAP) |
+| Bank key registry with a timelock and immediate revoke, governed by a 2-of-3 multisig | Live on testnet | [`nfa_registry`](https://stellar.expert/explorer/testnet/contract/CCAGVCWZSVJK7HBS7GTKBGEYH22ZTA7TPUHIDMR76KPRQGW4AVCSQZVF), [/banks](https://no-fake-alert.vercel.app/banks) |
 | Merchant onboarding: one alert proven end to end before ads unlock | Live | e2e `merchant.spec`, `onboarding.spec` |
-| `verify_naira_payment()` (Rust crate) and `@nofakealert/sdk` | Live on testnet | the match fund's [tx ee77acc0](https://stellar.expert/explorer/testnet/tx/ee77acc0dbf15bacd32e2aa5d5d406e185604e40d5d18f1c681a8066a24abe37); SDK 11 tests |
+| `verify_naira_payment()` (Rust crate) and `@nofakealert/sdk` | Live on testnet | the match fund's [tx ee77acc0](https://stellar.expert/explorer/testnet/tx/ee77acc0dbf15bacd32e2aa5d5d406e185604e40d5d18f1c681a8066a24abe37); SDK 17 tests (incl. CCTP) |
 
 **Also built.**
 
 | Feature | Status | Checked by |
 |---|---|---|
-| Sell USDC (the desk pays naira and proves its debit; you prove your credit) | Live on testnet | [tx f1a9e5ab](https://stellar.expert/explorer/testnet/tx/f1a9e5ab4315bfc2fa1927c74a918f750cf888f85d9effce3f94bd832c2ae98e), e2e `sell.spec` |
+| Sell USDC (the desk pays naira and proves its debit; you prove your credit) | Live on testnet | [tx 9c31b0e3](https://stellar.expert/explorer/testnet/tx/9c31b0e366c6fca7b10fd7fd84ab6b4f0e0c3a955e093534959a4dea31ed6b64), e2e `sell.spec` |
+| Merchant staking tiers: bond reserve sets the deal cap (Starter 25, Verified 100, Pro 1,000) and the market ranking | Live on testnet | contract tests ×4, [tx ca7dea32](https://stellar.expert/explorer/testnet/tx/ca7dea32a9db908b363d7f58bb7fb85624e75f505d8b4dd6f5b99dee87e03e09), e2e `deal.spec` (Verified badge read from `ad_tier`) |
+| EURC ads (Circle testnet EURC), alongside USDC | Contracts live; the desk's EURC ad **waits for testnet EURC** (no testnet DEX sells it; Circle's faucet is a web form, owner item) | contract test `a_second_asset_trades_on_its_own_ledger` |
+| Deposit from any chain: USDC burned on Ethereum or Base Sepolia arrives in the merchant's Stellar wallet (Circle CCTP V2, Stellar forwarder) | Built; the claim path is live (`POST /cctp/claim`). Not run end to end: needs a Sepolia key with test USDC (owner) | SDK 6 tests on a real Sepolia→Stellar message; live probes: a replayed message is refused (`#6908`) and a corrupted attestation too (`#6002`) |
+| 2-of-3 multisig admin (T13) | Live on testnet | [tx d80531c4](https://stellar.expert/explorer/testnet/tx/d80531c4e75b90f8a492e02e2a65e39fa613a7065fb785267a1459e53ebf9ed4) (account), [tx a1a02eb3](https://stellar.expert/explorer/testnet/tx/a1a02eb3bec653a1f5a01402b594c2f9594fccb7d189f62c995c3182cf0e0d58) (two signatures accepted) |
+| Reproducible, CI-built contracts (release v0.4.2) | Live on testnet | `scripts/verify-wasm.sh v0.4.2`: all five hashes match |
 | Naira Match Fund, a second app on the same proof, with the Pay-with-Naira widget | Live on testnet | e2e `fund.spec`, checkout 7 tests |
 | PDF proof receipt; installable PWA with per-deal push; Pidgin English | Live | e2e `receipt`, `pwa`, `i18n`. The Pidgin strings await a native speaker's review |
 | Indicative naira rate (CBN official, display only) | Live | API `rate` tests |
 | MCP server; `skill.md` and `llms.txt` for agents | Built and tested; the files are live | MCP 7 tests, e2e `agents.spec` |
 | Bank template kit (`nfa template test`) | Built and tested; runs locally | 8 tests, [ADD_A_BANK](docs/ADD_A_BANK.md) |
 | KYC-backed name match | **Mock provider (labelled MOCK)**; Didit needs an API key | API tests |
-| Teller's Telegram chat (rule-based commands; the LLM only talks) | Built and tested; **needs the owner's bot token** to run live | Teller tests |
+| Teller's Telegram and WhatsApp chat (rule-based commands; the LLM only talks) | Built and tested; **needs the owner's bot token / Meta WhatsApp credentials** to run live | Teller tests (WhatsApp: signature check, webhook, commands) |
 
-**Not done:** a real-bank template and proof (Gate 0, owner), EURC/USDT0, staking tiers, CCTP deposits, WhatsApp, and the Registry verified-source badge.
+**Not done:** a real-bank template and proof (Gate 0, owner); USDT0 (Tether has no testnet deployment on Stellar); the GitHub build-provenance attestation and verified-source badge (they need a public repo); live runs of WhatsApp, Gmail and a CCTP burn (owner credentials).
 
 ![A forged alert is blocked; the real one is proven and releases USDC](docs/media/deal-released.png)
 
@@ -81,7 +89,7 @@
    - matches your deal by its exact amount;
    - proves the email and calls `release_with_proof`.
 
-   The USDC lands in your smart account. Measured on the hosted desk: **8.5 s from alert to release**.
+   The USDC lands in your smart account. Measured on the hosted desk: **9–12 s from alert to release** (zero-knowledge proofs).
 5. Open **Proof receipt** to see what was proven (bank, exact amount, recipient, reference, time) and what was never sent or published.
 
 **Also try:**
@@ -156,22 +164,23 @@ Toolchain (pinned, see [docs/VERSIONS.md](docs/VERSIONS.md)):
 
 | Contract | Id |
 |---|---|
-| nfa_escrow | [`CBRCERVBEHC4V4CFGBJYVFMH2Q6TZBVWWKOR24T4AEMFADGEREH5OQPW`](https://stellar.expert/explorer/testnet/contract/CBRCERVBEHC4V4CFGBJYVFMH2Q6TZBVWWKOR24T4AEMFADGEREH5OQPW) |
-| nfa_verifier | [`CCFQVQL6U3DLBD5U6TVIJQ3T4GOUVQB4UM57BGSETTSMLWIM4C3HYU2E`](https://stellar.expert/explorer/testnet/contract/CCFQVQL6U3DLBD5U6TVIJQ3T4GOUVQB4UM57BGSETTSMLWIM4C3HYU2E) |
-| nfa_registry | [`CDLIJBI3NTT3WIT54ZUHAWQSZ5OIN2RDHPR4MWGBD4WKDF3J4TS3H6Y6`](https://stellar.expert/explorer/testnet/contract/CDLIJBI3NTT3WIT54ZUHAWQSZ5OIN2RDHPR4MWGBD4WKDF3J4TS3H6Y6) |
-| nfa_arbitration | [`CC47L66BQTYDMFKE66PLWHRPYMRRQ3DAQLYAB3UG6R6LPP37MWBTPPIG`](https://stellar.expert/explorer/testnet/contract/CC47L66BQTYDMFKE66PLWHRPYMRRQ3DAQLYAB3UG6R6LPP37MWBTPPIG) |
-| nfa_match_fund (second app) | [`CB5OAAB6BSWUC67FHK4W6LP7V6HPMNRZAMUJWNVQRJDWJIDQT55SGBJA`](https://stellar.expert/explorer/testnet/contract/CB5OAAB6BSWUC67FHK4W6LP7V6HPMNRZAMUJWNVQRJDWJIDQT55SGBJA) |
+| nfa_escrow | [`CCNJTA6N7TOYG2BHY72F2DBQZKJZLIMTUHMULSLTS66JBQ7ZPVYFW3Q6`](https://stellar.expert/explorer/testnet/contract/CCNJTA6N7TOYG2BHY72F2DBQZKJZLIMTUHMULSLTS66JBQ7ZPVYFW3Q6) |
+| nfa_verifier | [`CADD6P54E7J6EUXZKF3MCWZZB5ZH7ZXPS6W252SHMOEZFM6U5RBFEHLD`](https://stellar.expert/explorer/testnet/contract/CADD6P54E7J6EUXZKF3MCWZZB5ZH7ZXPS6W252SHMOEZFM6U5RBFEHLD) |
+| nfa_registry | [`CCAGVCWZSVJK7HBS7GTKBGEYH22ZTA7TPUHIDMR76KPRQGW4AVCSQZVF`](https://stellar.expert/explorer/testnet/contract/CCAGVCWZSVJK7HBS7GTKBGEYH22ZTA7TPUHIDMR76KPRQGW4AVCSQZVF) |
+| nfa_arbitration | [`CAZJPYNKPPNJUBDRY6NQQQDJNP6H5QROMOHCE6CSJZS73C4GEMDIVAS2`](https://stellar.expert/explorer/testnet/contract/CAZJPYNKPPNJUBDRY6NQQQDJNP6H5QROMOHCE6CSJZS73C4GEMDIVAS2) |
+| nfa_match_fund (second app) | [`CB7TTIXHNS56377P7WL77HCMHHEWMMJ2TTQYCEOOWEC7X7N6P5PEIAHK`](https://stellar.expert/explorer/testnet/contract/CB7TTIXHNS56377P7WL77HCMHHEWMMJ2TTQYCEOOWEC7X7N6P5PEIAHK) |
 
-| Flow (v3 contracts, zero-knowledge proofs, 2026-12-17) | Transaction |
+| Flow (release v4 / v0.4.2, zero-knowledge proofs, 2026-12-17) | Transaction |
 |---|---|
-| Buy: hosted Teller releases on a zero-knowledge credit proof | [`21c5651d…dbbe`](https://stellar.expert/explorer/testnet/tx/21c5651dfa05d6682a6e7c11e664a2f1025bdb9cd4779622c846f05f6f91dbbe) |
-| Payer protection: the buyer's debit proof (`claim_paid`) | [`765ed298…a4c2`](https://stellar.expert/explorer/testnet/tx/765ed29887e2d24a3877247f9368d8210baad7d04757054a5347407c27e2a4c2) |
-| Sell: the desk's debit proof (`claim_paid`) | [`6bb06c88…191a`](https://stellar.expert/explorer/testnet/tx/6bb06c881bc5ee10eb331f149804a930e5ab7e05f0af48f457b17f8e6843191a) |
-| Sell: the seller's own credit proof releases | [`220f2b33…570c`](https://stellar.expert/explorer/testnet/tx/220f2b33b9d92698a105bd23fb89a82a1d7466ba5b741a68954198936a8b570c) |
-| A new passkey merchant releases by proving in their browser | [`587121f9…d6ca`](https://stellar.expert/explorer/testnet/tx/587121f9f11244e887af1578b0f42ee768c1a2d78a7be4ce55acbe0331b5d6ca) |
-| Dispute ruled by the arbiter (session-ID check) | [`6943c41e…e7c9`](https://stellar.expert/explorer/testnet/tx/6943c41ef956faded068c82838236322c46e021423adc5a8dc5bea68e8b6e7c9) |
-| Late credit closes a dispute (no arbiter fee) | [`3dc18c55…4d5b`](https://stellar.expert/explorer/testnet/tx/3dc18c55695271998f57d3bf1dbf72c50890b62b8eb5224875811b926c884d5b) |
-| Second app: match fund settles on a proof | [`d1cb5b07…872d`](https://stellar.expert/explorer/testnet/tx/d1cb5b070c0a289200590a2c49b2c960a6ed031417830dcec9282556b5e6872d) |
+| Buy: hosted Teller releases on a zero-knowledge credit proof | [`63727d71…0a3b`](https://stellar.expert/explorer/testnet/tx/63727d71f8f17c738bbac2f87dafa77c1eaa53d7bfd05e54cbb050e30d610a3b) |
+| Staking tier: deal over the Starter cap refused (#38), accepted after staking, released by proof | [`7f3ab289…c790`](https://stellar.expert/explorer/testnet/tx/7f3ab2896d7cdcc6e67eefb91f98a7654ebcbe7e6cc3802d69d147613ce5c790) |
+| Sell: the desk's debit proof (`claim_paid`) | [`1432158d…0629`](https://stellar.expert/explorer/testnet/tx/1432158db24b468d9be770a92fbfa89fea2c4e06f01c6c579c17e85d206f0629) |
+| Sell: the seller's own credit proof releases | [`9c31b0e3…6b64`](https://stellar.expert/explorer/testnet/tx/9c31b0e366c6fca7b10fd7fd84ab6b4f0e0c3a955e093534959a4dea31ed6b64) |
+| A new passkey merchant releases by proving in their browser | [`8d78a1c5…9117`](https://stellar.expert/explorer/testnet/tx/8d78a1c5ae1d11f0c334e071df6748ae49b351c693168f49a76f55759f079117) |
+| Dispute ruled by the arbiter (session-ID check) | [`7b0f94ed…3fba`](https://stellar.expert/explorer/testnet/tx/7b0f94edc6bdfedbb3ff0e46776683c41d5dbcab3c94e05569a15ea4ed8a3fba) |
+| Late credit closes a dispute (no arbiter fee) | [`ef90f893…644d`](https://stellar.expert/explorer/testnet/tx/ef90f893ac9dabee24ff5ad7121342fc504bebf01d941608d5c85dce3ff0644d) |
+| Second app: match fund settles on a proof | [`b2b8e0b4…49a4`](https://stellar.expert/explorer/testnet/tx/b2b8e0b4a14074121d04ff08ac2abf20ad81d81a5a2fc7561e837c8f6b5549a4) |
+| Admin change needs two of three governance signers | [`a1a02eb3…0d58`](https://stellar.expert/explorer/testnet/tx/a1a02eb3bec653a1f5a01402b594c2f9594fccb7d189f62c995c3182cf0e0d58) |
 | History: First TestBank proof verified on-chain (Gate 1, non-hiding v1 verifier) | [`91fce226…2500`](https://stellar.expert/explorer/testnet/tx/91fce226a713ac61bda6a5ab0ba913cbf909830f0c259c43ed370a2522332500) |
 | History: Default release after the Classic window (escrow v2) | [`5862b02e…4e43`](https://stellar.expert/explorer/testnet/tx/5862b02e3542f92cf60919daa8916aebf2c13f8653651216f7207c3db81a4e43) |
 | **Real-bank proof** | **not yet:** waits on the owner's Gate 0 check of a real GTBank/Opay alert |
@@ -181,9 +190,8 @@ More in [docs/EVIDENCE.md](docs/EVIDENCE.md).
 ## Threat model
 
 37 attacks, each with the tests that defend it, are listed in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
-- **36 are tested:** removing the defence fails a named test.
+- **All 37 are tested:** removing the defence fails a named test. T13's multisig is also shown on-chain (one signature refused, two accepted).
 - **T20:** proving is local and the proofs are zero-knowledge (`UltraKeccakZKFlavor`, D-028), so the chain learns only the public outputs. The upstream ZK verifier code is unaudited (below).
-- **T13's multisig admin** is a mainnet item.
 
 Highlights:
 
@@ -210,8 +218,9 @@ Security review: [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md) covers:
 | Circuit | 204,043 UltraHonk gates (header-only, RSA-2048) |
 | Native proof (Teller, `bb` 6.1) | 1.4–2.2 s on an M-series Mac; 2.9–4.9 s on the Railway container |
 | Browser proof (bb.js 6.1, 8 threads, Chromium) | 15.1 s for the first proof (downloads included), 6.0 s after |
-| On-chain `release_with_proof` | 82.3M CPU instructions (20.6% of the 400M tx limit); 0.18–0.47 XLM fee |
-| Alert → USDC released (hosted desk) | 9–12 s |
+| On-chain `release_with_proof` | 82.3M CPU instructions (20.6% of the 400M tx limit); 0.19–0.49 XLM fee |
+| Browser peak memory while proving (Chromium, production site) | renderer 196 MB idle → 658–689 MB; whole browser ~0.5 GB → 0.93–0.96 GB |
+| Alert → USDC released (hosted desk) | 9–15 s |
 
 ## Bank support
 
@@ -244,11 +253,11 @@ Anyone can check their own bank locally with `nfa template test` ([docs/ADD_A_BA
 - **TestBank** is fictional. Its signing key is a public test key (D-006): anyone can sign TestBank alerts, and that's the point of a test bank.
 - **KYC is a labelled MOCK** (`KYC_PROVIDER=mock`): a typed name, stored once. The Didit path (`KYC_PROVIDER=didit`) refuses until a Didit key is configured.
 - **The demo desk** holds its merchant and Teller keys on the server, because it's a hosted demo of a fictional bank account. A real merchant runs Teller on their own machine with only the scoped teller key.
-- **The faucet** buys testnet USDC on the testnet DEX (D-011).
+- **The faucet** buys testnet USDC on the testnet DEX (D-011). Testnet EURC can't be bought there, so the desk's EURC ad opens only once EURC from Circle's faucet is sent to it.
 - **The demo arbiter** is a key the API holds; a real deployment recruits independent arbiters.
 
 **Limits:**
-- The registry is trusted but transparent: timelocked additions, events, immediate revoke. Its admin is a single testnet key; multisig is a mainnet item ([docs/MAINNET.md](docs/MAINNET.md)).
+- The registry is trusted but transparent: timelocked additions, events, immediate revoke, and a 2-of-3 multisig admin. On testnet the three signer keys are held by one person; on mainnet they belong to three different people ([docs/MAINNET.md](docs/MAINNET.md)).
 - Auto-release needs email alerts.
 - Bank templates need upkeep when banks change their emails.
 - Disputes involve a human arbiter.
@@ -258,8 +267,9 @@ Anyone can check their own bank locally with `nfa template test` ([docs/ADD_A_BA
 **Not done yet:**
 - **A real-bank template and proof.** Waits on the owner's Gate 0 check.
 - **Telegram live run.** The chat is unit-tested; the live bot needs the owner's bot token, and its Claude replies need an Anthropic key.
-- **Three Scout fixes not yet live.** They are in source but not on testnet until the next contract release ([SECURITY_REVIEW](docs/SECURITY_REVIEW.md)).
-- **Remaining features:** EURC/USDT0, staking tiers, CCTP deposits, WhatsApp, and the Registry verified-source badge.
+- **USDT0:** Tether has no testnet deployment on Stellar, so it isn't offered (we don't fake one).
+- **Build provenance badge:** the release workflow attests the wasm with GitHub artifact attestations, which GitHub offers only for public repositories. Until the repo is public, `scripts/verify-wasm.sh` is the check.
+- **Live runs needing owner credentials:** WhatsApp (Meta Cloud API), Gmail (OAuth client), a CCTP burn (a Sepolia key with test USDC), and testnet EURC for the desk's EURC ad (Circle faucet).
 - **Pidgin strings** are written but await review by a native speaker (the owner).
 
 Progress is tracked in [PROGRESS.md](PROGRESS.md).

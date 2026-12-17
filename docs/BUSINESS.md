@@ -24,7 +24,7 @@ Today a merchant defends against this by hand. They open their banking app, wait
 | Today | With NFA |
 |---|---|
 | Release after reading a screenshot or SMS | Release only on a proof of the bank's own DKIM-signed email. A screenshot can't even be submitted (T1–T3). |
-| Check every credit by hand, and stay awake to do it | Teller proves the alert on the merchant's own machine and releases automatically. Measured **8.5 s** from alert to release on the hosted desk ([BENCHMARKS](BENCHMARKS.md)). |
+| Check every credit by hand, and stay awake to do it | Teller proves the alert on the merchant's own machine and releases automatically. Measured **9–12 s** from alert to release on the hosted desk with zero-knowledge proofs ([BENCHMARKS](BENCHMARKS.md)). |
 | A buyer self-transfers the exact amount and shows a real alert | The proof must show the merchant's own inbox (salted `To:` hash) and account digits (T30). |
 | "I've paid": the merchant's word against the buyer's | A debit proof, a default timer, a bonded dispute and a session-ID check for the arbiter (T14–T18). |
 | Reputation is screenshots of past trades | Every release has a public proof receipt (web and PDF) and on-chain counts of verified trades. |
@@ -35,7 +35,7 @@ Today a merchant defends against this by hand. They open their banking app, wait
 
 | Item | Measured | Who bears it today |
 |---|---|---|
-| `release_with_proof` network fee | 0.18 to 0.47 XLM on testnet with zero-knowledge proofs ([tx 220f2b33](https://stellar.expert/explorer/testnet/tx/220f2b33b9d92698a105bd23fb89a82a1d7466ba5b741a68954198936a8b570c), [tx 21c5651d](https://stellar.expert/explorer/testnet/tx/21c5651dfa05d6682a6e7c11e664a2f1025bdb9cd4779622c846f05f6f91dbbe)) | The relayer (sponsored fees) |
+| `release_with_proof` network fee | 0.18 to 0.49 XLM on testnet with zero-knowledge proofs ([tx 63727d71](https://stellar.expert/explorer/testnet/tx/63727d71f8f17c738bbac2f87dafa77c1eaa53d7bfd05e54cbb050e30d610a3b), release v4; [tx 220f2b33](https://stellar.expert/explorer/testnet/tx/220f2b33b9d92698a105bd23fb89a82a1d7466ba5b741a68954198936a8b570c), [tx 21c5651d](https://stellar.expert/explorer/testnet/tx/21c5651dfa05d6682a6e7c11e664a2f1025bdb9cd4779622c846f05f6f91dbbe)) | The relayer (sponsored fees) |
 | `take_ad`, mostly rent for the deal's storage | 1.12 to 1.18 XLM ([BENCHMARKS](BENCHMARKS.md)) | The relayer |
 | Proving | Free: native `bb` takes about 4 to 6 s on the merchant's machine, or about 14 s in a browser | The merchant's own hardware |
 | Arbiter time | Only for disputes | The loser's bond pays the arbiter fee |

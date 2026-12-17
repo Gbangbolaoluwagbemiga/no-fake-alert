@@ -8,20 +8,73 @@ Current ids are in [`deployments/testnet.json`](../deployments/testnet.json).
 
 | Contract | Id |
 |---|---|
-| nfa_verifier | `CCFQVQL6U3DLBD5U6TVIJQ3T4GOUVQB4UM57BGSETTSMLWIM4C3HYU2E` (v2, zero-knowledge UltraHonk, since 2026-12-17 08:40; D-028) |
+| nfa_verifier | `CADD6P54E7J6EUXZKF3MCWZZB5ZH7ZXPS6W252SHMOEZFM6U5RBFEHLD` (release v0.4.2, since 2026-12-17 13:09; zero-knowledge UltraHonk) |
+| nfa_registry | `CCAGVCWZSVJK7HBS7GTKBGEYH22ZTA7TPUHIDMR76KPRQGW4AVCSQZVF` (release v0.4.2) |
+| nfa_escrow | `CCNJTA6N7TOYG2BHY72F2DBQZKJZLIMTUHMULSLTS66JBQ7ZPVYFW3Q6` (release v0.4.2: staking tiers, EURC) |
+| nfa_arbitration | `CAZJPYNKPPNJUBDRY6NQQQDJNP6H5QROMOHCE6CSJZS73C4GEMDIVAS2` (release v0.4.2) |
+| nfa_match_fund | `CB7TTIXHNS56377P7WL77HCMHHEWMMJ2TTQYCEOOWEC7X7N6P5PEIAHK` (release v0.4.2) |
+| Admin of verifier, registry, escrow and arbitration | `GAVA6PZ2SVXDECRSVCGZ6FUHYTABB3X6HMLUCUIW2DIGSVCDAPFIK6MQ`: a 2-of-3 multisig account (master key weight 0) |
+| EURC (Circle testnet, SAC) | `CCUUDM434BMZMYWYDITHFXHDMIVTGGD6T2I5UKNX5BSLXLW7HVR4MCGZ` (issuer `GB3Q6QDZ…NM2ZTVO`, home domain circle.com) |
+| nfa_verifier v2 (retired 2026-12-17 13:09) | `CCFQVQL6U3DLBD5U6TVIJQ3T4GOUVQB4UM57BGSETTSMLWIM4C3HYU2E`: the "Zero-knowledge release (v3)" section below ran here |
+| nfa_registry (retired) | `CDLIJBI3NTT3WIT54ZUHAWQSZ5OIN2RDHPR4MWGBD4WKDF3J4TS3H6Y6` |
+| nfa_escrow v3 (retired) | `CBRCERVBEHC4V4CFGBJYVFMH2Q6TZBVWWKOR24T4AEMFADGEREH5OQPW` |
+| nfa_arbitration v3 (retired) | `CC47L66BQTYDMFKE66PLWHRPYMRRQ3DAQLYAB3UG6R6LPP37MWBTPPIG` |
+| nfa_match_fund v2 (retired) | `CB5OAAB6BSWUC67FHK4W6LP7V6HPMNRZAMUJWNVQRJDWJIDQT55SGBJA` |
 | nfa_verifier v1 (retired) | `CDQKPXRZM5H6NMRNN5WBJM3S5RBREXCNK2ZDHGCPXH3LYRWB5IFCWHH3`: non-hiding UltraHonk (D-001); every proof transaction below dated before 2026-12-17 08:40 was verified here |
-| nfa_registry | `CDLIJBI3NTT3WIT54ZUHAWQSZ5OIN2RDHPR4MWGBD4WKDF3J4TS3H6Y6` (unchanged; its changelog carries both TestBank key hashes) |
-| nfa_escrow | `CBRCERVBEHC4V4CFGBJYVFMH2Q6TZBVWWKOR24T4AEMFADGEREH5OQPW` (v3, since 2026-12-17 08:40; D-028) |
 | nfa_escrow v2 (retired) | `CCXL6WXFEYJA7MQVHLN7CUKN2VGVDQLRUKHNPX3KTGN5VIMUTRCBB4DD`: deals from 2026-12-16 13:20 to 2026-12-17 08:40 (D-024) |
 | nfa_escrow v1 (retired) | `CAKEY2ZZKY4QSKKMJJF6SWMWZJDXAL4MVPKO4WI35RZ3ZFQRZRGFKWBH`: the deals and transactions below dated before 13:20 on 2026-12-16 ran here |
-| nfa_arbitration | `CC47L66BQTYDMFKE66PLWHRPYMRRQ3DAQLYAB3UG6R6LPP37MWBTPPIG` (v3: `transfer_admin` needs both admins, SECURITY_REVIEW §1) |
 | nfa_arbitration v2 (retired) | `CDGXE6U4BFKFLLN5STE3M3MIIKLIPPAGJ5T6OU7M2VUJFIOYMX2W7KLU` |
 | nfa_arbitration v1 (retired) | `CCUVSGXDMQADJP7XUPXOBH6A7BOXBJPD6VBBRWQ5UV6X5YMZWYMTRSZF` |
-| nfa_match_fund | `CB5OAAB6BSWUC67FHK4W6LP7V6HPMNRZAMUJWNVQRJDWJIDQT55SGBJA` (v2; rounds once, typed `NotConfigured`) |
 | nfa_match_fund v1 (retired) | `CANE6EGYGAN6Q5E2SREZNRJX73JSB4HXJ5AKP3LFJAZYGHPCJJNEH2SO` |
 | USDC (Circle testnet, SAC) | `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` |
 
 Superseded: escrow `CCT2KGSONA7UW7EEAK53B3P32TVKJGPC7WMB57ICEUSECJ235R34OAYX` and its arbitration `CDYG4K2GX6TUV2KJSTUMTBICAN23AFRONR6EHRBZ6KNSJMGLITXUERWH` had the PRNG footprint bug (D-014). Its test funds were withdrawn ([`34991b7a…`](https://stellar.expert/explorer/testnet/tx/34991b7af90f768868909963e6eea0815d981d38c4f469937545eab4f1fd066f), [`9ddfd5b3…`](https://stellar.expert/explorer/testnet/tx/9ddfd5b38cf9d287c9e6eac8bd4cbfaf1904be68b4f1e04a3ba7f978c5e26d06)) and the verifier stopped accepting it as a consumer ([`108019be…`](https://stellar.expert/explorer/testnet/tx/108019beabf66b273db492c35593004648a5acd5600690880de5387e51ecc62c)).
+
+## Release v4 (v0.4.2, 2026-12-17; D-029)
+
+Deployed by `scripts/deploy-release.sh v0.4.2` from the wasm files the GitHub release workflow built (the SHA256SUMS were checked before deploying). Every transaction can be opened on stellar.expert; the events listed are what the API indexer stored for them.
+
+The activated verification keys and bank key, as read back with `circuit --circuit_id` and the `key_added` event: `tb_credit` vk SHA-256 `fff96c9c5ba26b25dbb6e82545b4dcf25b0deb16817451b73b04bdd44bdaf881`, `tb_debit` vk SHA-256 `6de6aa3a8cb8d93afdb7af6b3e14d041f3bb2cb06ebdbfe754b5b33c6be19e64`, TestBank key_hash `06e8886c94684f8a46412ec203329e57aaa079b3e17b41ac35981ea66175770d`.
+
+| Step | Tx |
+|---|---|
+| **Release v0.4.2 (D-029).** Built in GitHub Actions; `scripts/verify-wasm.sh v0.4.2` rebuilds the tag locally and gets the same SHA-256 for all five on-chain contracts (verifier `5d26fced…`, registry `a3d1baee…`, escrow `179030d4…`, arbitration `059eaac6…`, match fund `38828675…`) | — |
+| Verifier deployed (after its wasm upload) | [`5786ad2d…`](https://stellar.expert/explorer/testnet/tx/5786ad2d22eb1840705d1b7c7e6dee5a6b1a465c682858debd475b9fc36bf7d2) |
+| Circuit `tb_credit` proposed (timelocked) | [`6ec52125…`](https://stellar.expert/explorer/testnet/tx/6ec52125ab02a981f4a560909d6049bf2eab44a8e5c6cbe439853d55e16ecd1b) |
+| Circuit `tb_debit` proposed (timelocked) | [`3a17d0c4…`](https://stellar.expert/explorer/testnet/tx/3a17d0c414e07a503b7349ef34a0c6bbf428137f96149eacd490a9c251a7c56d) |
+| Registry, escrow and arbitration deployed (three `CreateContractV2` transactions) | [`113885e2…`](https://stellar.expert/explorer/testnet/tx/113885e2cad84e27903dce0d238b370ff1e8d72165aaaa9fb9df28b81c957c4f) [`8fd41003…`](https://stellar.expert/explorer/testnet/tx/8fd41003524ad97fe4dcefac6acced681b6a540e736880caec4de31f5ad8bcd1) [`7fae68a2…`](https://stellar.expert/explorer/testnet/tx/7fae68a23b237373ce8bc3461e1d70054040389834993a2da8e53ffd4d837b49) |
+| Escrow config set (staking tiers Starter 0→25, Verified 20→100, Pro 100→1,000; assets USDC and EURC) | [`b1324d3c…`](https://stellar.expert/explorer/testnet/tx/b1324d3cd74e15e8fdcebc3748bfcccc188037c89580d7008afcf0fd3cfc925d) |
+| Verifier consumer list: escrow allowed (`consumer_set allowed=true`), then the previous escrow disallowed (`allowed=false`) | [`767a30f3…`](https://stellar.expert/explorer/testnet/tx/767a30f3a18b7c71c17fefcc5c83951f8bef32d831032a3d50552635eaf21700) [`79253f17…`](https://stellar.expert/explorer/testnet/tx/79253f1794fa6f9a6b046c391cae986a9f5e18f5ac6947fb0b47c48f61ad2483) |
+| Demo arbiter registered | [`41a413d4…`](https://stellar.expert/explorer/testnet/tx/41a413d4143431a99dc2c7bd9a07449a2a710737d4abc1db63c055a9511f71ea) |
+| TestBank key proposed (timelocked) | [`56afcff6…`](https://stellar.expert/explorer/testnet/tx/56afcff63490141a6565dd56c52d7cacf17a3736535ef8b7ea95ab321e852786) |
+| Match fund deployed, then allowed to consume alerts | [`f0ead3f6…`](https://stellar.expert/explorer/testnet/tx/f0ead3f6da5530b460f182466bdeb1d251e779e412b64498fe717cbdb85c5158) [`c5dd71aa…`](https://stellar.expert/explorer/testnet/tx/c5dd71aaa5895a0eeda0d7030a28e79cbf069157771fb7cb6528ddbff2f76c16) |
+| `tb_credit` activated after the timelock as `UltraHonkKeccakZk` | [`b0555c8c…`](https://stellar.expert/explorer/testnet/tx/b0555c8cde67b2225bac2086164a995ee8206fe839b396793ee491a2898b8f40) |
+| `tb_debit` activated as `UltraHonkKeccakZk` | [`71a373b0…`](https://stellar.expert/explorer/testnet/tx/71a373b0e7f1cfe0fcc43850b447ae47efaf1cc621498a7db1307b9ccdfe6c7d) |
+| TestBank key activated | [`0cada09a…`](https://stellar.expert/explorer/testnet/tx/0cada09ad2dbca6557863698d7bf0d0bd683ebdf94a6171d44b9df71d7cf535e) |
+| **Staking tiers on-chain** (`pnpm --filter @nofakealert/scripts e2e:testnet`): ad at Starter (5 reserve); a 31.25 USDC `take_ad` is refused with `AboveTierLimit` (#38) in simulation; the merchant stakes 15 more | [`ca7dea32…`](https://stellar.expert/explorer/testnet/tx/ca7dea32a9db908b363d7f58bb7fb85624e75f505d8b4dd6f5b99dee87e03e09) |
+| …now Verified (cap 100): the deal opens | [`34da59d8…`](https://stellar.expert/explorer/testnet/tx/34da59d8a99f7a7f951b81898adf93066699a1ff7ca967d25e7fef24ddf052c4) |
+| …and a zero-knowledge credit proof releases 31.25 USDC, 14 s after the alert was signed | [`7f3ab289…`](https://stellar.expert/explorer/testnet/tx/7f3ab2896d7cdcc6e67eefb91f98a7654ebcbe7e6cc3802d69d147613ce5c790) |
+| **2-of-3 governance (T13).** Governance account created: master weight 0, three signers of weight 1, thresholds 2/2/2 | [`d80531c4…`](https://stellar.expert/explorer/testnet/tx/d80531c4e75b90f8a492e02e2a65e39fa613a7065fb785267a1459e53ebf9ed4) |
+| Registry admin → governance (old and new admin both sign) | [`20981bb5…`](https://stellar.expert/explorer/testnet/tx/20981bb59cc22821361e3e2bf8a7f0362f02fe407d4965b5c80b220e4ae32c68) |
+| Verifier admin → governance | [`2ac0489b…`](https://stellar.expert/explorer/testnet/tx/2ac0489b79a2bae2400398345c6c51d43a75cf33f60751fbd55c585d23fb53da) |
+| Arbitration admin → governance | [`14338e8e…`](https://stellar.expert/explorer/testnet/tx/14338e8e4d2bee1922fba3ac7d2e48576d8bd30192d8dd165f11ec3082f3fe31) |
+| Escrow admin → governance (`set_config`) | [`b9df00b6…`](https://stellar.expert/explorer/testnet/tx/b9df00b6cab2e51e68fb46e477014f82833831edfe7506c873e1a5a59e04a858) |
+| An admin call signed by one governance signer is refused (`Error(Auth, InvalidAction)`, simulation); the same call with signers 1 and 3 is accepted | [`a1a02eb3…`](https://stellar.expert/explorer/testnet/tx/a1a02eb3bec653a1f5a01402b594c2f9594fccb7d189f62c995c3182cf0e0d58) |
+| **Production Playwright run, 2026-12-17 13:24–13:38** (20 of 20 tests passed against https://no-fake-alert.vercel.app; agent discovery passed on a rerun after skill.md was redeployed with the v4 ids). Buy flow: deal 1 opened | [`2d72680b…`](https://stellar.expert/explorer/testnet/tx/2d72680b6528bb66bd92806fc6fcaa3979fb49c6427d56a81dc0fc73548d6bea) |
+| …released by a zero-knowledge credit proof | [`63727d71…`](https://stellar.expert/explorer/testnet/tx/63727d71f8f17c738bbac2f87dafa77c1eaa53d7bfd05e54cbb050e30d610a3b) |
+| **Passkey buyer:** deal 4 (smart-wallet payer, fees sponsored) released by the desk's credit proof | [`551fde3f…`](https://stellar.expert/explorer/testnet/tx/551fde3fc09c00de8585b74458a9bf394e91ed9ffba79a008996516768f425e1) |
+| **Merchant onboarding:** deal 3 on a new passkey merchant's ad, released by a proof made in that merchant's browser | [`8d78a1c5…`](https://stellar.expert/explorer/testnet/tx/8d78a1c5ae1d11f0c334e071df6748ae49b351c693168f49a76f55759f079117) |
+| **Sell flow:** deal 5, the passkey seller's USDC locked; the desk proves its debit → `PaidClaimed` | [`1432158d…`](https://stellar.expert/explorer/testnet/tx/1432158db24b468d9be770a92fbfa89fea2c4e06f01c6c579c17e85d206f0629) |
+| …the seller's own credit alert releases | [`9c31b0e3…`](https://stellar.expert/explorer/testnet/tx/9c31b0e366c6fca7b10fd7fd84ab6b4f0e0c3a955e093534959a4dea31ed6b64) |
+| **Dispute (T15/T17/T25):** deal 2 debit proof → `PaidClaimed` | [`b51527be…`](https://stellar.expert/explorer/testnet/tx/b51527be5c3d865fd3813be49513af417e2ed09abb7877bab15e143b2123ef3d) |
+| …Teller auto-flags with a bond from the reserve | [`06ce1777…`](https://stellar.expert/explorer/testnet/tx/06ce17774a6eec111091f6ec309cfefbefce58881c61e251ae5b6019a90c9a6b) |
+| …payer matches the bond, arbiter assigned | [`83052ac5…`](https://stellar.expert/explorer/testnet/tx/83052ac5d4566956fc67ed5e9d3f74f5b657fff1b0ff3d7c892988d153884ebe) |
+| …evidence hash submitted | [`5110416f…`](https://stellar.expert/explorer/testnet/tx/5110416f2b3b26055c13de3b71aa9bf994f07ed521118da2481a9ad32a496e77) |
+| …arbiter rules (session-ID check) | [`7b0f94ed…`](https://stellar.expert/explorer/testnet/tx/7b0f94edc6bdfedbb3ff0e46776683c41d5dbcab3c94e05569a15ea4ed8a3fba) |
+| **Late credit (T29/T37):** deal 6 auto-flagged | [`8f7dd03f…`](https://stellar.expert/explorer/testnet/tx/8f7dd03f9a7f49f7e03f04023aa00a5d418dac4a62068b88084217c8685244be) |
+| …a late genuine credit releases, refunds bonds and closes the dispute (`late_credit`, `dispute_closed`) | [`ef90f893…`](https://stellar.expert/explorer/testnet/tx/ef90f893ac9dabee24ff5ad7121342fc504bebf01d941608d5c85dce3ff0644d) |
+| **Match fund:** passkey donor pledges | [`8723e360…`](https://stellar.expert/explorer/testnet/tx/8723e360392079fa75f238e2fd168c63880831de1970d848abab26c903698806) |
+| …the school's proven credit alert unlocks matched USDC | [`b2b8e0b4…`](https://stellar.expert/explorer/testnet/tx/b2b8e0b4a14074121d04ff08ac2abf20ad81d81a5a2fc7561e837c8f6b5549a4) |
 
 ## Zero-knowledge release (v3, 2026-12-17; D-028)
 

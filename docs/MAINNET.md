@@ -6,7 +6,7 @@ No Fake Alert runs on Stellar **testnet** today. This is what changes before rea
 
 | Today (testnet) | Mainnet |
 |---|---|
-| One deployer key (`nfa-deployer`) is admin of the registry, verifier, escrow and arbitration | A multisig admin per contract: a Stellar account with signer weights (e.g. 3-of-5 across separate people and devices) or a smart-account policy. `transfer_admin` (registry, verifier, arbitration) and the escrow's `set_config` admin field hand control over |
+| On testnet the admin of the registry, verifier, escrow and arbitration is a 2-of-3 multisig account (`GAVA6PZ2…K6MQ`, D-029), but one person holds all three signer keys | The same mechanism with signers who are separate people on separate devices: a Stellar account with signer weights (e.g. 3-of-5 across separate people and devices) or a smart-account policy. `transfer_admin` (registry, verifier, arbitration) and the escrow's `set_config` admin field hand control over |
 | Registry and verifier timelocks: 300 s | 48 h (constructor argument `timelock_secs`), so every new bank key or circuit is visible on `/banks` two days before it can be used |
 | Windows shortened for demos (D-020) | `window_teller` 2 h, `window_classic` 4 h, `auto_flag_after` 30 min, `escalate_after` 24 h |
 

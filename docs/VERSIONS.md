@@ -13,7 +13,7 @@ Every version here was checked against a source, not guessed. When you change on
 
 | Tool | Version | Source / why |
 |---|---|---|
-| Rust | stable (1.97.1 locally); MSRV 1.92 (verifier crate) | verifier crate `rust-version` |
+| Rust | **1.97.1, pinned for release builds** (local and `release-contracts.yml`); MSRV 1.92 (verifier crate) | verifier crate `rust-version`. The pin makes the wasm reproducible: a local rebuild of v0.4.2 matches the CI hashes (`scripts/verify-wasm.sh`) |
 | Wasm target | `wasm32v1-none` | Stellar docs |
 | soroban-sdk | 30.0.0 | software-versions page |
 | stellar-cli | 30.0.1 | software-versions page; also the verifier's CI version |
@@ -41,6 +41,10 @@ Every version here was checked against a source, not guessed. When you change on
 | @noir-lang/noir_js | 1.0.0 | must equal nargo |
 | mailauth | 8.x | independent DKIM signing/verification for TESTBANK and as a test oracle |
 | @stellar/stellar-sdk | 17.x | |
+| viem | 2.58.14 (scripts only) | the EVM side of `scripts/cctp-deposit.ts` (approve + `depositForBurnWithHook` on Ethereum/Base Sepolia) |
+| Circle CCTP V2 (testnet) | Stellar domain 27; CctpForwarder `CA66Q2WF…4VSZ`; EVM TokenMessengerV2 `0x8FE6B999…2DAA`; Iris sandbox | Circle's developer docs for CCTP on Stellar, constants in `packages/sdk/src/cctp.ts` |
+| Circle EURC (testnet) | SAC `CCUUDM43…MCGZ`, issuer `GB3Q6QDZ…NM2ZTVO` (home domain circle.com) | `stellar.toml` of circle.com; no testnet DEX liquidity (D-029) |
+| GitHub Actions for releases | `actions/attest-build-provenance@v2`, stellar-cli 30.0.1 | `.github/workflows/release-contracts.yml`; attestations need a public repo |
 
 ## Install
 

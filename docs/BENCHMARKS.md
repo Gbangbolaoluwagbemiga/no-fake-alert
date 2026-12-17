@@ -23,7 +23,18 @@ The "non-ZK" column is the previous toolchain (bb 0.87.0, nargo 1.0.0-beta.9, D-
 | Proof size | 9,536 bytes | 14,592 bytes | |
 | Verification key | 1,888 bytes | 1,760 bytes | |
 
-Peak browser memory: not measured yet.
+Peak browser memory while proving (2026-12-17, `node apps/web/scripts/bench-memory.mjs`): headless
+Chromium against https://no-fake-alert.vercel.app/testbank, sampling the resident memory (RSS) of the
+whole browser process tree every 100 ms through a full "Generate proof". Three runs:
+
+| | Idle (page loaded) | Peak while proving |
+|---|---|---|
+| Renderer process (the tab and its Web Worker) | 196 MB | 658–689 MB |
+| Whole browser (all processes) | ~500 MB | 931–958 MB |
+
+Proving took 14–19 s in these runs (cold cache each time). So a phone needs roughly 0.7 GB free for
+the tab; that is why Teller (native `bb`, 430 MB peak) is the default prover for merchants, and the
+buyer's debit proof in the browser is optional.
 
 ## On-chain verification (Soroban)
 
@@ -40,12 +51,15 @@ The testnet limits were read with `stellar network settings --network testnet` (
 
 | Transaction | Fee charged | Tx |
 |---|---|---|
+| `release_with_proof`, zero-knowledge proof (release v4, hosted desk) | 4,933,521 stroops (0.493 XLM) | [`63727d71…0a3b`](https://stellar.expert/explorer/testnet/tx/63727d71f8f17c738bbac2f87dafa77c1eaa53d7bfd05e54cbb050e30d610a3b) |
+| `release_with_proof`, the seller's credit proof (release v4, sell deal) | 1,920,985 stroops (0.192 XLM) | [`9c31b0e3…6b64`](https://stellar.expert/explorer/testnet/tx/9c31b0e366c6fca7b10fd7fd84ab6b4f0e0c3a955e093534959a4dea31ed6b64) |
+| `take_ad` with the staking-tier check (release v4) | 11,637,756 stroops (1.164 XLM) | [`34da59d8…52c4`](https://stellar.expert/explorer/testnet/tx/34da59d8a99f7a7f951b81898adf93066699a1ff7ca967d25e7fef24ddf052c4) |
 | `release_with_proof`, zero-knowledge proof (v3) | 4,738,076 stroops (0.474 XLM) | [`21c5651dfa05d6682a6e7c11e664a2f1025bdb9cd4779622c846f05f6f91dbbe`](https://stellar.expert/explorer/testnet/tx/21c5651dfa05d6682a6e7c11e664a2f1025bdb9cd4779622c846f05f6f91dbbe) |
 | `take_ad` (v3; creates the deal and its persistent entries, so most of the fee is rent) | 11,199,192 stroops (1.120 XLM) | [`a97e2cbba19f380d8c02886d5f4bfa45048717f2e67725c423596967d475f960`](https://stellar.expert/explorer/testnet/tx/a97e2cbba19f380d8c02886d5f4bfa45048717f2e67725c423596967d475f960) |
 | `release_with_proof`, non-ZK proof (v1, history) | 3,565,161 stroops (0.357 XLM) | [`21fb234cde1a2fc02e028ae9553ea132a64268d39969aaf7fc326f69edbecb87`](https://stellar.expert/explorer/testnet/tx/21fb234cde1a2fc02e028ae9553ea132a64268d39969aaf7fc326f69edbecb87) |
 | `take_ad` (v1, history) | 8,378,683 stroops (0.838 XLM) | [`001da315d09bdbc80136cf3a2a597c012472834d7b1a0357402916b54b2b0ac5`](https://stellar.expert/explorer/testnet/tx/001da315d09bdbc80136cf3a2a597c012472834d7b1a0357402916b54b2b0ac5) |
 
-Alert to release on the hosted desk (Railway, native bb), zero-knowledge: **9.2–12.2 s** from the alert arriving to the release submitted, of which witness 1.3–2.2 s and native proving 2.9–4.9 s (v3 deals 0, 2 and 4; `GET /jobs/:id` on the API). Non-ZK it was 8.5 s (deal 8). Alert to release in the scripted E2E, non-ZK: **19 s**, including witness generation (1.4 s), native proving (2.3 s) and two RPC round trips (`pnpm --filter @nofakealert/scripts e2e:testnet`).
+Release v4, scripted E2E (`e2e:testnet`, local native proving): **14 s** from signing the alert to the confirmed release. Alert to release on the hosted desk (Railway, native bb), zero-knowledge: **9.2–12.2 s** from the alert arriving to the release submitted, of which witness 1.3–2.2 s and native proving 2.9–4.9 s (v3 deals 0, 2 and 4; `GET /jobs/:id` on the API). Non-ZK it was 8.5 s (deal 8). Alert to release in the scripted E2E, non-ZK: **19 s**, including witness generation (1.4 s), native proving (2.3 s) and two RPC round trips (`pnpm --filter @nofakealert/scripts e2e:testnet`).
 
 ## Contract sizes (release wasm, `stellar contract build`, v3)
 

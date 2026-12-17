@@ -33,7 +33,7 @@ project itself builds with stable). Run from each contract directory: `cargo +1.
 (D-028), with arbitration `CC47L66B…TPPIG` and match fund `CB5OAAB6…SGBJA`, together with the
 zero-knowledge verifier and escrow v3 (see docs/EVIDENCE.md). The retired arbitration v2 still
 needs only one admin signature, but escrow v3 doesn't call it and its admin (`nfa-deployer`) has
-never called `transfer_admin`.
+never called `transfer_admin`. Release v4 (v0.4.2, D-029) was built from the same source plus staking tiers, so the fixes carry forward to arbitration `CAZJPYNK…VAS2` and match fund `CB7TTIXH…IAHK`.
 
 ## 2. Dependency advisories
 
@@ -103,4 +103,4 @@ point and checks these invariants after each step:
 
 - **Not externally audited.** Mainnet needs an audit (docs/MAINNET.md).
 - **The zero-knowledge verifier code is unaudited.** Proofs are zero-knowledge UltraHonk since release v3 (D-028), verified by `rs-soroban-ultrahonk` `develop` @ `1b40928`. Its ZK flavour (PRs #118–#121) landed after the OpenZeppelin audit of `661db07`. Each circuit records its proof system, so a flaw in the ZK path can be answered by revoking the circuit at once and registering a fixed or different one through the timelock.
-- **Single admin keys on testnet.** Multisig is planned for mainnet.
+- **Admin keys on testnet.** Since release v4 every admin is a 2-of-3 multisig account (D-029); on testnet one person holds the three signer keys. On mainnet they must be different people (MAINNET.md).

@@ -8,7 +8,7 @@ The public list of bank DKIM keys that count. Each entry pins:
 - the recipient-binding method;
 - a validity window (T12).
 
-Testnet: `CDLIJBI3NTT3WIT54ZUHAWQSZ5OIN2RDHPR4MWGBD4WKDF3J4TS3H6Y6`.
+Testnet: `CCAGVCWZSVJK7HBS7GTKBGEYH22ZTA7TPUHIDMR76KPRQGW4AVCSQZVF`.
 
 - `propose_key` → `execute_key` after the timelock (48 h on mainnet, short on testnet: D-020).
 - `revoke_key` takes effect immediately (T13).

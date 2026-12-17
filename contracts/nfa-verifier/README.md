@@ -4,7 +4,7 @@ The adapter between No Fake Alert and the UltraHonk verifier (`ultrahonk_soroban
 It also owns the **global nullifier set**, so one bank email can settle one payment across
 every contract that uses it (T7).
 
-Testnet: `CCFQVQL6U3DLBD5U6TVIJQ3T4GOUVQB4UM57BGSETTSMLWIM4C3HYU2E`.
+Testnet: `CADD6P54E7J6EUXZKF3MCWZZB5ZH7ZXPS6W252SHMOEZFM6U5RBFEHLD`.
 
 - `verify(circuit_id, proof, public_inputs) -> PublicOutputs`:
   - checks the public-input count and range, and the proof length;

@@ -8,7 +8,7 @@ Everything here is live on testnet: https://no-fake-alert.vercel.app. Record at 
 
 1. **Two browser windows:**
    - [/market](https://no-fake-alert.vercel.app/market), signed in with a passkey wallet that already has a little test USDC;
-   - [stellar.expert](https://stellar.expert/explorer/testnet/contract/CBRCERVBEHC4V4CFGBJYVFMH2Q6TZBVWWKOR24T4AEMFADGEREH5OQPW), on the escrow's page.
+   - [stellar.expert](https://stellar.expert/explorer/testnet/contract/CCNJTA6N7TOYG2BHY72F2DBQZKJZLIMTUHMULSLTS66JBQ7ZPVYFW3Q6), on the escrow's page.
 2. **Warm-up run:** do one buy beforehand, so the circuit and the passkey prompt are warm.
 3. **Health check:** `curl https://api-production-01a06e64.up.railway.app/healthz` must show `"desk":{"ready":true`.
 
