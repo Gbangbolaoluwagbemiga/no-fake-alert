@@ -16,15 +16,17 @@ gh release download "$TAG" --repo "$REPO" --pattern '*.wasm' --pattern SHA256SUM
 for c in nfa_registry nfa_verifier nfa_escrow nfa_arbitration nfa_match_fund; do
   # Attestations exist once the repository is public; until then ALLOW_UNATTESTED=1 accepts a
   # release built by the workflow (checked by its SHA256SUMS and the wasm's source_ref meta).
+  STATUS=attested
   if ! gh attestation verify "$DIR/$c.wasm" --repo "$REPO" >/dev/null 2>&1; then
     [[ "${ALLOW_UNATTESTED:-0}" == 1 ]] || { echo "$c.wasm has no attestation (is the repo public?). ALLOW_UNATTESTED=1 to proceed."; exit 1; }
-    echo "warning: $c.wasm is not attested yet"
+    STATUS="NOT attested yet"
   fi
   # The wasm says where it was built from; refuse anything else.
   stellar contract info meta --wasm "$DIR/$c.wasm" | grep -q "source_ref: $TAG" || { echo "$c.wasm is not from $TAG"; exit 1; }
-  echo "$c: $(shasum -a 256 "$DIR/$c.wasm" | cut -c1-64) (attested, $TAG)"
+  echo "$c: $(shasum -a 256 "$DIR/$c.wasm" | cut -c1-64) ($STATUS, built by the release workflow at $TAG)"
 done
 export WASM_DIR=$DIR
-DEPLOY_VERIFIER=1 bash scripts/deploy-testnet.sh
+# RESUME_AFTER_VERIFIER=1 continues a run that already deployed the verifier and proposed its circuits.
+DEPLOY_VERIFIER=$([[ "${RESUME_AFTER_VERIFIER:-0}" == 1 ]] && echo 0 || echo 1) bash scripts/deploy-testnet.sh
 bash scripts/deploy-match-fund.sh
 jq --arg t "$TAG" '.release = $t' deployments/testnet.json > deployments/t.tmp && mv deployments/t.tmp deployments/testnet.json

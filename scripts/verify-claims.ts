@@ -59,8 +59,22 @@ for (const file of docs()) {
 const failures: string[] = [];
 const where = (c: Cite) => `${c.file}:${c.line}`;
 
+/** Retries network errors, 429 and 5xx (Horizon is a shared public service); a 404 is an answer. */
+async function fetchRetrying(url: string, tries = 4): Promise<Response> {
+  for (let i = 1; ; i++) {
+    try {
+      const r = await fetch(url, { signal: AbortSignal.timeout(20_000) });
+      if (r.status !== 429 && r.status < 500) return r;
+      if (i >= tries) return r;
+    } catch (e) {
+      if (i >= tries) throw e;
+    }
+    await new Promise((ok) => setTimeout(ok, 1_000 * 2 ** i));
+  }
+}
+
 async function checkTx(hash: string, cite: Cite) {
-  const r = await fetch(`${HORIZON}/transactions/${hash}`);
+  const r = await fetchRetrying(`${HORIZON}/transactions/${hash}`);
   if (r.status === 404) return failures.push(`tx ${hash.slice(0, 12)}… not found on testnet (${where(cite)}): ${cite.text}`);
   if (!r.ok) return failures.push(`tx ${hash.slice(0, 12)}…: Horizon ${r.status} (${where(cite)})`);
   const t = (await r.json()) as { successful: boolean };

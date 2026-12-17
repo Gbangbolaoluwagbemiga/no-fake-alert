@@ -11,7 +11,8 @@ TAG=${1:?usage: verify-wasm.sh <tag>}
 WORK=$(mktemp -d)
 git worktree add --detach "$WORK/src" "$TAG" >/dev/null
 trap 'git worktree remove --force "$WORK/src" >/dev/null 2>&1 || true' EXIT
-rustup toolchain install 1.97.1 --target wasm32v1-none --profile minimal >/dev/null 2>&1 || true
+rustup toolchain install 1.97.1 --profile minimal >/dev/null
+rustup target add wasm32v1-none --toolchain 1.97.1 >/dev/null
 REPO=$(git remote get-url origin | sed -E 's#.*github.com[:/]##; s#\.git$##')
 (cd "$WORK/src/contracts" && for pkg in nfa-registry nfa-verifier nfa-escrow nfa-arbitration nfa-match-fund; do
   RUSTUP_TOOLCHAIN=1.97.1 stellar contract build --package "$pkg" --out-dir "$WORK/out" \
