@@ -4,6 +4,8 @@ import { retrying, serial, submit } from "./serial";
 
 /** Circle's testnet USDC (D-011). */
 export const USDC = new Asset("USDC", "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5");
+/** Circle's testnet EURC (issuer home domain circle.com). */
+export const EURC = new Asset("EURC", "GB3Q6QDZYTHWT7E5PVS3W7FUT5GVAFC5KSZFFLPU25GO7VTC3NM2ZTVO");
 export const UNIT = 10_000_000n;
 
 export function stellarOps(net: NfaNetwork) {
@@ -55,6 +57,23 @@ export function stellarOps(net: NfaNetwork) {
     async buyUsdc(kp: Keypair, sendXlm: number, minUsdc: number) {
       return classic(kp, [Operation.pathPaymentStrictSend({
         sendAsset: Asset.native(), sendAmount: sendXlm.toFixed(7), destination: kp.publicKey(), destAsset: USDC, destMin: minUsdc.toFixed(7), path: [],
+      })]);
+    },
+    /** Balance of a classic asset in stroops; -1 without a trustline. */
+    async assetBalance(pub: string, asset: Asset): Promise<bigint> {
+      const a = await horizon.loadAccount(pub);
+      const b = a.balances.find((x) => "asset_code" in x && x.asset_code === asset.getCode() && x.asset_issuer === asset.getIssuer());
+      return b ? BigInt(Math.round(Number(b.balance) * 1e7)) : -1n;
+    },
+    async ensureTrustline(kp: Keypair, asset: Asset) {
+      const a = await horizon.loadAccount(kp.publicKey());
+      if (a.balances.some((x) => "asset_code" in x && x.asset_code === asset.getCode() && x.asset_issuer === asset.getIssuer())) return null;
+      return classic(kp, [Operation.changeTrust({ asset })]);
+    },
+    /** Buys a testnet asset on the DEX with XLM (path payment to self). */
+    async buyAsset(kp: Keypair, asset: Asset, sendXlm: number, minOut: number) {
+      return classic(kp, [Operation.pathPaymentStrictSend({
+        sendAsset: Asset.native(), sendAmount: sendXlm.toFixed(7), destination: kp.publicKey(), destAsset: asset, destMin: minOut.toFixed(7), path: [],
       })]);
     },
     /** SAC transfer, which works for G- and C-addresses (passkey smart accounts need no trustline). */

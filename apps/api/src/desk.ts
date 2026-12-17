@@ -9,7 +9,7 @@ import { clients, reader, type AdView, type NfaNetwork } from "@nofakealert/sdk"
 import { Teller, nativeProver, rpcChain, sentHash, watchInbox } from "@nofakealert/teller";
 import type { AppEnv } from "./env";
 import type { Kyc } from "./kyc";
-import { UNIT, type StellarOps } from "./stellar";
+import { EURC, UNIT, type StellarOps } from "./stellar";
 
 /**
  * The hosted demo desk: a TestBank merchant whose Teller runs on this server, so anyone
@@ -31,6 +31,16 @@ export const DESK = {
   bondReserve: 20n * UNIT,
 };
 
+/** The desk's second ad: the same merchant and Teller, selling Circle's testnet EURC. */
+export const DESK_EURC = {
+  rateKobo: 175_000n, // ₦1,750 per EURC
+  minAmount: 1n * UNIT,
+  maxAmount: 25n * UNIT,
+  targetLiquidity: 40n * UNIT,
+  lowLiquidity: 15n * UNIT,
+  bondReserve: 5n * UNIT,
+};
+
 /** Salts derived from the merchant key: stable across restarts, never stored or logged. */
 export function salt(secret: string, label: string) {
   return BigInt("0x" + createHmac("sha256", secret).update(label).digest("hex").slice(0, 32));
@@ -48,7 +58,7 @@ export async function startDesk(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
   const read = reader(net);
   const { escrow } = clients(net, { publicKey: merchant.publicKey(), ...basicNodeSigner(merchant, net.networkPassphrase) });
 
-  const state = { adId: null as number | null, ready: false, error: null as string | null };
+  const state = { adId: null as number | null, eurcAdId: null as number | null, ready: false, error: null as string | null };
   // Hosted demo arbiter (testnet): registered in nfa_arbitration by the admin; rules desk disputes from the arbiter console.
   const arbiter = Keypair.fromRawEd25519Seed(createHmac("sha256", env.DEMO_MERCHANT_SECRET).update("nfa-arbiter").digest());
 
@@ -70,7 +80,75 @@ export async function startDesk(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
   async function findAd(): Promise<AdView | null> {
     const ads = await read.ads();
     // Active or paused: a desk that was stopped (and paused its ad) picks the same ad up again.
-    return ads.reverse().find((a) => a.merchant === merchant.publicKey() && a.teller_signer === tellerKp.publicKey()) ?? null;
+    return ads.reverse().find((a) => a.merchant === merchant.publicKey() && a.teller_signer === tellerKp.publicKey() && a.asset === net.contracts.usdc) ?? null;
+  }
+
+  async function findEurcAd(): Promise<AdView | null> {
+    const ads = await read.ads();
+    return ads.reverse().find((a) => a.merchant === merchant.publicKey() && a.teller_signer === tellerKp.publicKey() && a.asset === net.contracts.eurc) ?? null;
+  }
+
+  /** Keeps enough EURC in the merchant wallet, buying it on the testnet DEX when low. */
+  async function ensureEurc(min: bigint) {
+    await ops.ensureTrustline(merchant, EURC);
+    let bal = await ops.assetBalance(merchant.publicKey(), EURC);
+    if (bal >= min) return bal;
+    const xlm = await ops.xlmBalance(merchant.publicKey());
+    const spend = Math.min(1_000, Math.floor(xlm - 50));
+    if (spend > 10) {
+      await ops.buyAsset(merchant, EURC, spend, 1);
+      bal = await ops.assetBalance(merchant.publicKey(), EURC);
+      log("desk bought testnet EURC on the DEX", { eurc: Number(bal) / 1e7 });
+    }
+    return bal;
+  }
+
+  /**
+   * The EURC ad: optional for the desk's health (the USDC ad is the core demo), so a thin
+   * testnet EURC market only logs and retries instead of failing the desk.
+   */
+  async function bootstrapEurc() {
+    await ensureEurc(DESK_EURC.targetLiquidity + DESK_EURC.bondReserve);
+    let ad = await findEurcAd();
+    if (!ad) {
+      const sent = await ops.submit(merchant.publicKey(), () => escrow.create_ad({
+        merchant: merchant.publicKey(),
+        side: 0,
+        asset: net.contracts.eurc,
+        rate_kobo: DESK_EURC.rateKobo,
+        min_amount: DESK_EURC.minAmount,
+        max_amount: DESK_EURC.maxAmount,
+        recipient: {
+          bank_id: "TESTBANK",
+          email_hash: hex32(commitments.toAddress(DESK.alertAddress, toSalt)),
+          last4: DESK.last4,
+          name_hash: hex32(commitments.name(DESK.name, nameSalt)),
+        },
+        teller_signer: tellerKp.publicKey(),
+      }));
+      log("desk EURC ad created", { tx: sentHash(sent) });
+      ad = await findEurcAd();
+      if (!ad) throw new Error("EURC ad not found after create_ad");
+      const id = ad.id;
+      await ops.submit(merchant.publicKey(), () => escrow.deposit_bond_reserve({ ad_id: id, amount: DESK_EURC.bondReserve }));
+    }
+    const id = ad.id;
+    state.eurcAdId = id;
+    if (!ad.active) await ops.submit(merchant.publicKey(), () => escrow.set_ad_active({ ad_id: id, active: true }));
+    await topUpEurc();
+  }
+
+  async function topUpEurc() {
+    const id = state.eurcAdId;
+    if (id === null) return;
+    const ad = await read.ad(id);
+    if (ad.liquidity >= DESK_EURC.lowLiquidity) return;
+    const want = DESK_EURC.targetLiquidity - ad.liquidity;
+    const bal = await ensureEurc(want);
+    const amount = bal < want ? bal : want;
+    if (amount <= 0n) return;
+    const sent = await ops.submit(merchant.publicKey(), () => escrow.deposit_liquidity({ ad_id: id, amount }));
+    log("desk EURC liquidity topped up", { eurc: Number(amount) / 1e7, tx: sentHash(sent) });
   }
 
   /** Keeps enough USDC in the merchant wallet, buying it on the testnet DEX when low. */
@@ -161,6 +239,11 @@ export async function startDesk(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
     catch (e) { state.error = (e as Error).message.slice(0, 300); log("desk bootstrap failed; retrying in 60s", { error: state.error }); setTimeout(boot, 60_000); }
   };
   await boot();
+  const bootEurc = async () => {
+    try { await bootstrapEurc(); log("desk EURC ad ready", { ad: state.eurcAdId }); }
+    catch (e) { log("desk EURC ad not ready; retrying in 5 min", { error: (e as Error).message.slice(0, 300) }); setTimeout(bootEurc, 5 * 60_000); }
+  };
+  void bootEurc();
   teller.startHeartbeat(() => (state.adId === null ? [] : [state.adId]), env.HEARTBEAT_SECS);
   if (env.INBOX_DIR) {
     watchInbox(env.INBOX_DIR, (eml, file) => log("inbox alert", { file, job: teller.submit(eml) }));
@@ -177,7 +260,7 @@ export async function startDesk(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
     },
   );
   setInterval(() => {
-    refundExpired().then(topUp).catch((e) => log("desk upkeep failed", { error: String(e).slice(0, 200) }));
+    refundExpired().then(topUp).then(topUpEurc).catch((e) => log("desk upkeep failed", { error: String(e).slice(0, 200) }));
   }, 5 * 60_000);
 
   /**
@@ -185,10 +268,11 @@ export async function startDesk(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
    * shutdown; the next start reactivates the same ad.
    */
   async function pause() {
-    const adId = state.adId;
-    if (adId === null) return;
-    const sent = await ops.submit(merchant.publicKey(), () => escrow.set_ad_active({ ad_id: adId, active: false }));
-    log("desk ad paused for shutdown", { ad: state.adId, tx: sentHash(sent) });
+    for (const adId of [state.adId, state.eurcAdId]) {
+      if (adId === null) continue;
+      const sent = await ops.submit(merchant.publicKey(), () => escrow.set_ad_active({ ad_id: adId, active: false }));
+      log("desk ad paused for shutdown", { ad: adId, tx: sentHash(sent) });
+    }
   }
 
   return {

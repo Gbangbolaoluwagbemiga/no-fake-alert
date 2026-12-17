@@ -4,9 +4,9 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, BadgeCheck, Bot, Clock, Loader2, Search, ShieldCheck, Zap } from "lucide-react";
+import { ArrowRight, BadgeCheck, Bot, Clock, Layers, Loader2, Search, ShieldCheck, Zap } from "lucide-react";
 import { toast } from "sonner";
-import { formatAsset, formatDuration, formatNaira, nairaFor, parseAsset, shortAddress, type AdView } from "@nofakealert/sdk";
+import { TESTNET, assetSymbol, formatAsset, formatDuration, formatNaira, nairaFor, parseAsset, shortAddress, type AdView } from "@nofakealert/sdk";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -40,6 +40,18 @@ function useMerchantInfo(merchants: string[]) {
   });
 }
 
+const TIER_NAMES = ["Untiered", "Starter", "Verified", "Pro"];
+
+/** Staking tier per ad, read from the escrow (bond reserve staked -> per-deal cap). */
+function useTiers(ids: number[]) {
+  return useQuery({
+    queryKey: ["ad-tiers", ids.join(",")],
+    queryFn: async () => Object.fromEntries(await Promise.all(ids.map(async (id) => [id, await chain.adTier(id)] as const))),
+    enabled: ids.length > 0,
+    refetchInterval: 60_000,
+  });
+}
+
 export function MarketView() {
   const ads = useAds();
   const desk = useDesk();
@@ -57,11 +69,21 @@ export function MarketView() {
   const active = useMemo(() => (ads.data ?? []).filter((a) => a.active && a.side === side && (side === 1 || a.liquidity >= a.min_amount)), [ads.data, side]);
   const merchants = useMemo(() => [...new Set(active.map((a) => a.merchant))].sort(), [active]);
   const info = useMerchantInfo(merchants);
+  const tiers = useTiers(useMemo(() => active.map((a) => a.id), [active]));
+  const tierOf = (a: AdView) => tiers.data?.[a.id]?.tier ?? 0;
 
   const list = active
     .filter((a) => showOffline || !info.data || info.data[a.merchant]?.tellerLive || a.merchant === desk.data?.merchant)
     .filter((a) => !q || a.merchant.toLowerCase().includes(q.toLowerCase()) || (desk.data?.merchant === a.merchant && "demo desk".includes(q.toLowerCase())))
-    .sort((a, b) => (a.merchant === desk.data?.merchant ? -1 : b.merchant === desk.data?.merchant ? 1 : Number(a.rate_kobo - b.rate_kobo)));
+    // Ranking: the demo desk first, then staking tier, then proof-verified trades, then the better rate.
+    .sort((a, b) => {
+      const da = a.merchant === desk.data?.merchant, db = b.merchant === desk.data?.merchant;
+      if (da !== db) return da ? -1 : 1;
+      if (tierOf(a) !== tierOf(b)) return tierOf(b) - tierOf(a);
+      const va = info.data?.[a.merchant]?.rep.verified_trades ?? 0, vb = info.data?.[b.merchant]?.rep.verified_trades ?? 0;
+      if (va !== vb) return vb - va;
+      return Number(a.rate_kobo - b.rate_kobo);
+    });
 
   return (
     <div className="relative">
@@ -110,6 +132,8 @@ export function MarketView() {
             {list.map((ad, i) => {
               const mi = info.data?.[ad.merchant];
               const isDesk = desk.data?.merchant === ad.merchant;
+              const sym = assetSymbol(TESTNET, ad.asset);
+              const tier = tiers.data?.[ad.id];
               const avg = mi && mi.rep.verified_trades > 0 ? Number(mi.rep.release_secs_total) / mi.rep.verified_trades : null;
               return (
                 <motion.div key={ad.id} layout initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}
@@ -124,6 +148,15 @@ export function MarketView() {
                         <div className="flex flex-wrap items-center gap-2">
                           <p className="font-semibold">{isDesk ? "NFA Demo Desk" : `Merchant ${shortAddress(ad.merchant)}`}</p>
                           {isDesk && <Badge variant="secondary" className="text-[10px]">Try me</Badge>}
+                          <Badge variant="outline" className="text-[10px]">{sym}</Badge>
+                          {tier && tier.tier > 0 && (
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Badge variant="outline" className="gap-1 border-verified/40 text-[10px] text-verified" data-testid="tier-badge"><Layers className="size-3" /> {TIER_NAMES[tier.tier] ?? `Tier ${tier.tier}`}</Badge>
+                              </TooltipTrigger>
+                              <TooltipContent>Staking tier {tier.tier}: this merchant keeps bond reserve in the escrow, which allows deals up to {formatAsset(tier.max_deal)} {sym}. More reserve, higher limits and ranking.</TooltipContent>
+                            </Tooltip>
+                          )}
                         </div>
                         <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                           <span className="flex items-center gap-1"><BadgeCheck className="size-3.5 text-verified" /> {mi?.rep.verified_trades ?? "–"} proof-verified</span>
@@ -140,10 +173,10 @@ export function MarketView() {
                         </div>
                       </div>
                     </div>
-                    <Stat label="Rate" value={<><span className="text-naira">{formatNaira(ad.rate_kobo)}</span><span className="text-xs text-muted-foreground"> / USDC</span></>}
-                      sub={rate.data ? `${vsOfficial(ad.rate_kobo, rate.data.centralKobo)} vs official` : undefined} />
-                    {side === 0 ? <Stat label="Available" value={`${formatAsset(ad.liquidity)} USDC`} /> : <Stat label="Pays with" value="Debit proof" sub="Classic protection" />}
-                    <Stat label="Limits" value={`${formatAsset(ad.min_amount).replace(/\.00$/, "")}–${formatAsset(ad.max_amount).replace(/\.00$/, "")} USDC`} sub={`Bank: ${ad.recipient.bank_id}`} />
+                    <Stat label="Rate" value={<><span className="text-naira">{formatNaira(ad.rate_kobo)}</span><span className="text-xs text-muted-foreground"> / {sym}</span></>}
+                      sub={rate.data && sym === "USDC" ? `${vsOfficial(ad.rate_kobo, rate.data.centralKobo)} vs official` : undefined} />
+                    {side === 0 ? <Stat label="Available" value={`${formatAsset(ad.liquidity)} ${sym}`} /> : <Stat label="Pays with" value="Debit proof" sub="Classic protection" />}
+                    <Stat label="Limits" value={`${formatAsset(ad.min_amount).replace(/\.00$/, "")}–${formatAsset(tier && tier.max_deal < ad.max_amount ? tier.max_deal : ad.max_amount).replace(/\.00$/, "")} ${sym}`} sub={`Bank: ${ad.recipient.bank_id}`} />
                     {side === 0
                       ? <Button size="lg" className="gap-2" onClick={() => setBuying(ad)}>{t("market.buy")} <ArrowRight /></Button>
                       : <Button size="lg" variant="outline" className="gap-2 border-naira/40" onClick={() => setSelling(ad)}>{t("market.sell")} <ArrowRight /></Button>}
@@ -196,13 +229,14 @@ function BuyDialog({ ad, onClose, isDesk }: { ad: AdView | null; onClose: () => 
   const router = useRouter();
   const [amount, setAmount] = useState("10");
   const [busy, setBusy] = useState(false);
+  const sym = ad ? assetSymbol(TESTNET, ad.asset) : "USDC";
 
   let parsed: bigint | null = null;
   let err: string | null = null;
   try { parsed = parseAsset(amount); } catch (e) { err = (e as Error).message; }
   if (ad && parsed !== null) {
-    if (parsed < ad.min_amount || parsed > ad.max_amount) err = `Between ${formatAsset(ad.min_amount)} and ${formatAsset(ad.max_amount)} USDC`;
-    else if (parsed > ad.liquidity) err = `Only ${formatAsset(ad.liquidity)} USDC available`;
+    if (parsed < ad.min_amount || parsed > ad.max_amount) err = `Between ${formatAsset(ad.min_amount)} and ${formatAsset(ad.max_amount)} ${sym}`;
+    else if (parsed > ad.liquidity) err = `Only ${formatAsset(ad.liquidity)} ${sym} available`;
   }
   const naira = ad && parsed ? nairaFor(parsed, ad.rate_kobo) : null;
 
@@ -212,7 +246,7 @@ function BuyDialog({ ad, onClose, isDesk }: { ad: AdView | null; onClose: () => 
     const t = toast.loading("Confirm with your passkey…");
     try {
       const { dealId, hash } = await takeAd(w.submit as never, ad.id, w.address, parsed);
-      toast.success("Deal opened. USDC is locked for you.", { id: t, action: { label: "View tx", onClick: () => window.open(`https://stellar.expert/explorer/testnet/tx/${hash}`, "_blank") } });
+      toast.success(`Deal opened. ${sym} is locked for you.`, { id: t, action: { label: "View tx", onClick: () => window.open(`https://stellar.expert/explorer/testnet/tx/${hash}`, "_blank") } });
       router.push(`/deal/${dealId}`);
     } catch (e) {
       toast.error((e as Error).message, { id: t });
@@ -227,7 +261,7 @@ function BuyDialog({ ad, onClose, isDesk }: { ad: AdView | null; onClose: () => 
         <DialogHeader>
           <DialogTitle className="font-display text-2xl">{t("buy.title")}</DialogTitle>
           <DialogDescription>
-            {isDesk ? "From the NFA Demo Desk. Pay with TestBank on the next screen: no real money." : "The merchant's USDC is locked into your deal as soon as you open it."}
+            {isDesk ? "From the NFA Demo Desk. Pay with TestBank on the next screen: no real money." : `The merchant's ${sym} is locked into your deal as soon as you open it.`}
           </DialogDescription>
         </DialogHeader>
         {ad && (
@@ -237,7 +271,7 @@ function BuyDialog({ ad, onClose, isDesk }: { ad: AdView | null; onClose: () => 
               <div className="flex items-center gap-2">
                 <input id="amt" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} autoFocus
                   className="w-full bg-transparent font-display text-4xl font-semibold tabular outline-none" />
-                <span className="font-display text-xl text-verified">USDC</span>
+                <span className="font-display text-xl text-verified">{sym}</span>
               </div>
               {err && <p className="mt-1 text-xs text-forged">{err}</p>}
             </div>

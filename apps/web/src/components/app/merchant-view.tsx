@@ -4,17 +4,17 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bot, Coins, Cpu, FileUp, Loader2, Pause, Play, Plus, ShieldCheck, Store, Terminal, Wallet } from "lucide-react";
+import { Bot, Coins, Cpu, FileUp, Layers, Loader2, Pause, Play, Plus, ShieldCheck, Store, Terminal, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { Buffer } from "buffer";
-import { decodeReference, formatAsset, formatNaira, nairaFor, parseAsset, shortAddress, type DealView } from "@nofakealert/sdk";
+import { assetSymbol, decodeReference, formatAsset, formatNaira, nairaFor, parseAsset, shortAddress, type DealView } from "@nofakealert/sdk";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ConnectButton } from "@/components/app/connect-button";
 import { CopyButton } from "@/components/app/copy";
-import { chain, useAds, usdcBalance } from "@/lib/chain";
+import { chain, tokenBalance, useAds, usdcBalance } from "@/lib/chain";
 import { api } from "@/lib/api";
 import { writer } from "@/lib/actions";
 import { useWallet } from "@/lib/wallet";
@@ -122,9 +122,10 @@ function Dashboard({ address }: { address: string }) {
                 {mine.map((a) => (
                   <div key={a.id} className="flex flex-wrap items-center gap-4 rounded-2xl border bg-background/50 p-4">
                     <div className="min-w-0 flex-1">
-                      <p className="font-medium">Ad #{a.id} · <span className="text-naira">{formatNaira(a.rate_kobo)}</span>/USDC</p>
+                      <p className="font-medium">Ad #{a.id} · <span className="text-naira">{formatNaira(a.rate_kobo)}</span>/{assetSymbol(NET, a.asset)} <AdTier id={a.id} sym={assetSymbol(NET, a.asset)} /></p>
                       <p className="text-xs text-muted-foreground">{formatAsset(a.liquidity)} available · {formatAsset(a.locked)} in deals · bond {formatAsset(a.bond_reserve)} · Teller {a.teller_signer ? shortAddress(a.teller_signer) : "off"}</p>
                     </div>
+                    <StakeReserve adId={a.id} sym={assetSymbol(NET, a.asset)} busy={busy} run={run} submit={w.submit} />
                     <span className={cn("rounded-full border px-2.5 py-0.5 text-xs", a.active ? "border-verified/40 text-verified" : "text-muted-foreground")}>{a.active ? "live" : "paused"}</span>
                     <Button size="sm" variant="outline" className="gap-1.5" disabled={!!busy}
                       onClick={() => run(a.active ? "Pause ad" : "Resume ad", async () => w.submit(await writer().set_ad_active({ ad_id: a.id, active: !a.active })), a.active ? "Ad paused" : "Ad live")}>
@@ -143,10 +144,42 @@ function Dashboard({ address }: { address: string }) {
 }
 
 type Run = (label: string, fn: () => Promise<unknown>, ok: string) => Promise<void>;
+
+const TIER_NAMES = ["Untiered", "Starter", "Verified", "Pro"];
+
+/** The ad's staking tier from the escrow, and what more reserve would unlock. */
+function AdTier({ id, sym }: { id: number; sym: string }) {
+  const tier = useQuery({ queryKey: ["ad-tier", id], queryFn: () => chain.adTier(id), refetchInterval: 15_000 });
+  if (!tier.data) return null;
+  const { tier: n, max_deal, next_min_reserve } = tier.data;
+  return (
+    <span className="ml-1 inline-flex items-center gap-1 rounded-full border border-verified/40 px-2 py-0.5 align-middle text-[10px] text-verified" data-testid="my-ad-tier"
+      title={next_min_reserve !== undefined ? `Stake ${formatAsset(next_min_reserve)} ${sym} in bond reserve for the next tier.` : "Top tier."}>
+      <Layers className="size-3" /> {TIER_NAMES[n] ?? `Tier ${n}`} · up to {formatAsset(max_deal)} {sym}/deal
+    </span>
+  );
+}
+
+/** Adds bond reserve to an ad: it pays "not received" bonds and raises the ad's tier. */
+function StakeReserve({ adId, sym, busy, run, submit }: { adId: number; sym: string; busy: string | null; run: Run; submit: Submit }) {
+  const [amt, setAmt] = useState("5");
+  return (
+    <div className="flex items-center gap-1.5">
+      <Input className="h-8 w-16 font-mono text-xs" value={amt} onChange={(e) => setAmt(e.target.value)} aria-label={`Reserve to stake on ad ${adId}`} />
+      <Button size="sm" variant="outline" className="gap-1" disabled={!!busy}
+        onClick={() => run("Stake reserve", async () => submit(await writer().deposit_bond_reserve({ ad_id: adId, amount: parseAsset(amt) })), `Staked ${amt} ${sym} as bond reserve`)}>
+        <Layers /> Stake
+      </Button>
+    </div>
+  );
+}
 type Submit = ReturnType<typeof useWallet>["submit"];
 
 function CreateAd({ address, profile, balance, busy, run, submit }: { address: string; profile: Profile; balance: bigint; busy: string | null; run: Run; submit: Submit }) {
   const [f, setF] = useState({ rate: "1600", min: "1", max: "50", liquidity: "20", teller: "" });
+  const [asset, setAsset] = useState<"USDC" | "EURC">("USDC");
+  const token = asset === "EURC" ? NET.contracts.eurc : NET.contracts.usdc;
+  const assetBal = useQuery({ queryKey: ["bal", address, token], queryFn: () => tokenBalance(address, token), refetchInterval: 15_000 });
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
   const ready = setupVerified(profile);
 
@@ -155,12 +188,13 @@ function CreateAd({ address, profile, balance, busy, run, submit }: { address: s
     const { initHasher, commitments } = await import("@nofakealert/prover/browser");
     await initHasher();
     const liquidity = parseAsset(f.liquidity);
-    if (liquidity > balance) throw new Error("Not enough USDC in your wallet. Use the faucet first.");
+    const have = asset === "USDC" ? balance : (assetBal.data ?? 0n);
+    if (liquidity > have) throw new Error(asset === "USDC" ? "Not enough USDC in your wallet. Use the faucet first." : "Not enough EURC in your wallet. Circle's testnet faucet (faucet.circle.com) sends EURC to Stellar addresses.");
     const teller = f.teller.trim();
     if (teller && !/^G[A-Z2-7]{55}$/.test(teller)) throw new Error("The Teller key must be a G… address (the scoped teller key, not your wallet).");
     const before = (await chain.adCount());
     await submit(await writer().create_ad({
-      merchant: address, side: 0, asset: NET.contracts.usdc,
+      merchant: address, side: 0, asset: token,
       rate_kobo: BigInt(Math.round(Number(f.rate) * 100)), min_amount: parseAsset(f.min), max_amount: parseAsset(f.max),
       recipient: {
         bank_id: "TESTBANK",
@@ -174,26 +208,33 @@ function CreateAd({ address, profile, balance, busy, run, submit }: { address: s
     for (let i = (await chain.adCount()) - 1; i >= before; i--) if ((await chain.ad(i)).merchant === address) { adId = i; break; }
     if (adId < 0) throw new Error("Ad created, but not found yet. Refresh in a moment.");
     await submit(await writer().deposit_liquidity({ ad_id: adId, amount: liquidity }));
-  }, "Ad live with USDC locked in the escrow");
+  }, `Ad live with ${asset} locked in the escrow`);
 
   return (
     <section className="rounded-3xl border bg-card/70 p-6">
       <p className="mb-1 flex items-center gap-2 font-semibold"><Plus className="size-4 text-verified" /> Create an ad</p>
       <p className="mb-5 text-xs text-muted-foreground">{ready ? <>Paid to <span className="font-mono">****{profile.last4}</span>, alerts to {profile.alertAddress}. TestBank is the only bank live today.</> : "Unlocks once your alert setup passes every check above."}</p>
       <div className={cn("grid gap-3", !ready && "pointer-events-none opacity-50")} aria-disabled={!ready}>
+        <div className="flex items-center gap-2 text-sm" role="radiogroup" aria-label="Asset">
+          {(["USDC", "EURC"] as const).map((x) => (
+            <button key={x} type="button" role="radio" aria-checked={asset === x} onClick={() => setAsset(x)}
+              className={cn("rounded-full border px-3 py-1 text-xs font-medium", asset === x ? "border-verified bg-verified/10 text-verified" : "text-muted-foreground")}>{x}</button>
+          ))}
+          <span className="ml-auto text-xs text-muted-foreground">Wallet: {asset === "USDC" ? formatAsset(balance) : assetBal.data === undefined ? "…" : formatAsset(assetBal.data)} {asset}</span>
+        </div>
         <div className="grid grid-cols-3 gap-3">
-          <F label="Rate ₦/USDC" value={f.rate} onChange={set("rate")} mono />
-          <F label="Min USDC" value={f.min} onChange={set("min")} mono />
-          <F label="Max USDC" value={f.max} onChange={set("max")} mono />
+          <F label={`Rate ₦/${asset}`} value={f.rate} onChange={set("rate")} mono />
+          <F label={`Min ${asset}`} value={f.min} onChange={set("min")} mono />
+          <F label={`Max ${asset}`} value={f.max} onChange={set("max")} mono />
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <F label="USDC to lock now" value={f.liquidity} onChange={set("liquidity")} mono />
+          <F label={`${asset} to lock now`} value={f.liquidity} onChange={set("liquidity")} mono />
           <F label="Teller key (optional, G…)" value={f.teller} onChange={set("teller")} mono />
         </div>
         <Button size="lg" className="mt-1 gap-2" disabled={!ready || !!busy} onClick={create}>
-          {busy === "Create ad" ? <Loader2 className="animate-spin" /> : <ShieldCheck />} Create ad and lock USDC
+          {busy === "Create ad" ? <Loader2 className="animate-spin" /> : <ShieldCheck />} Create ad and lock {asset}
         </Button>
-        {f.rate && f.min && <p className="text-xs text-muted-foreground">A {f.min} USDC trade asks the buyer for about {(() => { try { return formatNaira(nairaFor(parseAsset(f.min), BigInt(Math.round(Number(f.rate) * 100)))); } catch { return "–"; } })()} plus a unique ₦1–₦999.</p>}
+        {f.rate && f.min && <p className="text-xs text-muted-foreground">A {f.min} {asset} trade asks the buyer for about {(() => { try { return formatNaira(nairaFor(parseAsset(f.min), BigInt(Math.round(Number(f.rate) * 100)))); } catch { return "–"; } })()} plus a unique ₦1–₦999.</p>}
       </div>
     </section>
   );

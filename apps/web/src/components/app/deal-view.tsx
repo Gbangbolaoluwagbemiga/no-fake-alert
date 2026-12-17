@@ -8,7 +8,7 @@ import {
   AlertTriangle, ArrowUpRight, BadgeCheck, Banknote, Cpu, FileCheck2, Inbox, Landmark, Loader2, Lock, MailWarning, Search, ShieldCheck, ShieldX, Sparkles, Timer, UserCheck, UserX,
 } from "lucide-react";
 import { toast } from "sonner";
-import { DEAL_STATE_LABEL, decodeReference, formatAsset, formatDuration, formatNaira, shortAddress, stateName, txUrl } from "@nofakealert/sdk";
+import { DEAL_STATE_LABEL, TESTNET, assetSymbol, decodeReference, formatAsset, formatDuration, formatNaira, shortAddress, stateName, txUrl } from "@nofakealert/sdk";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -102,7 +102,7 @@ export function DealView({ id }: { id: string }) {
             <div className="space-y-6">
               <AnimatePresence mode="wait">
                 {d.state === 3 ? (
-                  <Released key="rel" amount={formatAsset(d.amount)} id={id} tx={releaseTx} secs={Number(d.settled_at - d.created_at)} />
+                  <Released key="rel" amount={formatAsset(d.amount)} sym={assetSymbol(TESTNET, d.asset)} id={id} tx={releaseTx} secs={Number(d.settled_at - d.created_at)} />
                 ) : (
                   <motion.div key="pay" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.98 }}
                     className="relative overflow-hidden rounded-3xl border border-naira/25 bg-card/80 p-6 sm:p-8">
@@ -117,7 +117,7 @@ export function DealView({ id }: { id: string }) {
                         <CopyButton value={(Number(d.naira_kobo) / 100).toFixed(2)} label="Amount" />
                       </div>
                       <p className="mt-2 text-sm text-muted-foreground">
-                        {t("deal.for")} <span className="font-medium text-foreground">{formatAsset(d.amount)} USDC</span>, {t("deal.locked")}
+                        {t("deal.for")} <span className="font-medium text-foreground">{formatAsset(d.amount)} {assetSymbol(TESTNET, d.asset)}</span>, {t("deal.locked")}
                       </p>
 
                       <div className="mt-6 grid gap-3 rounded-2xl border bg-background/50 p-4 text-sm">
@@ -250,12 +250,12 @@ function Timeline({ deal, job, fakes }: { deal: NonNullable<ReturnType<typeof us
 
   const phase = (done: boolean, active: boolean): Phase => (done ? "done" : active ? "active" : "idle");
   const items: Array<{ icon: typeof Lock; title: string; body: React.ReactNode; p: Phase }> = [
-    { icon: Lock, title: "USDC locked in escrow", body: `${formatAsset(deal.amount)} USDC reserved for this deal on Stellar.`, p: "done" },
+    { icon: Lock, title: `${assetSymbol(TESTNET, deal.asset)} locked in escrow`, body: `${formatAsset(deal.amount)} ${assetSymbol(TESTNET, deal.asset)} reserved for this deal on Stellar.`, p: "done" },
     { icon: Inbox, title: "Bank alert arrives", body: received ? "The merchant's Teller received the bank's email." : "Waiting for your transfer's alert at the merchant's inbox…", p: phase(!!received, !received && deal.state === 0) },
     { icon: ShieldCheck, title: "Bank signature checked", body: dkim ? (dkim.ok ? "DKIM signature valid: the bank really sent this." : dkim.reason) : "The DKIM signature must match every signed header.", p: dkim ? (dkim.ok ? "done" : "bad") : phase(false, !!received) },
     { icon: Search, title: "Matched to this deal", body: matched ? `Exactly ${formatNaira(deal.naira_kobo)} to the right account, after the deal opened.` : stop ? stop.reason : "Unique amount, recipient and time must all match.", p: matched ? "done" : stop ? "bad" : phase(false, !!dkim?.ok) },
     { icon: Cpu, title: "Proof of the alert", body: proved ? `Proved in ${((proved.witnessMs + proved.proveMs) / 1000).toFixed(1)}s. Only the proof and its outputs (amount, reference, recipient hash, time) leave the inbox.` : matched && stop ? `Teller couldn't finish: ${stop.reason}` : proving ? "Proving the alert on the merchant's machine; the email isn't sent anywhere…" : "Generated locally by Teller.", p: proved ? "done" : matched && stop ? "bad" : phase(false, !!proving) },
-    { icon: BadgeCheck, title: "Verified on Stellar, USDC released", body: released ? <>Released to the buyer.{submitted && <> <a className="inline-flex items-center gap-0.5 text-verified underline-offset-4 hover:underline" href={txUrl(NET, submitted.tx)} target="_blank" rel="noreferrer">View tx <ArrowUpRight className="size-3" /></a></>}</> : "The escrow checks the proof, the bank key in the registry and the nullifier.", p: phase(released, !!proved || (!!submitted && !released)) },
+    { icon: BadgeCheck, title: `Verified on Stellar, ${assetSymbol(TESTNET, deal.asset)} released`, body: released ? <>Released to the buyer.{submitted && <> <a className="inline-flex items-center gap-0.5 text-verified underline-offset-4 hover:underline" href={txUrl(NET, submitted.tx)} target="_blank" rel="noreferrer">View tx <ArrowUpRight className="size-3" /></a></>}</> : "The escrow checks the proof, the bank key in the registry and the nullifier.", p: phase(released, !!proved || (!!submitted && !released)) },
   ];
 
   return (
@@ -327,7 +327,7 @@ function StepDot({ p, icon: Icon }: { p: Phase; icon: typeof Lock }) {
 /** Deterministic pseudo-random in [0, 1) for the confetti: render stays pure, every celebration looks the same. */
 const rnd = (i: number, k: number) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
 
-function Released({ amount, id, tx, secs }: { amount: string; id: string; tx: string | null; secs: number }) {
+function Released({ amount, sym, id, tx, secs }: { amount: string; sym: string; id: string; tx: string | null; secs: number }) {
   const bits = useMemo(() => Array.from({ length: 22 }, (_, i) => ({ x: (rnd(i, 1) - 0.5) * 520, y: -rnd(i, 2) * 260 - 40, r: rnd(i, 3) * 360, d: 0.4 + rnd(i, 4) * 0.5, i })), []);
   return (
     <motion.div key="released" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: "spring", bounce: 0.35 }}
@@ -342,7 +342,7 @@ function Released({ amount, id, tx, secs }: { amount: string; id: string; tx: st
           className="mx-auto flex size-16 items-center justify-center rounded-2xl bg-verified text-primary-foreground">
           <BadgeCheck className="size-8" />
         </motion.div>
-        <p className="mt-5 font-display text-5xl font-semibold tabular">{amount} <span className="text-verified">USDC</span></p>
+        <p className="mt-5 font-display text-5xl font-semibold tabular">{amount} <span className="text-verified">{sym}</span></p>
         <p className="mt-2 text-muted-foreground">released by proof, {formatDuration(secs)} after the deal opened. No screenshot was trusted.</p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Button asChild className="gap-2"><Link href={`/proof/${id}`}><FileCheck2 /> Proof receipt</Link></Button>

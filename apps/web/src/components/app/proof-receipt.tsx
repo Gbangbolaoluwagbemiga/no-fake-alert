@@ -4,7 +4,7 @@ import Link from "next/link";
 import { motion } from "motion/react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, BadgeCheck, Check, Download, EyeOff, Printer, ShieldCheck } from "lucide-react";
-import { bytesToHex, decodeReference, formatAsset, formatDuration, formatNaira, shortAddress, stateName, txUrl } from "@nofakealert/sdk";
+import { TESTNET, assetSymbol, bytesToHex, decodeReference, formatAsset, formatDuration, formatNaira, shortAddress, stateName, txUrl } from "@nofakealert/sdk";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CopyButton } from "@/components/app/copy";
@@ -54,7 +54,7 @@ export function ProofReceipt({ id }: { id: string }) {
             {byProof && (
               <Button variant="outline" size="sm" className="gap-2" onClick={async () => {
                 const bytes = await receiptPdf({
-                  dealId: id, usdc: formatAsset(d.amount), nairaKobo: d.naira_kobo,
+                  dealId: id, usdc: formatAsset(d.amount), asset: assetSymbol(TESTNET, d.asset), nairaKobo: d.naira_kobo,
                   bank: d.recipient.bank_id === "TESTBANK" ? "TestBank (fictional test bank), key in the on-chain registry" : d.recipient.bank_id,
                   last4: String(d.recipient.last4).padStart(4, "0"), reference: decodeReference(d.reference), payer: d.payer,
                   releaseTx: releaseTx ?? null, nullifier, circuit: `${NET.circuits.testbankCredit} (UltraHonk, nfa_verifier)`, escrow: NET.contracts.escrow,
@@ -79,7 +79,7 @@ export function ProofReceipt({ id }: { id: string }) {
               <div>
                 <div className="flex items-center gap-2"><LogoMark /><span className="font-display font-semibold">Proof receipt</span></div>
                 <p className="mt-6 text-sm text-muted-foreground">Deal #{id} · {released ? "Released" : stateName(d.state)}</p>
-                <p className="font-display text-5xl font-semibold tabular">{formatAsset(d.amount)} <span className="text-verified">USDC</span></p>
+                <p className="font-display text-5xl font-semibold tabular">{formatAsset(d.amount)} <span className="text-verified">{assetSymbol(TESTNET, d.asset)}</span></p>
                 <p className="mt-1 text-sm text-muted-foreground">
                   {byProof ? <>released to {shortAddress(d.payer, 6)} because a bank alert was proven on Stellar{d.settled_at > 0n && <>, {formatDuration(Number(d.settled_at - d.created_at))} after the deal opened</>}.</> : "Not released by a proof (yet)."}
                 </p>

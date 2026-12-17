@@ -3,6 +3,8 @@ import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 export interface ReceiptFacts {
   dealId: string;
   usdc: string;
+  /** Asset symbol, e.g. USDC or EURC. */
+  asset?: string;
   nairaKobo: bigint;
   bank: string;
   last4: string;
@@ -42,7 +44,7 @@ export async function receiptPdf(f: ReceiptFacts): Promise<Uint8Array> {
   text("No Fake Alert", 50, 13, bold, green);
   text("PROOF RECEIPT", 450, 10, bold, grey);
   y -= 46;
-  text(`${f.usdc} USDC`, 50, 30, bold);
+  text(`${f.usdc} ${f.asset ?? "USDC"}`, 50, 30, bold);
   page.drawRectangle({ x: 430, y: y - 4, width: 115, height: 32, borderColor: green, borderWidth: 2 });
   page.drawText("VERIFIED", { x: 450, y: y + 6, size: 15, font: bold, color: green });
   y -= 22;
