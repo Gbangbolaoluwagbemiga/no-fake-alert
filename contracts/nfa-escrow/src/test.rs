@@ -1198,6 +1198,49 @@ fn asset_must_be_allowed() {
     );
 }
 
+/// A second allowed asset (EURC on testnet) runs through the same engine: the deal locks and
+/// pays out that asset, and the USDC ledger next to it is untouched.
+#[test]
+fn a_second_asset_trades_on_its_own_ledger() {
+    let t = setup();
+    let eurc = t
+        .env
+        .register_stellar_asset_contract_v2(Address::generate(&t.env))
+        .address();
+    let mut cfg = t.escrow.config();
+    cfg.assets.push_back(eurc.clone());
+    t.escrow.set_config(&cfg);
+    StellarAssetClient::new(&t.env, &eurc).mint(&t.merchant, &(100 * USDC));
+    let eur = TokenClient::new(&t.env, &eurc);
+    let usdc_escrow = t.tok.balance(&t.escrow.address);
+    let usdc_buyer = t.tok.balance(&t.buyer);
+
+    let ad = t.escrow.create_ad(
+        &t.merchant,
+        &Side::BuyAsset,
+        &eurc,
+        &175_000,
+        &USDC,
+        &(25 * USDC),
+        &merchant_recipient(&t.env),
+        &Some(t.teller.clone()),
+    );
+    t.escrow.deposit_liquidity(&ad, &(40 * USDC));
+    t.escrow.deposit_bond_reserve(&ad, &(5 * USDC));
+    let deal = t.escrow.take_ad(&ad, &t.buyer, &(20 * USDC), &None);
+    let d = t.escrow.get_deal(&deal);
+    assert_eq!(d.asset, eurc);
+    // N1,750 per EURC: 20 EURC is N35,000 plus the contract's unique N1-N999 offset.
+    assert!(d.naira_kobo > 3_500_000 && d.naira_kobo < 3_600_000);
+
+    t.release(deal, &t.facts(deal, AlertKind::Credit)).unwrap();
+    assert_eq!(t.state(deal), DealState::Released);
+    assert_eq!(eur.balance(&t.buyer), 20 * USDC);
+    assert_eq!(eur.balance(&t.escrow.address), 25 * USDC); // 20 liquidity left + 5 bond reserve
+    assert_eq!(t.tok.balance(&t.escrow.address), usdc_escrow);
+    assert_eq!(t.tok.balance(&t.buyer), usdc_buyer);
+}
+
 // ------------------------------------------------------------------ with real arbitration
 
 /// Swaps the mock for the real nfa-arbitration contract with one arbiter.

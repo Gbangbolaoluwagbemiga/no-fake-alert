@@ -62,4 +62,6 @@ test("@mobile landing and market render on a phone", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Fake");
   await page.goto("/market");
   await expect(page.getByText("NFA Demo Desk")).toBeVisible({ timeout: 30_000 });
+  // The desk stakes 20 USDC of bond reserve: the on-chain tier (ad_tier) shows as "Verified".
+  await expect(page.getByTestId("tier-badge").first()).toContainText("Verified", { timeout: 30_000 });
 });

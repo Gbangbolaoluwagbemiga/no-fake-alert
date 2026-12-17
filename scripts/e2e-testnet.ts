@@ -93,9 +93,9 @@ if (keys.length === 0) {
 
 // 1. Funds: merchant buys testnet USDC on the DEX; buyer needs a trustline to receive it.
 for (const who of ["nfa-e2e-merchant", "nfa-e2e-buyer"]) trustUsdc(who);
-if (usdcBalance(merchant) < 60n * UNIT) {
+if (usdcBalance(merchant) < 75n * UNIT) {
   stellar(["tx", "new", "path-payment-strict-send", ...NET, "--source", "nfa-e2e-merchant", "--send-asset", "native",
-    "--send-amount", String(300n * UNIT), "--destination", merchant, "--dest-asset", USDC_ASSET, "--dest-min", String(60n * UNIT)]);
+    "--send-amount", String(300n * UNIT), "--destination", merchant, "--dest-asset", USDC_ASSET, "--dest-min", String(75n * UNIT)]);
 }
 log("merchant USDC:", Number(usdcBalance(merchant)) / 1e7);
 
@@ -120,7 +120,18 @@ log("deposit_liquidity", invokeTx("nfa-e2e-merchant", dep.escrow, "deposit_liqui
 log("deposit_bond_reserve", invokeTx("nfa-e2e-merchant", dep.escrow, "deposit_bond_reserve", ["--ad_id", adId, "--amount", String(5n * UNIT)]).tx);
 log("heartbeat", invokeTx("nfa-e2e-teller", dep.escrow, "heartbeat", ["--ad_id", adId]).tx);
 
-// 3. Buyer takes 31.25 USDC (= N50,000 at N1,600) plus the contract's unique offset.
+// 3. Staking tiers: with a 5 USDC reserve the ad is Starter (cap 25), so a 31.25 USDC deal is refused
+//    on-chain (AboveTierLimit = #38). Staking to 20 lifts it to Verified (cap 100).
+const DEAL = (3125n * UNIT) / 100n;
+log("tier before stake:", invoke("nfa-e2e-buyer", dep.escrow, "ad_tier", ["--ad_id", adId], false).out);
+const refused = spawn(["contract", "invoke", ...NET, "--source", "nfa-e2e-buyer", "--id", dep.escrow, "--send=no", "--", "take_ad",
+  "--ad_id", adId, "--taker", buyer, "--amount", String(DEAL)]);
+if (refused.status === 0 || !refused.stderr.includes("#38")) throw new Error(`expected AboveTierLimit (#38), got:\n${refused.stderr.slice(-800)}`);
+log("take_ad above the Starter cap: refused with #38 (AboveTierLimit)");
+log("stake to Verified:", invokeTx("nfa-e2e-merchant", dep.escrow, "deposit_bond_reserve", ["--ad_id", adId, "--amount", String(15n * UNIT)]).tx);
+log("tier after stake:", invoke("nfa-e2e-buyer", dep.escrow, "ad_tier", ["--ad_id", adId], false).out);
+
+// 4. Buyer takes 31.25 USDC (= N50,000 at N1,600) plus the contract's unique offset.
 const take = invokeTx("nfa-e2e-buyer", dep.escrow, "take_ad", ["--ad_id", adId, "--taker", buyer, "--amount", String((3125n * UNIT) / 100n)]);
 const dealId = take.out;
 const deal = JSON.parse(invoke("nfa-e2e-buyer", dep.escrow, "get_deal", ["--deal_id", dealId], false).out);
@@ -129,12 +140,12 @@ const reference = decodeReference(BigInt("0x" + deal.reference));
 if (!reference) throw new Error("deal has no reference");
 log("take_ad", { dealId, naira: Number(nairaKobo) / 100, reference, tx: take.tx });
 
-// 4. The buyer "pays" and TESTBANK sends the merchant a signed alert for exactly that amount.
+// 5. The buyer "pays" and TESTBANK sends the merchant a signed alert for exactly that amount.
 const alertAt = Date.now();
 const eml = signCreditAlert({ to: alertAddress, amountKobo: nairaKobo, last4: "3456", senderName: "TEST BUYER", narration: reference }, loadOrCreateKey());
 const work = mkdtempSync(join(tmpdir(), "nfa-e2e-"));
 try {
-  // 5. Prove locally.
+  // 6. Prove locally.
   const circuit = JSON.parse(readFileSync(join(root, "circuits/target/testbank_credit.json"), "utf8")) as CompiledCircuit;
   const modulus = modulusFromKey(readFileSync(join(root, "fixtures/testbank/keys/nfa2026.public.pem"), "utf8"));
   const { inputs } = buildCreditInputs(eml, TESTBANK_CREDIT, modulus, { to: toSalt, name: nameSalt });
@@ -147,7 +158,7 @@ try {
   writeFileSync(piFile, JSON.stringify(pis));
   log("proved", { witnessMs: Math.round(p.witnessMs), proveMs: Math.round(p.proveMs) });
 
-  // 6. Teller's key relays the proof (anyone could; it gives Teller no power over funds).
+  // 7. Teller's key relays the proof (anyone could; it gives Teller no power over funds).
   const before = usdcBalance(buyer);
   const rel = spawn(["contract", "invoke", ...NET, "--source", "nfa-e2e-teller", "--id", dep.escrow, "--", "release_with_proof",
     "--deal_id", dealId, "--circuit_id", "tb_credit", "--proof-file-path", proofFile, "--public_inputs-file-path", piFile]);
