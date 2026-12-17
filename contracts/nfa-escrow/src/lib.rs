@@ -246,12 +246,56 @@ fn check_config(c: &Config) -> Result<(), Error> {
         && c.bond_bps <= 5_000
         && c.arbiter_fee_bps <= 5_000
         && c.max_deal > 0
-        && !c.assets.is_empty();
+        && !c.assets.is_empty()
+        && tiers_ok(c);
     if ok {
         Ok(())
     } else {
         Err(Error::BadConfig)
     }
+}
+
+/// Tiers must strictly increase in both reserve and cap, and never exceed `max_deal`.
+fn tiers_ok(c: &Config) -> bool {
+    let mut prev: Option<Tier> = None;
+    for t in c.tiers.iter() {
+        if t.min_reserve < 0 || t.max_deal <= 0 || t.max_deal > c.max_deal {
+            return false;
+        }
+        if let Some(p) = &prev {
+            if t.min_reserve <= p.min_reserve || t.max_deal <= p.max_deal {
+                return false;
+            }
+        }
+        prev = Some(t);
+    }
+    true
+}
+
+/// The tier a bond reserve reaches under `cfg`. With no tiers configured, the cap is `max_deal`.
+fn tier_status(cfg: &Config, bond_reserve: i128) -> TierStatus {
+    if cfg.tiers.is_empty() {
+        return TierStatus {
+            tier: 0,
+            max_deal: cfg.max_deal,
+            next_min_reserve: None,
+        };
+    }
+    let mut status = TierStatus {
+        tier: 0,
+        max_deal: 0,
+        next_min_reserve: None,
+    };
+    for (i, t) in cfg.tiers.iter().enumerate() {
+        if bond_reserve >= t.min_reserve {
+            status.tier = i as u32 + 1;
+            status.max_deal = t.max_deal;
+        } else {
+            status.next_min_reserve = Some(t.min_reserve);
+            break;
+        }
+    }
+    status
 }
 
 fn reference(env: &Env) -> BytesN<32> {
@@ -638,6 +682,9 @@ impl NfaEscrow {
         }
         if amount > cfg.max_deal {
             return Err(Error::DealTooLarge);
+        }
+        if amount > tier_status(&cfg, ad.bond_reserve).max_deal {
+            return Err(Error::AboveTierLimit);
         }
         let (locker, payer, naira_recipient, owner, mode) = match ad.side {
             Side::BuyAsset => {
@@ -1088,6 +1135,12 @@ impl NfaEscrow {
 
     pub fn get_ad(env: Env, ad_id: u32) -> Result<Ad, Error> {
         load_ad(&env, ad_id)
+    }
+
+    /// The ad's staking tier and the per-deal cap it allows right now.
+    pub fn ad_tier(env: Env, ad_id: u32) -> Result<TierStatus, Error> {
+        let cfg = config(&env)?;
+        Ok(tier_status(&cfg, load_ad(&env, ad_id)?.bond_reserve))
     }
 
     pub fn ad_count(env: Env) -> u32 {

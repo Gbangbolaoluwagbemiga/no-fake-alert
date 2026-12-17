@@ -224,6 +224,7 @@ fn setup() -> T {
         bond_bps: 500,
         arbiter_fee_bps: 1_000,
         max_deal: 10_000 * USDC,
+        tiers: Vec::new(&env),
     };
     let escrow_id = env.register(NfaEscrow, (cfg,));
     let merchant = Address::generate(&env);
@@ -1358,6 +1359,7 @@ fn real_testbank_proof_releases_deal() {
         bond_bps: 500,
         arbiter_fee_bps: 1_000,
         max_deal: 10_000 * USDC,
+        tiers: Vec::new(&env),
     };
     let escrow_id = env.register(NfaEscrow, (cfg,));
     let escrow = NfaEscrowClient::new(&env, &escrow_id);
@@ -1491,4 +1493,106 @@ fn config_bounds_keep_windows_and_bonds_sane() {
         assert_eq!(err(t.escrow.try_set_config(&c)), Error::BadConfig);
     }
     assert_eq!(t.escrow.config(), cfg);
+}
+
+fn tiers(env: &Env, t: &[(i128, i128)]) -> Vec<Tier> {
+    let mut v = Vec::new(env);
+    for (min_reserve, max_deal) in t {
+        v.push_back(Tier {
+            min_reserve: *min_reserve,
+            max_deal: *max_deal,
+        });
+    }
+    v
+}
+
+#[test]
+fn staking_tiers_cap_deals_by_bond_reserve() {
+    let t = setup();
+    let mut c = t.escrow.config();
+    c.tiers = tiers(
+        &t.env,
+        &[
+            (0, 20 * USDC),
+            (100 * USDC, 200 * USDC),
+            (300 * USDC, 500 * USDC),
+        ],
+    );
+    t.escrow.set_config(&c);
+    let ad = t.buy_ad(true); // 50 USDC reserve: tier 1, 20 USDC per deal
+    assert_eq!(
+        t.escrow.ad_tier(&ad),
+        TierStatus {
+            tier: 1,
+            max_deal: 20 * USDC,
+            next_min_reserve: Some(100 * USDC)
+        }
+    );
+    assert_eq!(
+        err(t.escrow.try_take_ad(&ad, &t.buyer, &(21 * USDC), &None)),
+        Error::AboveTierLimit
+    );
+    t.escrow.take_ad(&ad, &t.buyer, &(20 * USDC), &None);
+
+    // Staking more reserve unlocks the next tier.
+    t.escrow.deposit_bond_reserve(&ad, &(50 * USDC));
+    assert_eq!(t.escrow.ad_tier(&ad).tier, 2);
+    t.escrow.take_ad(&ad, &t.buyer, &(150 * USDC), &None);
+    t.escrow.deposit_bond_reserve(&ad, &(200 * USDC));
+    assert_eq!(
+        t.escrow.ad_tier(&ad),
+        TierStatus {
+            tier: 3,
+            max_deal: 500 * USDC,
+            next_min_reserve: None
+        }
+    );
+    // Withdrawing reserve drops the tier again.
+    t.escrow.withdraw_bond_reserve(&ad, &(250 * USDC));
+    assert_eq!(t.escrow.ad_tier(&ad).tier, 1);
+    t.assert_conserved();
+}
+
+#[test]
+fn below_the_lowest_tier_an_ad_cannot_open_deals() {
+    let t = setup();
+    let mut c = t.escrow.config();
+    c.tiers = tiers(&t.env, &[(100 * USDC, 200 * USDC)]);
+    t.escrow.set_config(&c);
+    let ad = t.buy_ad(true); // 50 USDC reserve
+    assert_eq!(t.escrow.ad_tier(&ad).max_deal, 0);
+    assert_eq!(
+        err(t.escrow.try_take_ad(&ad, &t.buyer, &DEAL, &None)),
+        Error::AboveTierLimit
+    );
+}
+
+#[test]
+fn no_tiers_means_only_the_global_cap() {
+    let t = setup();
+    let ad = t.buy_ad(true);
+    assert_eq!(
+        t.escrow.ad_tier(&ad),
+        TierStatus {
+            tier: 0,
+            max_deal: 10_000 * USDC,
+            next_min_reserve: None
+        }
+    );
+}
+
+#[test]
+fn tiers_must_ascend_and_stay_under_the_global_cap() {
+    let t = setup();
+    let cfg = t.escrow.config();
+    for bad in [
+        &[(100 * USDC, 50 * USDC), (50 * USDC, 100 * USDC)][..], // reserves descend
+        &[(0, 100 * USDC), (50 * USDC, 100 * USDC)][..],         // caps don't rise
+        &[(0, 20_000 * USDC)][..],                               // above max_deal
+        &[(-1, 10 * USDC)][..],
+    ] {
+        let mut c = cfg.clone();
+        c.tiers = tiers(&t.env, bad);
+        assert_eq!(err(t.escrow.try_set_config(&c)), Error::BadConfig);
+    }
 }

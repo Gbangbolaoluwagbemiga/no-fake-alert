@@ -1299,7 +1299,7 @@ dependencies = [
 
 [[package]]
 name = "nfa-arbitration"
-version = "0.1.0"
+version = "0.4.0"
 dependencies = [
  "nfa-interface",
  "soroban-sdk",
@@ -1307,7 +1307,7 @@ dependencies = [
 
 [[package]]
 name = "nfa-escrow"
-version = "0.1.0"
+version = "0.4.0"
 dependencies = [
  "nfa-arbitration",
  "nfa-interface",
@@ -1319,14 +1319,14 @@ dependencies = [
 
 [[package]]
 name = "nfa-interface"
-version = "0.1.0"
+version = "0.4.0"
 dependencies = [
  "soroban-sdk",
 ]
 
 [[package]]
 name = "nfa-match-fund"
-version = "0.1.0"
+version = "0.4.0"
 dependencies = [
  "nfa-interface",
  "nfa-registry",
@@ -1336,7 +1336,7 @@ dependencies = [
 
 [[package]]
 name = "nfa-registry"
-version = "0.1.0"
+version = "0.4.0"
 dependencies = [
  "nfa-interface",
  "soroban-sdk",
@@ -1344,7 +1344,7 @@ dependencies = [
 
 [[package]]
 name = "nfa-verifier"
-version = "0.1.0"
+version = "0.4.0"
 dependencies = [
  "nfa-interface",
  "soroban-sdk",

@@ -198,6 +198,8 @@ export interface Client {
 
   /**
    * Construct and simulate a transfer_admin transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Hands admin rights to `new_admin` (e.g. a multisig). Both must sign, so a typo can't
+   * hand the arbiter set to an address nobody controls.
    */
   transfer_admin: ({new_admin}: {new_admin: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
@@ -251,7 +253,7 @@ export class Client extends ContractClient {
         "AAAAAAAAAD5EZWFsIGlkcyBvZiBkaXNwdXRlcyBzdGlsbCBvcGVuICh0aGUgYXJiaXRlciBjb25zb2xlJ3MgcXVldWUpLgAAAAAADW9wZW5fZGlzcHV0ZXMAAAAAAAAAAAAAAQAAA+oAAAAG",
         "AAAAAAAAAF5BbnlvbmUsIGFmdGVyIHRoZSBldmlkZW5jZSB3aW5kb3csIGlmIHRoZSBwYXllciBuZXZlciBtYXRjaGVkIHRoZSBib25kOiB0aGUgbG9ja2VyIHdpbnMgKFQxNykuAAAAAAAOZGVmYXVsdF9ydWxpbmcAAAAAAAEAAAAAAAAAB2RlYWxfaWQAAAAABgAAAAEAAAPpAAAAAgAAB9AAAAAFRXJyb3IAAAA=",
         "AAAAAAAAAHRSZW1vdmVzIGFuIGFyYml0ZXIgZnJvbSBmdXR1cmUgYXNzaWdubWVudHMuIERpc3B1dGVzIHRoZXkgYWxyZWFkeSBob2xkIGNhbiBiZQpyZWFzc2lnbmVkIG9uY2UgdGhlaXIgZGVhZGxpbmUgcGFzc2VzLgAAAA5yZW1vdmVfYXJiaXRlcgAAAAAAAQAAAAAAAAAHYXJiaXRlcgAAAAATAAAAAQAAA+kAAAACAAAH0AAAAAVFcnJvcgAAAA==",
-        "AAAAAAAAAAAAAAAOdHJhbnNmZXJfYWRtaW4AAAAAAAEAAAAAAAAACW5ld19hZG1pbgAAAAAAABMAAAABAAAD6QAAAAIAAAfQAAAABUVycm9yAAAA",
+        "AAAAAAAAAIhIYW5kcyBhZG1pbiByaWdodHMgdG8gYG5ld19hZG1pbmAgKGUuZy4gYSBtdWx0aXNpZykuIEJvdGggbXVzdCBzaWduLCBzbyBhIHR5cG8gY2FuJ3QKaGFuZCB0aGUgYXJiaXRlciBzZXQgdG8gYW4gYWRkcmVzcyBub2JvZHkgY29udHJvbHMuAAAADnRyYW5zZmVyX2FkbWluAAAAAAABAAAAAAAAAAluZXdfYWRtaW4AAAAAAAATAAAAAQAAA+kAAAACAAAH0AAAAAVFcnJvcgAAAA==",
         "AAAAAAAAADpFaXRoZXIgcGFydHkgcmVjb3JkcyB0aGUgaGFzaCBvZiB0aGVpciBvZmYtY2hhaW4gZXZpZGVuY2UuAAAAAAAPc3VibWl0X2V2aWRlbmNlAAAAAAMAAAAAAAAAB2RlYWxfaWQAAAAABgAAAAAAAAACYnkAAAAAABMAAAAAAAAACHVyaV9oYXNoAAAD7gAAACAAAAABAAAD6QAAAAIAAAfQAAAABUVycm9yAAAA",
         "AAAAAwAAAEZUaGUgdHdvIHJvbGVzIGluIGEgZGVhbC4gVGhlIGNvbnRyYWN0IG5ldmVyIG5lZWRzICJidXllciIgb3IgInNlbGxlciIuAAAAAAAAAAAABVBhcnR5AAAAAAAAAgAAAAxTZW5kcyBuYWlyYS4AAAAFUGF5ZXIAAAAAAAAAAAAAH0hvbGRzIHRoZSBzdGFibGVjb2luIGluIGVzY3Jvdy4AAAAABkxvY2tlcgAAAAAAAQ==",
         "AAAAAwAAACVXaHkgYSBkaXNwdXRlIGVuZGVkIHdpdGhvdXQgYSBydWxpbmcuAAAAAAAAAAAAAAtDbG9zZVJlYXNvbgAAAAACAAAAQ0EgdmFsaWQgY3JlZGl0IHByb29mIGFycml2ZWQ6IHRoZSBwYXltZW50IHdhcyBqdXN0IGxhdGUgKFQyOSwgVDM3KS4AAAAACkxhdGVDcmVkaXQAAAAAAAAAAAAdVGhlIGxvY2tlciByZWxlYXNlZCBtYW51YWxseS4AAAAAAAAIQ29uY2VkZWQAAAAB" ]),

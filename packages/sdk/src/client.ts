@@ -54,6 +54,8 @@ export function reader(net: NfaNetwork = TESTNET) {
       const deal_id = BigInt(id);
       return { ...ok((await escrow.get_deal({ deal_id })).result), id: deal_id };
     },
+    /** The ad's staking tier: 1-based tier, its per-deal cap, and the reserve for the next tier. */
+    async adTier(id: number) { return ok((await escrow.ad_tier({ ad_id: id })).result); },
     async reputation(merchant: string): Promise<Reputation> { return (await escrow.get_reputation({ merchant })).result; },
     async tellerLastSeen(merchant: string) { return (await escrow.teller_last_seen({ merchant })).result; },
     async ads(): Promise<AdView[]> {

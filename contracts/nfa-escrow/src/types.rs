@@ -44,6 +44,8 @@ pub enum Error {
     ConfigLocked = 36,
     /// A window, bond or fee outside the safe bounds (see `check_config`).
     BadConfig = 37,
+    /// The deal is larger than the ad's staking tier allows (more bond reserve raises the cap).
+    AboveTierLimit = 38,
 }
 
 /// Which way the stablecoin moves, from the taker's point of view.
@@ -107,6 +109,27 @@ pub struct NairaRecipient {
     pub name_hash: BytesN<32>,
 }
 
+/// A merchant staking tier: an ad whose bond reserve is at least `min_reserve` may open
+/// deals up to `max_deal` each. Bond reserve is what pays "not received" bonds, so a merchant
+/// with more at stake earns higher limits (and the app ranks their ads higher).
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Tier {
+    pub min_reserve: i128,
+    pub max_deal: i128,
+}
+
+/// An ad's current tier: `tier` is its 1-based index in `Config::tiers` (0 = below every
+/// tier, or no tiers configured), `max_deal` the per-deal cap that applies now, and
+/// `next_min_reserve` the reserve that unlocks the next tier, if there is one.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TierStatus {
+    pub tier: u32,
+    pub max_deal: i128,
+    pub next_min_reserve: Option<i128>,
+}
+
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Config {
@@ -131,6 +154,8 @@ pub struct Config {
     /// Share of the loser's bond paid to the arbiter who rules.
     pub arbiter_fee_bps: u32,
     pub max_deal: i128,
+    /// Staking tiers, ascending in both fields. Empty: no tier limits, only `max_deal`.
+    pub tiers: Vec<Tier>,
 }
 
 #[contracttype]
