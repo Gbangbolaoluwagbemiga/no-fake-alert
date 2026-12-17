@@ -2,62 +2,67 @@
 
 ## One line
 
-Proof of naira payment on Stellar: a zero-knowledge proof of the bank's own DKIM-signed alert email, verified by a Soroban contract, releases USDC. A screenshot or a spoofed SMS can't move anything.
+Proof of naira payment for every P2P platform: a zero-knowledge proof of the bank's own DKIM-signed alert, verified on Stellar, marks an order paid. One alert pays one order, on every platform. A screenshot or a spoofed SMS can't produce one.
 
 ## The problem
 
-Since Binance ended naira services in 2024, naira↔USDC trades settle between strangers on Telegram, WhatsApp and smaller P2P platforms. The seller checks a screenshot or an SMS, under pressure, and releases. The "fake alert" (a forged transfer screenshot, a spoofed bank SMS) is the everyday scam that follows.
+Since Binance ended naira services in 2024, naira↔USDC trades settle between strangers on smaller P2P platforms, OTC desks, Telegram and WhatsApp. On all of them a merchant checks a screenshot or an SMS, under pressure, and releases. The "fake alert" (a forged transfer screenshot, a spoofed bank SMS) is the everyday scam that follows. Each platform fights it alone, with support agents and appeals.
 
 ## What's new
 
-Nigerian banks sign their alert emails with DKIM. NFA proves, in zero knowledge, "this email was signed by the bank's registered key, credits exactly ₦50,248.00, to this merchant's inbox and account", and reveals nothing else from the inbox. `nfa_verifier` checks the proof on Soroban (UltraHonk, about 82M CPU, 21% of a transaction's limit), and the escrow releases.
+Nigerian banks sign their alert emails with DKIM. NFA proves, in zero knowledge, "this email was signed by the bank's registered key, credits exactly ₦50,248.00, to this merchant's inbox and account, after the order opened", and reveals nothing else from the inbox. `nfa_verifier` checks the proof on Soroban (UltraHonk, about 82M CPU, 21% of a transaction's limit).
 
-- **Both proofs, plus a bond.** The merchant's credit alert releases at once. The buyer's debit alert starts a default timer. A "not received" flag costs a bond and goes to an arbiter. Late genuine credits resolve disputes automatically.
-- **Teller.** An agent on the merchant's own machine watches the inbox, proves each alert locally and releases. The alert never leaves the machine. The release path has no LLM; Teller's key can only send heartbeats and raise bonded flags.
-- **A building block, not just a marketplace.** `verify_naira_payment()` (Rust crate) and `@nofakealert/sdk` let any Stellar contract accept a naira bank transfer. The second app, the Naira Match Fund, uses it to unlock matched donations when a school proves it received a naira transfer.
+- **Proof of payment as a public service, not another exchange.** A platform keeps its users, order book and escrow. It opens an order on `nfa-attest` (an API call), and gets `payment_verified` on-chain plus a signed webhook when the merchant's alert is proven. The contract holds no funds and has no admin.
+- **What no single platform can build alone.** Each proven alert's nullifier is spent in one set shared across platforms: an alert that paid an order on one platform is refused on every other one. And while one platform has an order open to a merchant for ₦50,248, no platform can open a look-alike for the same merchant and amount.
+- **Teller, the agent that does what a person can't.** It runs on the merchant's machine, watches the bank inbox around the clock, rejects forgeries at the DKIM check, turns each genuine alert into a zero-knowledge proof in seconds, and submits it for the matching order on whichever platform opened it. Its key can't move funds, so a stolen Teller key steals nothing. The money path is fixed rules, with no LLM in it.
+- **The reference app proves the full design.** NFA's own USDC marketplace runs both proofs (the merchant's credit releases; the buyer's debit starts a default timer), bonded "not received" disputes with an arbiter, and late credits that resolve disputes automatically. A second app, the Naira Match Fund, uses the same `verify_naira_payment()` crate.
 
 ## Who pays
 
-A Nigerian P2P USDC merchant: a person or small desk selling USDC to strangers many times a day, who loses the whole trade when a fake alert works. NFA removes their manual check, the slowest and riskiest step of each trade. Pricing is proposed, not live ([BUSINESS.md](BUSINESS.md)).
+First buyer: **naira P2P platforms and OTC desks**, which carry the cost of fake alerts in losses, appeals and support staff. One integration (open an order, read one result) replaces the manual check for all their merchants. Merchants trading off-platform can run Teller themselves. Pricing is proposed, not live, and **no platform has agreed to integrate yet**: the platforms in the demo are fictional ([BUSINESS.md](BUSINESS.md)).
 
-## Try it (no Nigerian bank account needed)
+## Try it (no Nigerian bank account, no wallet)
 
-1. Open https://no-fake-alert.vercel.app/market. A passkey creates a smart wallet; fees are sponsored.
-2. Take the demo desk's ad. Press **Try a fake alert**: it's stamped FORGED and never reaches the chain.
-3. Press **Pay with TestBank**. TestBank is a fictional bank whose DKIM key is in the on-chain registry. The desk's Teller proves the alert and USDC lands in your wallet in about 10 seconds.
-4. Open the proof receipt: what was proven, what stayed private, and the transaction.
+1. Open https://no-fake-alert.vercel.app/platforms. Two **fictional** platforms list the same merchant.
+2. On Demo Platform A, **Open order**. The contract picks a unique amount and a reference.
+3. **Send a forged alert**: Teller rejects it at the DKIM check; nothing reaches the chain.
+4. **Buyer pays (TestBank)**. TestBank is a fictional bank whose DKIM key is in the on-chain registry. The merchant's Teller proves the alert; the order turns *Payment proven*; the platform receives a signed webhook, confirms on-chain and releases.
+5. **Reuse the alert on Demo Platform B**: the contract refuses it ("This alert was already used.").
 
-Or prove an alert in your own browser at https://no-fake-alert.vercel.app/testbank and watch the deployed verifier accept it.
+The reference marketplace is at https://no-fake-alert.vercel.app/market (a passkey wallet, sponsored fees, USDC in about 10 seconds). Or prove an alert in your own browser at https://no-fake-alert.vercel.app/testbank.
 
 ## Check every claim
 
 | Claim | Check |
 |---|---|
-| ZK proof of a bank email verified on Stellar, USDC released | [tx 63727d71](https://stellar.expert/explorer/testnet/tx/63727d71f8f17c738bbac2f87dafa77c1eaa53d7bfd05e54cbb050e30d610a3b) |
+| A platform order verified by a ZK proof of a bank email on Stellar | [tx ea266f81](https://stellar.expert/explorer/testnet/tx/ea266f81068799230b21563b5d12012d1de55e8948e4b7ab854247e9bcdb065b); the reuse on a second platform and the look-alike amount are refused (`pnpm --filter @nofakealert/scripts e2e:attest`) |
+| ZK proof releases USDC in the reference escrow | [tx 63727d71](https://stellar.expert/explorer/testnet/tx/63727d71f8f17c738bbac2f87dafa77c1eaa53d7bfd05e54cbb050e30d610a3b) |
 | Disputes: bonded flag, arbiter ruling | [tx 7b0f94ed](https://stellar.expert/explorer/testnet/tx/7b0f94edc6bdfedbb3ff0e46776683c41d5dbcab3c94e05569a15ea4ed8a3fba) |
 | A late genuine credit closes a dispute | [tx ef90f893](https://stellar.expert/explorer/testnet/tx/ef90f893ac9dabee24ff5ad7121342fc504bebf01d941608d5c85dce3ff0644d) |
 | A second app on the same proof | [tx b2b8e0b4](https://stellar.expert/explorer/testnet/tx/b2b8e0b4a14074121d04ff08ac2abf20ad81d81a5a2fc7561e837c8f6b5549a4) |
 | Admin changes need two of three signers | [tx a1a02eb3](https://stellar.expert/explorer/testnet/tx/a1a02eb3bec653a1f5a01402b594c2f9594fccb7d189f62c995c3182cf0e0d58) |
-| Deployed wasm equals the source | `scripts/verify-wasm.sh v0.4.2` |
+| Deployed wasm equals the source (the five released contracts) | `scripts/verify-wasm.sh v0.4.2`, or `gh attestation verify` |
 | Every hash in the docs is real | `pnpm --filter @nofakealert/scripts verify-claims` (runs in CI) |
 
 All transactions are listed in [EVIDENCE.md](EVIDENCE.md).
 
 ## Tested
 
-- 96 contract tests, including one per threat-model row (37 rows, [THREAT_MODEL.md](THREAT_MODEL.md)) and a 2,000-case property run.
+- 108 contract tests, including one per threat-model row ([THREAT_MODEL.md](THREAT_MODEL.md)), a 2,000-case property run and a real proof through the real verifier for both the escrow and `nfa-attest`.
 - 37 circuit tests, including every forgery we could think of: an edited digit, the wrong key, appended text, duplicate headers, a shared email-service signature, a self-transfer.
-- 128 TypeScript tests.
-- 20 Playwright tests that drive the production site on testnet: buy, sell, disputes, passkeys, onboarding, receipt, PWA, agents.
+- 150 TypeScript tests, including Teller's any-platform mode, webhook signing and the SSRF guard on webhook URLs.
+- 21 Playwright tests that drive the production site on testnet: platforms, buy, sell, disputes, passkeys, onboarding, receipt, PWA, agents.
 
 ## What's real and what isn't
 
 - **Testnet only.**
+- **No outside users yet.** Every order, deal and proof so far came from our own demo desk, demo platforms and test scripts. /stats shows them apart.
+- **No platform has integrated.** The two on /platforms are fictional, run by our API.
 - **TestBank is fictional,** so anyone can run the flow. A real-bank template (GTBank, Opay) waits on checking a real alert's DKIM headers. Until then, the real-bank proof is not done.
 - **KYC is a labelled mock.**
 - **The ZK verifier code is unaudited.** It's newer than the upstream audit; each circuit records its proof system, so it can be swapped through the timelock.
-- **Built and tested but not yet run live** (they need owner credentials): Telegram, WhatsApp, the Gmail API inbox, a CCTP burn from Sepolia.
-- **No merchant feedback yet.** We quote none.
+- **nfa-attest is not yet in the CI-built, attested release** (the other five contracts are).
+- **No merchant or platform feedback yet.** We quote none.
 
 ## Team
 
@@ -65,7 +70,7 @@ Gbangbola Oluwagbemiga Philip: founder of SecureFlow, winner of the Scaffold Ste
 
 ## Links
 
-- Live app: https://no-fake-alert.vercel.app
+- Live app: https://no-fake-alert.vercel.app (platforms: /platforms)
 - API health: https://api-production-01a06e64.up.railway.app/healthz
 - Demo script: [DEMO.md](DEMO.md)
 - Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)

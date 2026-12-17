@@ -5,6 +5,11 @@ its unique amount, proves the email locally and calls `release_with_proof`. That
 makes auto-release happen. It runs on the merchant's machine with **only the scoped teller
 key**, which can heartbeat and flag but never move funds (T32).
 
+**Any-platform mode.** Set `ACCOUNT_LAST4` too and Teller also watches `nfa_attest`: for an
+alert that matches no deal, it asks `order_for_amount` which platform's open order it pays,
+proves it and calls `submit_proof`. The platform gets a `payment_verified` event (or webhook).
+An alert that matches both a deal and an order is held for the merchant, never guessed.
+
 ```sh
 cp apps/teller/.env.example .env.teller   # fill in the teller key, merchant address, ad ids, alert address, salt
 pnpm --filter @nofakealert/teller start   # or: docker compose --profile teller up

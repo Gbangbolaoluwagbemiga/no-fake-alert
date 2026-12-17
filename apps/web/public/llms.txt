@@ -1,12 +1,13 @@
 # No Fake Alert
 
-> USDC on Stellar is released only when a zero-knowledge proof (Noir, UltraHonk) of the bank's own DKIM-signed alert email verifies on-chain. It ends the "fake alert" scam in Nigerian naira P2P trading. Stellar testnet.
+> Proof of naira payment for every P2P platform. A platform opens an order; a zero-knowledge proof (Noir, UltraHonk) of the bank's own DKIM-signed alert email is verified on Stellar, and the order is marked paid. One alert pays one order, across all platforms. It ends the "fake alert" scam in Nigerian naira P2P trading. Stellar testnet.
 
 ## For agents
 - [skill.md](https://no-fake-alert.vercel.app/skill.md): MCP tools, SDK helpers, the Rust crate, API endpoints, contract IDs and the rules an agent must keep
 
 ## For people
-- [App](https://no-fake-alert.vercel.app/market): buy or sell USDC with a passkey wallet
+- [For platforms](https://no-fake-alert.vercel.app/platforms): two fictional platforms open orders, get signed webhooks, and can't reuse each other's alerts
+- [Reference marketplace](https://no-fake-alert.vercel.app/market): buy or sell USDC with a passkey wallet
 - [TestBank](https://no-fake-alert.vercel.app/testbank): sign a test bank alert and prove it in your browser
 - [Proof receipts](https://no-fake-alert.vercel.app/proofs): what each release proved, and its transaction
 - [Developers](https://no-fake-alert.vercel.app/developers)

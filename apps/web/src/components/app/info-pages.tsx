@@ -140,6 +140,7 @@ export function BanksView() {
 export function StatsView() {
   const { data, isLoading } = useStats();
   const off = useQuery({ queryKey: ["offchain"], queryFn: api.offchain, refetchInterval: 20_000, retry: 1 });
+  const origin = useQuery({ queryKey: ["origin"], queryFn: api.origin, refetchInterval: 60_000, retry: 1 });
   const onchain = [
     { icon: BadgeCheck, k: "Proof-verified trades", v: data ? <AnimatedNumber value={data.verified} /> : null },
     { icon: Sparkles, k: "USDC settled", v: data ? formatAsset(data.volume) : null },
@@ -151,7 +152,7 @@ export function StatsView() {
   return (
     <Shell>
       <PageHead eyebrow="Live stats" title="Numbers we can't make up.">
-        On-chain figures are read from the escrow contract on Stellar testnet. Off-chain counters come from the hosted Teller and are labelled as such.
+        On-chain figures are read from the escrow contract on Stellar testnet, and nearly all of them are our own testing (split below). Off-chain counters come from the hosted Teller and are labelled as such.
       </PageHead>
       <p className="mt-10 mb-4 text-sm font-semibold">On-chain</p>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -182,6 +183,27 @@ export function StatsView() {
         </div>
       </div>
       {off.data && <p className="mt-3 text-xs text-muted-foreground">{off.data.note}</p>}
+
+      <p className="mt-10 mb-1 text-sm font-semibold">Who made these numbers</p>
+      <p className="mb-4 max-w-3xl text-sm text-muted-foreground">So far this is almost all us: our demo desk, our fictional demo platforms and our test scripts. We split it by address so nobody mistakes our own testing for traction.</p>
+      <div className="overflow-x-auto rounded-3xl border bg-card/70">
+        <table className="w-full text-sm">
+          <thead><tr className="border-b text-left text-muted-foreground"><th className="p-4 font-medium"></th><th className="p-4 font-medium">Ours (demo and tests)</th><th className="p-4 font-medium">Not ours (upper bound)</th></tr></thead>
+          <tbody>
+            {([["Ads", origin.data?.ads], [`Deals (last ${origin.data?.deals.scanned ?? "…"})`, origin.data?.deals], ["Platform orders (nfa-attest)", origin.data?.platformOrders]] as const).map(([k, v]) => (
+              <tr key={k} className="border-b last:border-0"><td className="p-4">{k}</td><td className="p-4 tabular">{v ? v.ours : "–"}</td><td className="p-4 tabular">{v ? v.notOurs : "–"}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {origin.data && (
+        <details className="mt-3 text-xs text-muted-foreground">
+          <summary className="cursor-pointer">{origin.data.note} Our addresses ({Object.keys(origin.data.ourAddresses).length})</summary>
+          <ul className="mt-2 space-y-1 font-mono">
+            {Object.entries(origin.data.ourAddresses).map(([a, label]) => <li key={a}>{shortAddress(a, 6)}: {label}</li>)}
+          </ul>
+        </details>
+      )}
     </Shell>
   );
 }

@@ -19,7 +19,14 @@
  SDK (TS) · nfa-interface (Rust) · nfa-mcp · checkout widget · template kit
 ```
 
-**Only `nfa_verifier` knows about the proof system.** The escrow and the match fund call
+**Platform layer (D-030).** `nfa_attest` is a sixth contract that holds no funds and has no admin.
+Any P2P platform opens an order (`open_order`) and learns when it's paid, by an on-chain read
+(`is_verified`) or a signed webhook from the API's `/v1`. Teller in any-platform mode
+(`ACCOUNT_LAST4` set) finds the order an alert pays with `order_for_amount`, proves it and calls
+`submit_proof`. The nullifier set lives in the verifier, so one alert pays one order or deal
+across every platform and the escrow (T38). The marketplace (`nfa_escrow`) is the reference app.
+
+**Only `nfa_verifier` knows about the proof system.** The escrow, the match fund and `nfa_attest` call
 `verify_naira_payment` (from `nfa-interface`), which in turn:
 - asks the verifier to check the proof and decode its 14 public outputs;
 - asks the registry whether the key and both domains were valid at the alert's timestamp;

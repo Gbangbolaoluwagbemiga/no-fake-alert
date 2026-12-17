@@ -1,8 +1,10 @@
 # No Fake Alert
 
-**The problem.** Since the big exchanges left naira P2P, Nigerian traders settle with strangers by looking at screenshots and SMS alerts, and the "fake alert" (a Photoshopped transfer, a spoofed bank SMS) robs them every day.
-**The fix.** USDC is released only when a zero-knowledge proof (Noir, UltraHonk) of the bank's own DKIM-signed alert email verifies on Stellar. No screenshots, no SMS, no shared bank logins.
-**For** Nigerian P2P merchants first, everyday Nigerians buying dollars with a passkey, and any Stellar app that wants to accept a naira bank transfer without trusting anyone.
+**The problem.** Since the big exchanges left naira P2P, every platform, OTC desk and merchant that settles naira with strangers checks payment by looking at a screenshot or an SMS. The "fake alert" (a Photoshopped transfer, a spoofed bank SMS) robs them every day.
+**The fix.** Proof of naira payment as a public service on Stellar. A platform opens an order; the merchant's bank emails its usual DKIM-signed alert; a zero-knowledge proof (Noir, UltraHonk) of that alert is verified on-chain, and the order is marked paid. One alert can pay one order, across every platform. No screenshots, no SMS, no shared bank logins, and nothing to trust: the contract holds no funds and has no admin.
+**For** P2P platforms, OTC desks and wallets that settle naira (first buyer), and their merchants. NFA's own USDC marketplace is the reference app that runs the full design: escrow, both proofs, bonded disputes.
+
+**The agent: Teller.** Teller runs on the merchant's machine and does what no person can do reliably. It watches the bank inbox around the clock, checks each alert's DKIM signature and turns a genuine one into a zero-knowledge proof in seconds, then submits it for the matching order on whichever platform opened it (any-platform mode). Forged alerts die at the DKIM check before anything reaches the chain. Its key can only prove, heartbeat and flag: it can't move funds, so a stolen Teller key steals nothing. The money path is fixed rules; the optional chat (Telegram, WhatsApp) only explains.
 
 > Testnet only. TestBank is a fictional bank with a real DKIM key in the on-chain registry, so anyone can run the whole flow without a Nigerian bank account.
 
@@ -12,6 +14,7 @@
 
 | Claim | How to check it |
 |---|---|
+| Any platform can get proof of payment for its own order, and one alert can't pay two orders on two platforms | [/platforms](https://no-fake-alert.vercel.app/platforms): two **fictional** platforms, a forged alert rejected, the genuine one proven by the merchant's Teller, a signed webhook, and the reuse refused. On-chain (`e2e:attest`): order verified in [tx ea266f81](https://stellar.expert/explorer/testnet/tx/ea266f81068799230b21563b5d12012d1de55e8948e4b7ab854247e9bcdb065b), the same alert refused on platform B (`AlreadyUsed`, #110), a look-alike amount refused while the first order is open (`AmountInUse`, #7) |
 | A zero-knowledge proof of a DKIM-signed bank email is verified **on Stellar** | [tx 63727d71](https://stellar.expert/explorer/testnet/tx/63727d71f8f17c738bbac2f87dafa77c1eaa53d7bfd05e54cbb050e30d610a3b) calls `nfa_verifier`, whose circuits are registered as `UltraHonkKeccakZk` (read it: `circuit --circuit_id tb_credit`). Or prove one in your own browser at [/testbank](https://no-fake-alert.vercel.app/testbank) (6–15 s) and watch the deployed verifier accept it |
 | A proven credit alert releases USDC with no human involved | [tx 63727d71](https://stellar.expert/explorer/testnet/tx/63727d71f8f17c738bbac2f87dafa77c1eaa53d7bfd05e54cbb050e30d610a3b), or do it yourself in two minutes (below) |
 | A forged alert (one digit edited) can't release anything | Press **Try a fake alert** on any deal, or flip **Tamper** on [/testbank](https://no-fake-alert.vercel.app/testbank) |
@@ -19,17 +22,21 @@
 | The bank key is in an on-chain registry with a timelock | [`nfa_registry`](https://stellar.expert/explorer/testnet/contract/CCAGVCWZSVJK7HBS7GTKBGEYH22ZTA7TPUHIDMR76KPRQGW4AVCSQZVF) and the change log at [/banks](https://no-fake-alert.vercel.app/banks) |
 | Bigger merchant stake, bigger deal limit (staking tiers), enforced on-chain | `ad_tier` on any ad; a deal over the tier cap is refused with `AboveTierLimit` (#38), then accepted after staking: [tx ca7dea32](https://stellar.expert/explorer/testnet/tx/ca7dea32a9db908b363d7f58bb7fb85624e75f505d8b4dd6f5b99dee87e03e09) → [tx 34da59d8](https://stellar.expert/explorer/testnet/tx/34da59d8a99f7a7f951b81898adf93066699a1ff7ca967d25e7fef24ddf052c4) (`pnpm --filter @nofakealert/scripts e2e:testnet`) |
 | No single key can change bank keys, circuits, arbiters or escrow settings | Every admin is [`GAVA6PZ2…`](https://stellar.expert/explorer/testnet/account/GAVA6PZ2SVXDECRSVCGZ6FUHYTABB3X6HMLUCUIW2DIGSVCDAPFIK6MQ), a 2-of-3 multisig account with its master key disabled. One signature is refused; two are accepted: [tx a1a02eb3](https://stellar.expert/explorer/testnet/tx/a1a02eb3bec653a1f5a01402b594c2f9594fccb7d189f62c995c3182cf0e0d58) |
-| The deployed contracts are exactly this source | `stellar contract fetch --id <contract> -o c.wasm && gh attestation verify c.wasm --repo Gbangbolaoluwagbemiga/no-fake-alert` passes for all five (GitHub build provenance). Or `scripts/verify-wasm.sh v0.4.2`, which rebuilds the tag and compares SHA-256 with `stellar contract fetch` for all five contracts (all match). The wasm was built in GitHub Actions ([release workflow](.github/workflows/release-contracts.yml)) |
+| The deployed contracts are exactly this source | `stellar contract fetch --id <contract> -o c.wasm && gh attestation verify c.wasm --repo Gbangbolaoluwagbemiga/no-fake-alert` passes for all five released contracts (GitHub build provenance; nfa-attest joins at the next release tag). Or `scripts/verify-wasm.sh v0.4.2`, which rebuilds the tag and compares SHA-256 with `stellar contract fetch` for all five contracts (all match). The wasm was built in GitHub Actions ([release workflow](.github/workflows/release-contracts.yml)) |
 | Every hash and contract in these docs is real | `pnpm --filter @nofakealert/scripts verify-claims` checks every transaction hash cited in the docs (all succeeded on testnet), every contract ID and the live URLs. It runs in CI |
 
-**Who pays and why they'd switch:** a Nigerian P2P USDC merchant stops checking alerts by hand and stops losing trades to forged screenshots. The pricing is proposed, not live. See [docs/BUSINESS.md](docs/BUSINESS.md).
+**Who pays and why they'd switch:** a naira P2P platform stops paying for fake-alert losses, appeals and manual payment checks with one integration (an API call to open an order, a webhook or one on-chain read to release). Its merchants stop checking alerts by hand. The pricing is proposed, not live, and **no platform has agreed to integrate**: the platforms on /platforms are fictional. See [docs/BUSINESS.md](docs/BUSINESS.md).
+
+**Usage so far, honestly:** every order, deal and proof on these contracts came from our own demo desk, demo platforms and test scripts. There are no outside users yet. [/stats](https://no-fake-alert.vercel.app/stats) separates the two by address.
 
 ### What's built, by tier
 
-**Core: the one loop.** A forged alert can't release anything. A real bank-signed alert is proven, the proof is verified on Soroban, and `release_with_proof` pays the buyer.
+**Core: the one loop.** A forged alert can't release anything. A real bank-signed alert is proven, the proof is verified on Soroban, and the order is paid: a platform's order (`nfa-attest`) or a deal in NFA's own escrow.
 
 | Feature | Status | Checked by |
 |---|---|---|
+| Proof of payment for any platform (`nfa-attest`): open an order, Teller proves the alert, `payment_verified`; one alert per order across all platforms; one open amount per merchant across platforms | Live on testnet | contract tests ×12 (incl. a real proof), [tx ea266f81](https://stellar.expert/explorer/testnet/tx/ea266f81068799230b21563b5d12012d1de55e8948e4b7ab854247e9bcdb065b), e2e `platforms.spec`, `e2e:attest` |
+| Platform API: `/v1` order reads from the chain, webhooks registered with the platform's key and HMAC-signed, sponsored fees; SDK `openOrder`, `orders().isVerified`, `verifyWebhook` | Live (API on Railway) | API 8 tests (incl. SSRF guard), SDK 8 tests, e2e `platforms.spec` |
 | Forged alert (one digit edited) is stamped FORGED and never reaches the chain | Live on testnet | e2e `testbank.spec` (T1/T3), `deal.spec` |
 | Real alert → zero-knowledge proof on the merchant's machine → `release_with_proof` → USDC to the buyer, 9–15 s on the hosted desk | Live on testnet | [tx 63727d71](https://stellar.expert/explorer/testnet/tx/63727d71f8f17c738bbac2f87dafa77c1eaa53d7bfd05e54cbb050e30d610a3b), e2e `deal.spec` |
 | The same proof made in your browser and accepted by `nfa_verifier` | Live on testnet | e2e `testbank.spec` (T20), [/testbank](https://no-fake-alert.vercel.app/testbank) |
@@ -40,7 +47,7 @@
 |---|---|---|
 | Payer protection: a debit proof, then default release if the merchant stalls | Live on testnet | [tx 1432158d](https://stellar.expert/explorer/testnet/tx/1432158db24b468d9be770a92fbfa89fea2c4e06f01c6c579c17e85d206f0629) (debit proof, v4), [tx 765ed298](https://stellar.expert/explorer/testnet/tx/765ed29887e2d24a3877247f9368d8210baad7d04757054a5347407c27e2a4c2) (debit proof), default release [tx 5862b02e](https://stellar.expert/explorer/testnet/tx/5862b02e3542f92cf60919daa8916aebf2c13f8653651216f7207c3db81a4e43) (v2), e2e `dispute.spec` |
 | Bonded "not received" disputes, an arbiter ruling with a session-ID check, late credit auto-resolving | Live on testnet | [tx 7b0f94ed](https://stellar.expert/explorer/testnet/tx/7b0f94edc6bdfedbb3ff0e46776683c41d5dbcab3c94e05569a15ea4ed8a3fba) (ruling), [tx ef90f893](https://stellar.expert/explorer/testnet/tx/ef90f893ac9dabee24ff5ad7121342fc504bebf01d941608d5c85dce3ff0644d) (late credit), e2e `dispute.spec` ×2 |
-| Teller: watches a folder, IMAP or the Gmail API (read-only), proves locally, releases, sends heartbeats, auto-flags | Live (hosted desk); IMAP tested against a real mail server in CI; Gmail tested against a mocked API | `apps/teller` (40 tests + 4 IMAP) |
+| Teller: watches a folder, IMAP or the Gmail API (read-only), proves locally, pays the matching escrow deal or platform order, sends heartbeats, auto-flags | Live (hosted desk, any-platform mode on); IMAP tested against a real mail server in CI; Gmail tested against a mocked API | `apps/teller` (45 tests + 4 IMAP) |
 | Bank key registry with a timelock and immediate revoke, governed by a 2-of-3 multisig | Live on testnet | [`nfa_registry`](https://stellar.expert/explorer/testnet/contract/CCAGVCWZSVJK7HBS7GTKBGEYH22ZTA7TPUHIDMR76KPRQGW4AVCSQZVF), [/banks](https://no-fake-alert.vercel.app/banks) |
 | Merchant onboarding: one alert proven end to end before ads unlock | Live | e2e `merchant.spec`, `onboarding.spec` |
 | `verify_naira_payment()` (Rust crate) and `@nofakealert/sdk` | Live on testnet | the match fund's [tx ee77acc0](https://stellar.expert/explorer/testnet/tx/ee77acc0dbf15bacd32e2aa5d5d406e185604e40d5d18f1c681a8066a24abe37); SDK 17 tests (incl. CCTP) |
@@ -51,8 +58,6 @@
 |---|---|---|
 | Sell USDC (the desk pays naira and proves its debit; you prove your credit) | Live on testnet | [tx 9c31b0e3](https://stellar.expert/explorer/testnet/tx/9c31b0e366c6fca7b10fd7fd84ab6b4f0e0c3a955e093534959a4dea31ed6b64), e2e `sell.spec` |
 | Merchant staking tiers: bond reserve sets the deal cap (Starter 25, Verified 100, Pro 1,000) and the market ranking | Live on testnet | contract tests ×4, [tx ca7dea32](https://stellar.expert/explorer/testnet/tx/ca7dea32a9db908b363d7f58bb7fb85624e75f505d8b4dd6f5b99dee87e03e09), e2e `deal.spec` (Verified badge read from `ad_tier`) |
-| EURC ads (Circle testnet EURC), alongside USDC | Contracts live; the desk's EURC ad **waits for testnet EURC** (no testnet DEX sells it; Circle's faucet is a web form, owner item) | contract test `a_second_asset_trades_on_its_own_ledger` |
-| Deposit from any chain: USDC burned on Ethereum or Base Sepolia arrives in the merchant's Stellar wallet (Circle CCTP V2, Stellar forwarder) | Built; the claim path is live (`POST /cctp/claim`). Not run end to end: needs a Sepolia key with test USDC (owner) | SDK 6 tests on a real Sepolia→Stellar message; live probes: a replayed message is refused (`#6908`) and a corrupted attestation too (`#6002`) |
 | 2-of-3 multisig admin (T13) | Live on testnet | [tx d80531c4](https://stellar.expert/explorer/testnet/tx/d80531c4e75b90f8a492e02e2a65e39fa613a7065fb785267a1459e53ebf9ed4) (account), [tx a1a02eb3](https://stellar.expert/explorer/testnet/tx/a1a02eb3bec653a1f5a01402b594c2f9594fccb7d189f62c995c3182cf0e0d58) (two signatures accepted) |
 | Reproducible, CI-built contracts (release v0.4.2) | Live on testnet | `scripts/verify-wasm.sh v0.4.2`: all five hashes match |
 | Naira Match Fund, a second app on the same proof, with the Pay-with-Naira widget | Live on testnet | e2e `fund.spec`, checkout 7 tests |
@@ -61,6 +66,13 @@
 | MCP server; `skill.md` and `llms.txt` for agents | Built and tested; the files are live | MCP 7 tests, e2e `agents.spec` |
 | Bank template kit (`nfa template test`) | Built and tested; runs locally | 8 tests, [ADD_A_BANK](docs/ADD_A_BANK.md) |
 | KYC-backed name match | **Mock provider (labelled MOCK)**; Didit needs an API key | API tests |
+
+**Built and tested, not run live (each needs an owner item).**
+
+| Feature | Status | Checked by |
+|---|---|---|
+| EURC ads (Circle testnet EURC), alongside USDC | Contracts live; the desk's EURC ad **waits for testnet EURC** (no testnet DEX sells it; Circle's faucet is a web form, owner item) | contract test `a_second_asset_trades_on_its_own_ledger` |
+| Deposit from any chain: USDC burned on Ethereum or Base Sepolia arrives in the merchant's Stellar wallet (Circle CCTP V2, Stellar forwarder) | Built; the claim path is live (`POST /cctp/claim`). Not run end to end: needs a Sepolia key with test USDC (owner) | SDK 6 tests on a real Sepolia→Stellar message; live probes: a replayed message is refused (`#6908`) and a corrupted attestation too (`#6002`) |
 | Teller's Telegram and WhatsApp chat (rule-based commands; the LLM only talks) | Built and tested; **needs the owner's bot token / Meta WhatsApp credentials** to run live | Teller tests (WhatsApp: signature check, webhook, commands) |
 
 **Not done:** a real-bank template and proof (Gate 0, owner); USDT0 (Tether has no testnet deployment on Stellar); the stellar.expert verified-source badge (the contracts carry `source_repo` meta and a GitHub attestation, but stellar.expert doesn't show a validation for them yet); live runs of WhatsApp, Gmail and a CCTP burn (owner credentials).
@@ -74,6 +86,10 @@
 ---
 
 ## Try it in two minutes (no install)
+
+**As a platform:** open **https://no-fake-alert.vercel.app/platforms**. On *Demo Platform A* (fictional) press **Open order**, then **Send a forged alert** (rejected before any proof), then **Buyer pays (TestBank)**. The merchant's Teller proves the genuine alert, the order turns *Payment proven* on-chain, and the platform gets a signed webhook. Then press **Reuse the alert on Demo Platform B**: the contract refuses it. No wallet needed.
+
+**As a buyer, on the reference marketplace:**
 
 1. Open **https://no-fake-alert.vercel.app/market** and press **Sign in → Create a new wallet**.
    - That's a passkey smart account (Face ID or fingerprint): no seed phrase, no XLM.
@@ -142,8 +158,8 @@ match-fund and TestBank Playwright specs against the local stack all pass.
 
 ```sh
 pnpm install
-pnpm -r test                                    # 112 TypeScript tests (+4 IMAP tests against a real mail server in CI; the SDK's native-proof test needs bb on PATH)
-cd contracts && cargo test --workspace          # 91 contract tests, incl. real-proof tests and property tests
+pnpm -r test                                    # 150 TypeScript tests (+4 IMAP tests against a real mail server in CI; the SDK's native-proof test needs bb on PATH)
+cd contracts && cargo test --workspace          # 108 contract tests, incl. real-proof tests and property tests
 cd circuits && nargo test --workspace           # 37 circuit tests
 E2E_BASE_URL=https://no-fake-alert.vercel.app pnpm --filter @nofakealert/web exec playwright test --project=desktop
                                                 # 20 browser tests on real testnet (passkeys included)
@@ -169,9 +185,11 @@ Toolchain (pinned, see [docs/VERSIONS.md](docs/VERSIONS.md)):
 | nfa_registry | [`CCAGVCWZSVJK7HBS7GTKBGEYH22ZTA7TPUHIDMR76KPRQGW4AVCSQZVF`](https://stellar.expert/explorer/testnet/contract/CCAGVCWZSVJK7HBS7GTKBGEYH22ZTA7TPUHIDMR76KPRQGW4AVCSQZVF) |
 | nfa_arbitration | [`CAZJPYNKPPNJUBDRY6NQQQDJNP6H5QROMOHCE6CSJZS73C4GEMDIVAS2`](https://stellar.expert/explorer/testnet/contract/CAZJPYNKPPNJUBDRY6NQQQDJNP6H5QROMOHCE6CSJZS73C4GEMDIVAS2) |
 | nfa_match_fund (second app) | [`CB7TTIXHNS56377P7WL77HCMHHEWMMJ2TTQYCEOOWEC7X7N6P5PEIAHK`](https://stellar.expert/explorer/testnet/contract/CB7TTIXHNS56377P7WL77HCMHHEWMMJ2TTQYCEOOWEC7X7N6P5PEIAHK) |
+| nfa_attest (proof of payment for any platform) | [`CBEYDDBG6G73MULA4F5RWWDYX4W5HMO7TINMPDYI3NFG5CAWGYJ3RST3`](https://stellar.expert/explorer/testnet/contract/CBEYDDBG6G73MULA4F5RWWDYX4W5HMO7TINMPDYI3NFG5CAWGYJ3RST3). Built locally, not yet part of the CI-built, attested release (D-030) |
 
 | Flow (release v4 / v0.4.2, zero-knowledge proofs, 2026-12-17) | Transaction |
 |---|---|
+| Platform order verified by a zero-knowledge credit proof (`nfa-attest`; the same alert then refused on a second platform, #110) | [`ea266f81…065b`](https://stellar.expert/explorer/testnet/tx/ea266f81068799230b21563b5d12012d1de55e8948e4b7ab854247e9bcdb065b) |
 | Buy: hosted Teller releases on a zero-knowledge credit proof | [`63727d71…0a3b`](https://stellar.expert/explorer/testnet/tx/63727d71f8f17c738bbac2f87dafa77c1eaa53d7bfd05e54cbb050e30d610a3b) |
 | Staking tier: deal over the Starter cap refused (#38), accepted after staking, released by proof | [`7f3ab289…c790`](https://stellar.expert/explorer/testnet/tx/7f3ab2896d7cdcc6e67eefb91f98a7654ebcbe7e6cc3802d69d147613ce5c790) |
 | Sell: the desk's debit proof (`claim_paid`) | [`1432158d…0629`](https://stellar.expert/explorer/testnet/tx/1432158db24b468d9be770a92fbfa89fea2c4e06f01c6c579c17e85d206f0629) |
@@ -234,7 +252,7 @@ Anyone can check their own bank locally with `nfa template test` ([docs/ADD_A_BA
 ## What's real, what's mocked, what's not done
 
 **Real:**
-- the five contracts on testnet;
+- the six contracts on testnet (five from the attested v0.4.2 release, plus nfa-attest);
 - zero-knowledge Noir proofs of DKIM-signed emails verified on Soroban;
 - Circle testnet USDC;
 - passkey smart accounts with sponsored fees;
@@ -280,6 +298,7 @@ Progress is tracked in [PROGRESS.md](PROGRESS.md).
 |---|---|
 | **Rust** | `nfa-interface` provides `verify_naira_payment(env, verifier, registry, circuit, proof, inputs, expected)`. Example: [contracts/nfa-interface/README.md](contracts/nfa-interface/README.md). `nfa-match-fund` is a complete second contract built on it |
 | **TypeScript** | [`@nofakealert/sdk`](packages/sdk): `openDeal`, `watchDeal`, `releaseWithProof`, `claimPaid`, `flag`, `getDeal`, and `proveAlert` (Node), plus generated clients and `humanError()` |
+| **Platforms** | `openOrder`, `orders().isVerified`, `watchOrder` and `verifyWebhook` in the SDK; the `/v1` API (`GET /v1/orders/:platform/:orderId`, `POST /v1/webhooks`); [contracts/nfa-attest](contracts/nfa-attest/README.md). Walkthrough: [/platforms](https://no-fake-alert.vercel.app/platforms) |
 | **Checkout** | [`@nofakealert/checkout`](packages/checkout), "Pay with Naira": a React component any dApp can embed |
 | **MCP** | [`apps/mcp`](apps/mcp) is a stdio server: read-only by default, write tools only with an explicit testnet key. Includes a Claude Desktop config |
 | **Bank template kit** | `nfa template test` (see [docs/ADD_A_BANK.md](docs/ADD_A_BANK.md)) |

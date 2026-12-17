@@ -13,9 +13,9 @@ pnpm --filter @nofakealert/web e2e          # browser e2e on testnet (W)
 
 Test locations: `E` = `contracts/nfa-escrow/src/test.rs`, `EP` = `contracts/nfa-escrow/src/test/props.rs`,
 `R` = `contracts/nfa-registry/src/test.rs`, `V` = `contracts/nfa-verifier/src/test.rs`,
-`A` = `contracts/nfa-arbitration/src/test.rs`, `P` = `packages/prover/test/*.test.ts` (credit, debit, select),
+`A` = `contracts/nfa-arbitration/src/test.rs`, `AT` = `contracts/nfa-attest/src/test.rs`, `P` = `packages/prover/test/*.test.ts` (credit, debit, select),
 `TB` = `apps/testbank/test/alert.test.ts`, `C` = `circuits/lib/src/*.nr`,
-`T` = `apps/teller/test/*.test.ts` (pipeline, anomaly, autoflag, chat, imap), `API` = `apps/api/test/*.test.ts`, `W` = `apps/web/e2e/*.spec.ts` (Playwright, real testnet).
+`T` = `apps/teller/test/*.test.ts` (pipeline, any-platform, anomaly, autoflag, chat, imap), `API` = `apps/api/test/*.test.ts`, `W` = `apps/web/e2e/*.spec.ts` (Playwright, real testnet).
 
 | # | Attack | Defence | Tests | Status |
 |---|---|---|---|---|
@@ -56,3 +56,16 @@ Test locations: `E` = `contracts/nfa-escrow/src/test.rs`, `EP` = `contracts/nfa-
 | T35 | Merchant turns a sure default loss into arbitration | `escalate_to_arbiter` and `flag_not_received` require `default_ok == false` | E `t35_escalation_refused_when_default_available` | tested |
 | T36 | Two open deals with the same unique amount | `OpenAmount` index; contract-chosen offset; `NoFreeAmount` after 16 collisions | E `t36_open_deals_never_share_an_amount`, `t36_no_free_amount_after_collisions` | tested |
 | T37 | Late credit leaves bonds or the arbiter queue dangling | Locker's bond back to the reserve; `close_dispute(LateCredit)` | E `t29_t37_late_credit_resolves_dispute_and_returns_bonds`, `t37_late_credit_clears_real_arbitration_queue`; A `late_credit_closes_without_ruling` | tested |
+
+### Platform integration (`nfa-attest`, Teller any-platform mode, the `/v1` API; D-030)
+
+| # | Attack | Defence | Tests | Status |
+|---|---|---|---|---|
+| T38 | One genuine alert used to pay orders on two platforms (or a platform order and an escrow deal) | The alert's nullifier is spent in the verifier's shared set, which nfa-attest, the escrow and the match fund all use | AT `one_alert_verifies_one_order_across_all_platforms`; W `platforms: … reuse refused on another platform`; `e2e:attest` (#110 on testnet) | tested |
+| T39 | An alert steered to a look-alike order for the same merchant and amount on another platform | One open order per (recipient, amount) across all platforms; the contract can pick the unique offset | AT `an_alert_can_t_be_steered_to_a_look_alike_order_on_another_platform`, `verified_cancelled_and_expired_orders_free_their_amount`; `e2e:attest` (#7 on testnet) | tested |
+| T40 | A relayer or front-runner redirects a proof's result | The order's terms are fixed by the platform's signature at open; `submit_proof` only marks that order and needs no one's signature | AT `submitting_a_proof_needs_no_one_s_signature`, `only_the_platform_can_open_or_cancel_its_orders`, `the_proof_must_match_the_order` | tested |
+| T41 | Someone points a platform's webhook elsewhere, or forges a "paid" webhook | Registration must be signed by the platform's own key, recently; deliveries are HMAC-signed with a per-platform secret; the platform confirms `is_verified` on-chain before releasing | API `accepts only a fresh signature by the platform key over this exact URL`, `the HTTP endpoint refuses an unsigned registration`, `signs each nfa-attest event…`; SDK `accepts the API's signature and rejects a changed body…` | tested |
+| T42 | A webhook URL used to make the API call its own network (SSRF) | https only, public addresses only, re-checked before every delivery; no redirects | API `flags private, loopback, link-local, CGNAT and multicast addresses`, `requires https and a public address…` | tested |
+| T43 | An alert matches both an escrow deal and a platform order for the same merchant | Teller holds it for the merchant instead of guessing (each can be paid only once anyway, T38) | T `holds an alert that matches both an escrow deal and a platform order, instead of guessing` | tested |
+| T44 | A forged alert submitted for a platform order | The same DKIM check and proof as escrow deals; Teller rejects before proving | T `T3: a forged alert is rejected before any order is looked up or proven`; W `platforms: order → forged alert refused …` | tested |
+

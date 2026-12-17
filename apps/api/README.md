@@ -6,7 +6,9 @@ The hosted side of the demo:
 - the testnet faucet;
 - the fee relayer for passkey accounts;
 - an event indexer;
-- the Naira Match Fund demo.
+- the Naira Match Fund demo;
+- the **platform API** (`/v1`): order status and signed webhooks for `nfa_attest`;
+- two **fictional demo platforms** (`/demo/platforms`) that use it, for /platforms.
 
 Live: https://api-production-01a06e64.up.railway.app/healthz
 
@@ -27,6 +29,10 @@ Env is validated with zod at startup (`src/env.ts`; see `.env.example`).
 | `POST /relayer` | Fee sponsorship for passkey accounts (T22): function allowlist, fee cap, per-IP, account and deal limits |
 | `POST /evidence`, `GET /evidence/:dealId`, `GET /arbiter`, `POST /arbiter/rule` | Dispute evidence (hash on-chain) and the demo arbiter |
 | `GET /kyc/:address`, `POST /kyc/mock` | **MOCK KYC: test only** (`KYC_PROVIDER=mock`). Returns only a verified flag |
+| `GET /v1/attest`, `/v1/platforms/:platform`, `/v1/orders/:platform/:orderId` | Platform totals and one order's status and proven facts (bytes as hex, amounts as strings) |
+| `POST /v1/webhooks` | Register a webhook. Body `{platform, url, timestamp, signature}`: the platform's Stellar key signs `nfa-webhook-register:v1:<platform>:<url>:<timestamp>` (±5 min). Returns the `whsec_…` secret once. Deliveries are at-least-once, signed `nfa-signature: t=…,v1=<HMAC-SHA256 of "t.body">`, retried on 5xx. Only https URLs that resolve to public IPs, checked on every delivery, redirects refused (SSRF) |
+| `GET /demo/platforms`, `POST /demo/platforms/:p/orders`, `…/:id/pay`, `…/:id/reuse` | Demo Platform A and B (fictional). `reuse` tries the paid alert on the other platform and reports the refusal |
+| `GET /stats/origin` | Splits on-chain activity into our own test addresses and the rest (an upper bound: browser tests make fresh wallets) |
 | `GET /events`, `/registry/changelog`, `/stats/offchain` | Indexed contract events and off-chain counters (forged alerts blocked) |
 
 **Every key that signs** (desk, arbiter, relayer channels, sponsor) **goes through one queue

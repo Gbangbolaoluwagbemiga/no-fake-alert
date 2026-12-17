@@ -19,6 +19,7 @@ import type { Kyc } from "./kyc";
 import { limiter } from "./ratelimit";
 import type { Store } from "./store";
 import type { PlatformService } from "./platforms";
+import { originStats } from "./origin";
 import { UNIT, type StellarOps } from "./stellar";
 
 /** Re-exported: the API's forged-alert button and the TestBank CLI share one definition (T3). */
@@ -47,7 +48,7 @@ export interface Deps {
   /** Platform integration API (/v1): order reads and webhooks for nfa-attest. */
   platforms?: PlatformService;
   /** Two fictional demo platforms (/demo/platforms). */
-  demoPlatforms?: { routes(): Hono; state: { ready: boolean; webhooks: boolean } };
+  demoPlatforms?: { routes(): Hono; state: { ready: boolean; webhooks: boolean }; keys: Record<"a" | "b", { publicKey(): string }> };
 }
 
 export function buildApp({ net, desk, sell, rate, push, fund, kyc, store, ops, corsOrigins, faucetUsdc, relayer, indexer, platforms, demoPlatforms }: Deps) {
@@ -411,6 +412,17 @@ export function buildApp({ net, desk, sell, rate, push, fund, kyc, store, ops, c
       note: "Counted by the hosted Teller and API, not on-chain. Failed proofs never reach the chain.",
     });
   });
+
+  /** Activity split by who made it: our own addresses vs everyone else (honest traction). */
+  const origin = originStats(net, store, {
+    [desk.merchant]: "hosted demo desk (merchant)",
+    [desk.tellerAddress]: "hosted demo desk (Teller key)",
+    [desk.arbiter.publicKey()]: "hosted demo arbiter",
+    ...(fund ? { [fund.info().sponsor]: "match fund demo sponsor", [fund.info().school.address]: "match fund demo school" } : {}),
+    ...(demoPlatforms ? { [demoPlatforms.keys.a.publicKey()]: "Demo Platform A (fictional)", [demoPlatforms.keys.b.publicKey()]: "Demo Platform B (fictional)" } : {}),
+    ...Object.fromEntries((relayer?.addresses ?? []).map((a) => [a, "fee relayer"])),
+  });
+  app.get("/stats/origin", async (c) => c.json(await origin()));
 
   if (platforms) app.route("/v1", platforms.routes());
   if (demoPlatforms) app.route("/demo/platforms", demoPlatforms.routes());

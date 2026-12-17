@@ -1,6 +1,6 @@
 ---
 name: no-fake-alert
-description: Check whether a Nigerian naira bank transfer really happened, and settle USDC on Stellar only when it did. Use it to read naira↔USDC ads and deals, open a deal, prove a bank alert email (.eml) locally and submit the proof, or verify a payment inside another Soroban contract. Stellar testnet.
+description: Check whether a Nigerian naira bank transfer really happened. Use it to open a proof-of-payment order for a P2P platform and receive a signed webhook when it is paid, to read naira↔USDC ads and deals on the reference marketplace, to prove a bank alert email (.eml) locally and submit the proof, or to verify a payment inside another Soroban contract. Stellar testnet.
 ---
 
 # No Fake Alert, for agents
@@ -15,7 +15,16 @@ The email itself is proven where it sits and never sent anywhere; the chain sees
 
 Network: **Stellar testnet**. App: https://no-fake-alert.vercel.app. Source: https://github.com/Gbangbolaoluwagbemiga/no-fake-alert
 
-## The one loop
+## The platform loop (`nfa_attest`)
+
+1. A platform opens an order: `open_order` with its order id, the merchant's bank, recipient (salted inbox hash or account last 4) and naira amount. The contract can add a unique ₦1–₦999 so the amount alone identifies the order.
+2. The buyer pays. The merchant's Teller (any-platform mode) sees the alert, finds the order with `order_for_amount`, proves it locally and calls `submit_proof`, which anyone may call.
+3. The order becomes `Verified`. The platform reads it with `is_verified` or gets a signed `payment_verified` webhook, then releases on its own side.
+4. The alert's nullifier is spent for **every** platform: it can't pay a second order anywhere.
+
+`nfa_attest` holds no funds and has no admin.
+
+## The reference marketplace loop
 
 1. A merchant posts an ad with USDC locked in `nfa_escrow`.
 2. A buyer opens a deal. The contract chooses a unique naira amount (base plus ₦1–₦999) and a reference.
@@ -41,7 +50,11 @@ Write tools exist only with `NFA_MCP_WRITE=1` and a **testnet** key in `NFA_MCP_
 
 ## Option 2: TypeScript SDK (`@nofakealert/sdk`)
 
-`openDeal`, `getDeal`, `watchDeal`, `releaseWithProof`, `claimPaid`, `flag`, and `proveAlert(eml)` (from `@nofakealert/sdk/prove`, native `bb`). The SDK maps every contract error to a human message (`humanError`).
+- Platforms: `orderIdFor(ref)`, `openOrder`, `submitOrderProof`, `cancelOrder`, `watchOrder`, `orders(net).get / isVerified / verification / stats`, and for webhooks `webhookRegistration(keypair, url)` and `verifyWebhook(secret, rawBody, header)`.
+- Marketplace: `openDeal`, `getDeal`, `watchDeal`, `releaseWithProof`, `claimPaid`, `flag`.
+- Proving: `proveAlert(eml)` (from `@nofakealert/sdk/prove`, native `bb`).
+
+The SDK maps every contract error to a human message (`humanError`).
 
 ## Option 3: from another Soroban contract (`nfa-interface` crate)
 
@@ -59,6 +72,10 @@ Base: https://api-production-01a06e64.up.railway.app
 | `GET /deals/:id/jobs` | Teller's live progress on a deal |
 | `GET /registry/changelog` | Bank key proposals, executions and revocations |
 | `GET /rate` | Indicative naira rate (CBN official; display only, never used on-chain) |
+| `GET /v1/attest` | The attest contract and its totals |
+| `GET /v1/orders/:platform/:orderId` | One order's status and, once verified, the proven facts |
+| `POST /v1/webhooks` | Register a webhook: `{platform, url, timestamp, signature}`, signed by the platform's Stellar key. Returns a `whsec_…` secret once. Deliveries carry `nfa-signature: t=…,v1=<HMAC-SHA256>`; check them with `verifyWebhook` |
+| `GET /stats/origin` | Which on-chain activity came from our own test addresses and which didn't |
 | `POST /testbank/alert` | A DKIM-signed alert from **TestBank**, a fictional test bank, for demos and tests |
 
 ## Contracts (testnet)
@@ -69,10 +86,12 @@ Base: https://api-production-01a06e64.up.railway.app
 | nfa_verifier | `CADD6P54E7J6EUXZKF3MCWZZB5ZH7ZXPS6W252SHMOEZFM6U5RBFEHLD` |
 | nfa_registry | `CCAGVCWZSVJK7HBS7GTKBGEYH22ZTA7TPUHIDMR76KPRQGW4AVCSQZVF` |
 | nfa_arbitration | `CAZJPYNKPPNJUBDRY6NQQQDJNP6H5QROMOHCE6CSJZS73C4GEMDIVAS2` |
+| nfa_attest | `CBEYDDBG6G73MULA4F5RWWDYX4W5HMO7TINMPDYI3NFG5CAWGYJ3RST3` |
 
 ## Rules an agent must keep
 
 - **Never send an email's contents anywhere.** Prove locally, then submit only the proof and its public outputs.
 - **A screenshot, SMS or pasted text is never proof of payment.** Don't release, or advise releasing, on one.
 - **Money moves only through the contracts' rule-based checks.** An agent can explain a deal, but it can't make a release happen without a valid proof.
+- **No platform has integrated yet.** The platforms on /platforms are fictional demos; never say a real exchange uses this.
 - **Testnet only.** TestBank alerts are demo data. Only TestBank is registered today; real banks are added through the registry's timelock.

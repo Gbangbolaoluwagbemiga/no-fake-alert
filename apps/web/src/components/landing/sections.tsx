@@ -319,9 +319,9 @@ export function Developers() {
 
 export function Audience() {
   const a = [
-    { icon: Clock, t: "P2P merchants", d: "Teller watches your alerts and releases in seconds. Stop staring at screenshots at 2am." },
-    { icon: Smartphone, t: "Everyday Nigerians", d: "Buy or sell dollars with a passkey. No seed phrase, no XLM, no bank login shared." },
-    { icon: Fingerprint, t: "Stellar apps", d: "Accept naira bank transfers with proof, contract to contract." },
+    { icon: Smartphone, t: "P2P platforms and OTC desks", d: "Open an order with one call; get a signed webhook when the naira really arrived. No screenshot appeals, and an alert can't pay twice on any platform." },
+    { icon: Clock, t: "P2P merchants", d: "Teller watches your alerts and proves them in seconds. Stop staring at screenshots at 2am." },
+    { icon: Fingerprint, t: "Stellar apps", d: "Accept naira bank transfers with proof, contract to contract. Our own marketplace is the reference app." },
   ];
   return (
     <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6">

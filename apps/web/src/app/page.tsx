@@ -19,10 +19,10 @@ export default function Home() {
             <HeroCopy />
             <div className="mt-9 flex flex-wrap gap-3">
               <Button asChild size="lg" className="gap-2 px-6 text-base">
-                <Link href="/market">Buy USDC safely <ArrowRight /></Link>
+                <Link href="/platforms">For platforms: see it work <ArrowRight /></Link>
               </Button>
               <Button asChild size="lg" variant="outline" className="px-6 text-base">
-                <Link href="/merchant">I&apos;m a merchant</Link>
+                <Link href="/market">Try the reference market</Link>
               </Button>
               <Button asChild size="lg" variant="ghost" className="gap-2">
                 <a href={REPO_URL} target="_blank" rel="noreferrer"><GithubIcon className="size-4" /> Source</a>
