@@ -16,7 +16,7 @@ function model(): ChatReadModel {
   const deal = { id: 7n, state: 3, amount: 312_500_000n, naira_kobo: 5_001_300n, reference: new Uint8Array(32), created_at: BigInt(Math.floor(Date.now() / 1000) - 60) } as unknown as DealView;
   return {
     merchant: "GCCZBRL77T3LUTQL2GSQ5A4JPHLKMW6BIAU63FTMGSZDGL5XG4I36OA6",
-    metrics: () => ({ alerts: 1, released: 1, rejected: 0, held: 0, failed: 0, flags: 0, proveMsTotal: 3000, lastHeartbeat: null, lastError: null }),
+    metrics: () => ({ alerts: 1, released: 1, verified: 0, rejected: 0, held: 0, failed: 0, flags: 0, proveMsTotal: 3000, lastHeartbeat: null, lastError: null }),
     recentJobs: () => [],
     deal: async () => deal,
     merchantDeals: async () => [deal],

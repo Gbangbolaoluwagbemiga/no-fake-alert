@@ -1,0 +1,108 @@
+import { describe, expect, it } from "vitest";
+import { Keypair } from "@stellar/stellar-sdk";
+import { TESTNET, verifyWebhook, webhookRegistration, type WebhookEvent } from "@nofakealert/sdk";
+import { checkRegistration, checkWebhookUrl, isPrivateAddress, platformService, toWebhookEvent } from "../src/platforms";
+import { openStore } from "../src/store";
+import type { IndexedEvent } from "../src/indexer";
+
+const publicDns = async () => ["93.184.216.34"];
+const ORDER = "ab".repeat(32);
+const event = (platform: string, topic = "payment_verified"): IndexedEvent => ({
+  id: `0000-${topic}`, ledger: 100, tx: "cd".repeat(32), contract: "attest", topic, dealId: null,
+  value: { platform, order_id: ORDER, amount_kobo: "5099500", bank_id: "TESTBANK" }, at: "2026-12-17T17:00:00Z",
+});
+
+describe("webhook URL safety (no SSRF)", () => {
+  it("flags private, loopback, link-local, CGNAT and multicast addresses", () => {
+    for (const ip of ["127.0.0.1", "10.1.2.3", "172.16.0.1", "172.31.255.255", "192.168.1.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "224.0.0.1", "::1", "fd00::1", "fe80::1", "::ffff:10.0.0.1"])
+      expect(isPrivateAddress(ip), ip).toBe(true);
+    for (const ip of ["93.184.216.34", "172.32.0.1", "100.128.0.1", "2606:4700::1111"]) expect(isPrivateAddress(ip), ip).toBe(false);
+  });
+
+  it("requires https and a public address; refuses credentials, localhost and the cloud metadata service", async () => {
+    expect((await checkWebhookUrl("https://platform.example/hook", { resolve: publicDns })).ok).toBe(true);
+    expect(await checkWebhookUrl("http://platform.example/hook", { resolve: publicDns })).toMatchObject({ ok: false, reason: expect.stringMatching(/https/) });
+    expect((await checkWebhookUrl("https://user:pw@platform.example/", { resolve: publicDns })).ok).toBe(false);
+    expect((await checkWebhookUrl("https://localhost/hook")).ok).toBe(false);
+    expect((await checkWebhookUrl("https://169.254.169.254/latest/meta-data")).ok).toBe(false);
+    expect((await checkWebhookUrl("https://rebind.example/", { resolve: async () => ["93.184.216.34", "10.0.0.5"] })).ok).toBe(false);
+    expect((await checkWebhookUrl("not a url")).ok).toBe(false);
+  });
+});
+
+describe("webhook registration", () => {
+  it("accepts only a fresh signature by the platform key over this exact URL", () => {
+    const kp = Keypair.random();
+    const now = 1_800_000_000;
+    const reg = webhookRegistration(kp, "https://platform.example/hook", now);
+    expect(checkRegistration(reg, now)).toBeNull();
+    expect(checkRegistration({ ...reg, url: "https://attacker.example/" }, now)).toMatch(/signature/);
+    expect(checkRegistration({ ...reg, platform: Keypair.random().publicKey() }, now)).toMatch(/signature/);
+    expect(checkRegistration(reg, now + 301)).toMatch(/timestamp/);
+    expect(checkRegistration({ ...reg, platform: "CAAAA" }, now)).toMatch(/G… account/);
+  });
+});
+
+describe("webhook delivery", () => {
+  async function setup(status = 200) {
+    const store = await openStore();
+    const sent: Array<{ url: string; body: string; sig: string | null }> = [];
+    let replies = [status];
+    const fetchImpl = (async (url: string, init: RequestInit) => {
+      const h = new Headers(init.headers);
+      sent.push({ url, body: String(init.body), sig: h.get("nfa-signature") });
+      return new Response("", { status: replies.shift() ?? 200 });
+    }) as unknown as typeof fetch;
+    const svc = platformService({ net: TESTNET, store, log: () => {}, fetchImpl, retryMs: [0, 1, 1], resolve: publicDns });
+    const kp = Keypair.random();
+    const reg = await svc.register(webhookRegistration(kp, "https://platform.example/hook"));
+    if (!reg.ok) throw new Error(reg.reason);
+    return { svc, kp, secret: reg.secret, sent, setReplies: (r: number[]) => { replies = r; } };
+  }
+
+  it("signs each nfa-attest event for its platform so the platform can verify it", async () => {
+    const { svc, kp, secret, sent } = await setup();
+    await svc.onEvents([event(kp.publicKey()), event(Keypair.random().publicKey()), { ...event(kp.publicKey()), contract: "escrow" }]);
+    expect(sent).toHaveLength(1);
+    const body = JSON.parse(sent[0]!.body) as WebhookEvent;
+    expect(body).toMatchObject({ type: "payment_verified", platform: kp.publicKey(), orderId: ORDER, data: { amount_kobo: "5099500" } });
+    expect(await verifyWebhook(secret, sent[0]!.body, sent[0]!.sig)).toBe(true);
+    expect(await verifyWebhook("whsec_wrong", sent[0]!.body, sent[0]!.sig)).toBe(false);
+    expect(svc.deliveries(kp.publicKey())[0]).toMatchObject({ status: 200, attempts: 1 });
+  });
+
+  it("retries server errors, not client errors, and re-registering rotates the secret", async () => {
+    const a = await setup();
+    a.setReplies([503, 502, 200]);
+    await a.svc.onEvents([event(a.kp.publicKey())]);
+    expect(a.svc.deliveries(a.kp.publicKey())[0]).toMatchObject({ status: 200, attempts: 3 });
+    a.setReplies([404]);
+    await a.svc.onEvents([event(a.kp.publicKey(), "order_opened")]);
+    expect(a.svc.deliveries(a.kp.publicKey())[0]).toMatchObject({ status: 404, attempts: 1 });
+    const again = await a.svc.register(webhookRegistration(a.kp, "https://platform.example/hook"));
+    expect(again.ok && again.secret).not.toBe(a.secret);
+  });
+
+  it("the HTTP endpoint refuses an unsigned registration", async () => {
+    const { svc } = await setup();
+    const app = svc.routes();
+    const kp = Keypair.random();
+    const forged = { ...webhookRegistration(kp, "https://platform.example/hook"), platform: Keypair.random().publicKey() };
+    const res = await app.request("/webhooks", { method: "POST", body: JSON.stringify(forged), headers: { "content-type": "application/json" } });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toMatch(/signature/);
+    expect((await app.request("/orders/GBAD/xyz")).status).toBe(400);
+  });
+
+  it("maps indexed events to webhook bodies and ignores other contracts", () => {
+    expect(toWebhookEvent(event("GPLATFORM"))).toMatchObject({ type: "payment_verified", orderId: ORDER });
+    expect(toWebhookEvent({ ...event("GPLATFORM"), contract: "escrow" })).toBeNull();
+  });
+});
+
+describe("jsonSafe", () => {
+  it("turns bigints into strings and any byte array into hex", async () => {
+    const { jsonSafe } = await import("../src/platforms");
+    expect(jsonSafe({ a: 5n, b: Buffer.from([1, 2]), c: new Uint8Array([255]), d: [{ e: 1n }] })).toEqual({ a: "5", b: "0102", c: "ff", d: [{ e: "1" }] });
+  });
+});

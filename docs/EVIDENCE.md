@@ -13,7 +13,8 @@ Current ids are in [`deployments/testnet.json`](../deployments/testnet.json).
 | nfa_escrow | `CCNJTA6N7TOYG2BHY72F2DBQZKJZLIMTUHMULSLTS66JBQ7ZPVYFW3Q6` (release v0.4.2: staking tiers, EURC) |
 | nfa_arbitration | `CAZJPYNKPPNJUBDRY6NQQQDJNP6H5QROMOHCE6CSJZS73C4GEMDIVAS2` (release v0.4.2) |
 | nfa_match_fund | `CB7TTIXHNS56377P7WL77HCMHHEWMMJ2TTQYCEOOWEC7X7N6P5PEIAHK` (release v0.4.2) |
-| nfa_attest | `CA3XLN7KEHNJOGSUS2IGUSWKBSPVWFXR4YX3DIQQ6NIVSUUOE6DA6I5A` (2026-12-17, built locally by `scripts/deploy-attest.sh`; not yet in a CI release, D-030) |
+| nfa_attest | `CBEYDDBG6G73MULA4F5RWWDYX4W5HMO7TINMPDYI3NFG5CAWGYJ3RST3` (2026-12-17, built locally by `scripts/deploy-attest.sh`; not yet in a CI release, D-030) |
+| nfa_attest v1 (retired 2026-12-17, the same day) | `CA3XLN7KEHNJOGSUS2IGUSWKBSPVWFXR4YX3DIQQ6NIVSUUOE6DA6I5A`: it had no `order_for_amount` view, so Teller couldn't find orders. Removed as a verifier consumer in `0677b416f5b4f833dbf402937eb551219b5f1b68f5a55ba2befbfb44abd6e25d` |
 | Admin of verifier, registry, escrow and arbitration | `GAVA6PZ2SVXDECRSVCGZ6FUHYTABB3X6HMLUCUIW2DIGSVCDAPFIK6MQ`: a 2-of-3 multisig account (master key weight 0) |
 | EURC (Circle testnet, SAC) | `CCUUDM434BMZMYWYDITHFXHDMIVTGGD6T2I5UKNX5BSLXLW7HVR4MCGZ` (issuer `GB3Q6QDZ…NM2ZTVO`, home domain circle.com) |
 | nfa_verifier v2 (retired 2026-12-17 13:09) | `CCFQVQL6U3DLBD5U6TVIJQ3T4GOUVQB4UM57BGSETTSMLWIM4C3HYU2E`: the "Zero-knowledge release (v3)" section below ran here |
@@ -187,17 +188,21 @@ On v1, deal 25 was ruled by the demo arbiter in `c0d95664f74a83336d324018d15d029
 
 ## Proof of payment for any platform: nfa-attest (2026-12-17; D-030)
 
-`pnpm --filter @nofakealert/scripts e2e:attest` uses two test platform keys (`nfa-e2e-platform-a`, `nfa-e2e-platform-b`). Neither stands for a real company.
+`pnpm --filter @nofakealert/scripts e2e:attest` uses two test platform keys (`nfa-e2e-platform-a`, `nfa-e2e-platform-b`). Neither stands for a real company. This run is on the current contract.
 
 | Step | Result | Tx |
 |---|---|---|
-| The multisig allowlists nfa-attest as a nullifier consumer on the verifier (signers 1 and 2) | `is_consumer` → true | `44feca62c6de483dcd717be15f5485cef55e91bf1ba34a12bbaddfdb9d5f6ef3` |
-| Platform A: `open_order` for ₦50,000; the contract picks ₦50,995 and reference NFA-EHQMN9 | Open | `d0d4b3cf5422e61e1ee3160d9da254545159dff68e64508d045cc0d10e7ceb40` |
-| Platform B: the same merchant and ₦50,995 while A's order is open | refused, `AmountInUse` (#7), simulated | none |
-| A relayer key submits the zero-knowledge proof of the merchant's TestBank alert (proved locally in 3.2 s) | A's order Verified, 16 s from alert | `ab16631775a9e3a6593619fdbda7d35ea85d2a72e1da6d4cb4125d90eca3e47b` |
-| Platform B: `open_order` for ₦50,995 once A is verified | Open | `f3249271fd8e89a3a991b57917e00c5bd821876ad57e356a372f07f33028425a` |
+| The multisig allowlists nfa-attest as a nullifier consumer on the verifier | `is_consumer` → true | `6d1c828434537dfd89a10f08a8e3127ffb990ebeae4141623a957c1c5266d29c` |
+| Platform A: `open_order` for ₦50,000; the contract picks ₦50,154 and reference NFA-A46T77 | Open | `9090648b35ef7e7de3473d56a0da906cac260618b004510d12a1fc07e44d76ff` |
+| Platform B: the same merchant and ₦50,154 while A's order is open | refused, `AmountInUse` (#7), simulated | none |
+| A relayer key submits the zero-knowledge proof of the merchant's TestBank alert (proved locally in 2.8 s) | A's order Verified, 14 s from alert | `ea266f81068799230b21563b5d12012d1de55e8948e4b7ab854247e9bcdb065b` |
+| Platform B: `open_order` for ₦50,154 once A is verified | Open | `b30dd66cc57a8453a99a43f53d41d5beffe29914113c4545d1745308a2d886d4` |
 | The same alert submitted for B's order | refused, `AlreadyUsed` (#110), simulated | none |
-| Platform B: `cancel_order` | Cancelled | `f738345c3ef724d21cb009298e254489f2d1a4a027616b6947ab1021e6faf1d9` |
+| Platform B: `cancel_order` | Cancelled | `04379bc5ee469c72cec0e8b53915764c2a7645f4f6f3920c358954e7a9cf8c25` |
+
+The first run, on the retired v1 contract, is history: open `d0d4b3cf5422e61e1ee3160d9da254545159dff68e64508d045cc0d10e7ceb40`, verified `ab16631775a9e3a6593619fdbda7d35ea85d2a72e1da6d4cb4125d90eca3e47b`.
+
+**Teller in any-platform mode, through the hosted API flow (local run against testnet):** a fictional platform's order was proven by the desk's Teller with no deal involved (`submit_proof` `0520eddfecee7013a12f163eb414534b1c2920bb2c255f47d3365a7d0d2dfcfd`), both signed webhooks (`order_opened`, `payment_verified`) were delivered with status 200 and verified by the receiver, and the reuse on the other platform was refused ("This alert was already used."; its order cancelled in `2ab3e40a33cff9a1660b21690308443a7ab2f4d8997bd81bb2e16b5726cab3c7`). Browser test: `apps/web/e2e/platforms.spec.ts`.
 
 ## Second app: Naira Match Fund
 

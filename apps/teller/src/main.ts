@@ -14,7 +14,7 @@ import { join, resolve } from "node:path";
 import { z } from "zod";
 import type { CompiledCircuit } from "@noir-lang/noir_js";
 import { TESTBANK_CREDIT } from "@nofakealert/bank-templates";
-import { initHasher } from "@nofakealert/prover";
+import { commitments, initHasher } from "@nofakealert/prover";
 import { reader, TESTNET, txUrl } from "@nofakealert/sdk";
 import { rpcChain } from "./chain";
 import { nativeProver } from "./prover";
@@ -34,6 +34,11 @@ const Env = z.object({
   ALERT_ADDRESS: z.string().email(),
   TO_SALT: z.string().transform((s) => BigInt(s)),
   NAME_SALT: z.string().default("0").transform((s) => BigInt(s)),
+  /**
+   * Any-platform mode: also prove payments for this merchant's orders on every P2P platform
+   * that uses nfa-attest. Set ACCOUNT_LAST4 (the digits platforms put in their orders) to turn it on.
+   */
+  ACCOUNT_LAST4: z.coerce.number().int().min(0).max(9999).optional(),
   INBOX_DIR: z.string().default(join(root, "teller-inbox")),
   CIRCUIT_PATH: z.string().default(join(root, "circuits/target/testbank_credit.json")),
   BANK_KEY_PEM: z.string().default(join(root, "fixtures/testbank/keys/nfa2026.public.pem")),
@@ -81,7 +86,11 @@ const env = parsed.data;
 const log = (msg: string, data: Record<string, unknown> = {}) => console.log(JSON.stringify({ t: new Date().toISOString(), msg, ...data }));
 
 await initHasher();
-const chain = rpcChain(TESTNET, env.MERCHANT_ADDRESS, env.TELLER_SECRET);
+const chain = rpcChain(TESTNET, env.MERCHANT_ADDRESS, env.TELLER_SECRET, env.ACCOUNT_LAST4 === undefined ? undefined : {
+  bankId: TESTBANK_CREDIT.bankId,
+  emailHash: Buffer.from(commitments.toAddress(env.ALERT_ADDRESS, env.TO_SALT).toString(16).padStart(64, "0"), "hex"),
+  last4: env.ACCOUNT_LAST4,
+});
 const teller = new Teller(
   {
     template: TESTBANK_CREDIT,

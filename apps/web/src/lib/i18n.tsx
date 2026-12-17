@@ -11,6 +11,7 @@ import { useCallback, useEffect, useSyncExternalStore } from "react";
 export type Lang = "en" | "pcm";
 
 const en = {
+  "nav.platforms": "For platforms",
   "nav.market": "Market",
   "nav.merchant": "Merchant",
   "nav.testbank": "TestBank",

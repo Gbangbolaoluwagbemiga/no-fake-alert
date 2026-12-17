@@ -24,6 +24,11 @@ const ESCROW_FNS = new Set([
 const ARBITRATION_FNS = new Set(["submit_evidence", "rule", "default_ruling", "reassign"]);
 /** Naira Match Fund: donors pledge, anyone settles with a proof. Campaign creation and close are not sponsored. */
 const FUND_FNS = new Set(["pledge", "settle"]);
+/**
+ * nfa-attest: platforms open and cancel their own orders (their signature is in the auth
+ * entries); anyone relays a proof. Sponsored so a platform or Teller needs no XLM to start.
+ */
+const ATTEST_FNS = new Set(["open_order", "cancel_order", "submit_proof"]);
 const DEAL_FNS = new Set(["release_with_proof", "release_manual", "claim_paid", "flag_not_received", "match_bond", "refund_expired", "finalize_default", "escalate_to_arbiter"]);
 
 /** The fee cap per sponsored transaction, in stroops (2 XLM). */
@@ -38,13 +43,19 @@ export function checkHostFunction(func: xdr.HostFunction, net: NfaNetwork): Verd
     const target = Address.fromScAddress(ic.contractAddress).toString();
     const fn = ic.functionName.toString();
     const args = ic.args;
-    const allowed = (target === net.contracts.escrow && ESCROW_FNS.has(fn)) || (target === net.contracts.arbitration && ARBITRATION_FNS.has(fn)) || (target === net.contracts.matchFund && FUND_FNS.has(fn));
+    const allowed = (target === net.contracts.escrow && ESCROW_FNS.has(fn)) || (target === net.contracts.arbitration && ARBITRATION_FNS.has(fn)) || (target === net.contracts.matchFund && FUND_FNS.has(fn)) || (target === net.contracts.attest && ATTEST_FNS.has(fn));
     if (!allowed) return { ok: false, reason: `not sponsored: ${fn} on ${target.slice(0, 6)}…` };
     const v: Verdict = { ok: true, kind: fn };
     if (DEAL_FNS.has(fn) && args[0]) v.dealId = String(scValToNative(args[0]));
     if (fn === "take_ad" && args[1]) v.caller = String(scValToNative(args[1]));
     if (fn === "create_ad" && args[0]) v.caller = String(scValToNative(args[0]));
     if (target === net.contracts.matchFund && fn === "pledge" && args[1]) v.caller = String(scValToNative(args[1]));
+    if (target === net.contracts.attest && args[0]) {
+      const platform = String(scValToNative(args[0]));
+      v.caller = platform;
+      // The per-deal cap applies per order: proof retries for one order can't drain the relayer.
+      if (fn === "submit_proof" && args[1]) v.dealId = `attest:${platform}:${Buffer.from(scValToNative(args[1]) as Uint8Array).toString("hex")}`;
+    }
     return v;
   }
   if (func.type === "hostFunctionTypeCreateContractV2" || func.type === "hostFunctionTypeCreateContract") {

@@ -9,7 +9,7 @@ const deal = (id: number, state: number, created = now - 100n): DealView => ({
   id: BigInt(id), state, amount: 312_500_000n, naira_kobo: 5_001_300n, reference: ref("NFA-7F3K2Q"), created_at: created,
 } as unknown as DealView);
 
-const metrics: Metrics = { alerts: 3, released: 2, rejected: 1, held: 0, failed: 0, flags: 0, proveMsTotal: 11_000, lastHeartbeat: { at: Date.now() - 60_000, tx: "ab" }, lastError: null };
+const metrics: Metrics = { alerts: 3, released: 2, verified: 0, rejected: 1, held: 0, failed: 0, flags: 0, proveMsTotal: 11_000, lastHeartbeat: { at: Date.now() - 60_000, tx: "ab" }, lastError: null };
 const MERCHANT_CHAT = "1001";
 const cfg: ChatConfig = { merchantChatId: MERCHANT_CHAT, dashboardUrl: "https://no-fake-alert.vercel.app/merchant", explorerTx: (h) => `https://stellar.expert/explorer/testnet/tx/${h}` };
 
@@ -30,7 +30,7 @@ describe("Teller chat commands", () => {
     expect(await handleMessage("/deal 404", "999", model(), cfg, null)).toMatch(/doesn't exist/);
     expect(await handleMessage("/today", "999", model(), cfg, null)).toMatch(/for the merchant/);
     expect(await handleMessage("/today", MERCHANT_CHAT, model(), cfg, null)).toMatch(/Last 24h: 2 deals, 1 released \(31\.25 USDC/);
-    expect(await handleMessage("/status", MERCHANT_CHAT, model(), cfg, null)).toMatch(/released 2 · rejected 1.*avg proof 5\.5s/s);
+    expect(await handleMessage("/status", MERCHANT_CHAT, model(), cfg, null)).toMatch(/released 2 · platform orders 0 · rejected 1.*avg proof 5\.5s/s);
     expect(await handleMessage("/earnings", MERCHANT_CHAT, model(), cfg, null)).toMatch(/trades: 2 · volume 62\.50 USDC/);
   });
 

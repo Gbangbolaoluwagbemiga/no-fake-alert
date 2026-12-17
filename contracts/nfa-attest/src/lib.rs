@@ -479,6 +479,27 @@ impl NfaAttest {
         load(&env, &platform, &order_id)
     }
 
+    /// The open, unexpired order (on any platform) waiting for exactly `amount_kobo` to this
+    /// recipient. The merchant's Teller calls it with the amount from an incoming alert to find
+    /// which order to prove; the uniqueness index guarantees there is at most one.
+    pub fn order_for_amount(
+        env: Env,
+        bank_id: Symbol,
+        recipient_email_hash: BytesN<32>,
+        recipient_last4: u32,
+        amount_kobo: u64,
+    ) -> Option<Order> {
+        let rk = recipient_key(&env, &bank_id, &recipient_email_hash, recipient_last4);
+        if !amount_taken(&env, &rk, amount_kobo) {
+            return None;
+        }
+        let (p, id): (Address, BytesN<32>) = env
+            .storage()
+            .persistent()
+            .get(&Key::OpenAmount(rk, amount_kobo))?;
+        load(&env, &p, &id).ok()
+    }
+
     /// What the proof established, once the order is verified.
     pub fn verification(
         env: Env,

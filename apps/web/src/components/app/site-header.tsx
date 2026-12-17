@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { setLang, useLang, useT, type Key } from "@/lib/i18n";
 
 export const NAV: Array<{ href: string; key: Key }> = [
+  { href: "/platforms", key: "nav.platforms" },
   { href: "/market", key: "nav.market" },
   { href: "/merchant", key: "nav.merchant" },
   { href: "/testbank", key: "nav.testbank" },

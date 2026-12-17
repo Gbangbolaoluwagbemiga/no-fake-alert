@@ -18,6 +18,7 @@ import type { PushService } from "./push";
 import type { Kyc } from "./kyc";
 import { limiter } from "./ratelimit";
 import type { Store } from "./store";
+import type { PlatformService } from "./platforms";
 import { UNIT, type StellarOps } from "./stellar";
 
 /** Re-exported: the API's forged-alert button and the TestBank CLI share one definition (T3). */
@@ -43,9 +44,13 @@ export interface Deps {
   ops: StellarOps;
   corsOrigins: string[];
   faucetUsdc: number;
+  /** Platform integration API (/v1): order reads and webhooks for nfa-attest. */
+  platforms?: PlatformService;
+  /** Two fictional demo platforms (/demo/platforms). */
+  demoPlatforms?: { routes(): Hono; state: { ready: boolean; webhooks: boolean } };
 }
 
-export function buildApp({ net, desk, sell, rate, push, fund, kyc, store, ops, corsOrigins, faucetUsdc, relayer, indexer }: Deps) {
+export function buildApp({ net, desk, sell, rate, push, fund, kyc, store, ops, corsOrigins, faucetUsdc, relayer, indexer, platforms, demoPlatforms }: Deps) {
   const app = new Hono();
   const read = reader(net);
   const bankKey = loadOrCreateKey();
@@ -85,6 +90,8 @@ export function buildApp({ net, desk, sell, rate, push, fund, kyc, store, ops, c
       eurcAdId: desk.state.eurcAdId,
       ready: desk.state.ready,
       tellerMetrics: desk.teller.metrics,
+      // What a platform puts in an nfa-attest order to have this desk paid (public; also in its ads).
+      recipient: desk.recipient,
       arbiter: desk.arbiter.publicKey(),
     }),
   );
@@ -404,6 +411,9 @@ export function buildApp({ net, desk, sell, rate, push, fund, kyc, store, ops, c
       note: "Counted by the hosted Teller and API, not on-chain. Failed proofs never reach the chain.",
     });
   });
+
+  if (platforms) app.route("/v1", platforms.routes());
+  if (demoPlatforms) app.route("/demo/platforms", demoPlatforms.routes());
 
   return app;
 }

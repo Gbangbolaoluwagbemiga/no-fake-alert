@@ -11,4 +11,6 @@ export * as registry from "./generated/registry";
 export * as verifier from "./generated/verifier";
 export * as arbitration from "./generated/arbitration";
 export * as matchFund from "./generated/match_fund";
+export * as attest from "./generated/attest";
+export * from "./attest";
 export * from "./cctp";

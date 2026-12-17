@@ -305,6 +305,34 @@ fn an_alert_can_t_be_steered_to_a_look_alike_order_on_another_platform() {
 }
 
 #[test]
+fn teller_finds_the_one_open_order_an_alert_pays() {
+    let t = setup();
+    let o = t
+        .attest
+        .open_order(&t.a, &id(&t.env, 1), &terms(&t.env, 5_000_000, true));
+    let find = |kobo: u64| {
+        t.attest
+            .order_for_amount(&bank(), &b32(&t.env, 9), &3456, &kobo)
+    };
+    assert_eq!(find(o.amount_kobo), Some(o.clone()));
+    // Another amount, or another merchant with the same amount, finds nothing.
+    assert_eq!(find(o.amount_kobo + 100), None);
+    assert_eq!(
+        t.attest
+            .order_for_amount(&bank(), &b32(&t.env, 0x0F), &3456, &o.amount_kobo),
+        None
+    );
+    // Once verified (or expired, or cancelled) the order no longer waits for a payment.
+    submit(&t, &t.a, &id(&t.env, 1), facts(&t, &o, 7), 1).unwrap();
+    assert_eq!(find(o.amount_kobo), None);
+    let o2 = t
+        .attest
+        .open_order(&t.b, &id(&t.env, 2), &terms(&t.env, 5_000_000, true));
+    t.env.ledger().with_mut(|l| l.timestamp += HOUR + 1);
+    assert_eq!(find(o2.amount_kobo), None);
+}
+
+#[test]
 fn verified_cancelled_and_expired_orders_free_their_amount() {
     let t = setup();
     let tm = terms(&t.env, 5_001_300, false);

@@ -121,7 +121,23 @@ export const MATCH_FUND_ERRORS: Record<number, string> = {
   12: "This fund isn't fully set up (verifier or registry missing).",
 };
 
-export type ContractKind = "escrow" | "arbitration" | "registry" | "matchFund" | "token" | "unknown";
+/** nfa_attest (contracts/nfa-attest/src/lib.rs). Proof failures use PAYMENT_ERRORS (101–110). */
+export const ATTEST_ERRORS: Record<number, string> = {
+  1: "That order doesn't exist on this platform.",
+  2: "This platform already used that order id.",
+  3: "This order is already verified or cancelled.",
+  4: "This order expired before a proof arrived.",
+  5: "Enter an amount between ₦1 and ₦10,000,000.",
+  6: "An order must stay open between 10 minutes and 7 days.",
+  7: "Another open order, on some platform, already pays this recipient exactly this amount. Use a unique amount (add_offset).",
+  8: "No free unique amount for this recipient right now. Try again shortly.",
+  9: "This contract isn't approved to use No Fake Alert proofs yet.",
+  10: "The contract isn't fully set up (verifier or registry missing).",
+  11: "The order must name the recipient's alert inbox or account digits.",
+  12: "This order has no verified payment yet.",
+};
+
+export type ContractKind = "escrow" | "arbitration" | "registry" | "matchFund" | "attest" | "token" | "unknown";
 
 /** Which of our contracts an id belongs to. */
 export function contractKind(id: string, net: NfaNetwork): ContractKind {
@@ -130,6 +146,7 @@ export function contractKind(id: string, net: NfaNetwork): ContractKind {
   if (id === c.arbitration) return "arbitration";
   if (id === c.registry) return "registry";
   if (id === c.matchFund) return "matchFund";
+  if (id === c.attest) return "attest";
   if (id === c.usdc) return "token";
   return "unknown";
 }
@@ -150,6 +167,7 @@ const TABLES: Record<ContractKind, Record<number, string>> = {
   arbitration: ARBITRATION_ERRORS,
   registry: REGISTRY_ERRORS,
   matchFund: MATCH_FUND_ERRORS,
+  attest: ATTEST_ERRORS,
   token: TOKEN_ERRORS,
   unknown: {},
 };
@@ -164,13 +182,13 @@ export function humanError(e: unknown, called: ContractKind | string = "escrow",
   const text = e instanceof Error ? e.message : typeof e === "string" ? e : (() => { try { return JSON.stringify(e); } catch { return String(e); } })();
   const root = failingContract(text, net);
   if (root && root.kind !== "unknown") {
-    return TABLES[root.kind][root.code] ?? (root.kind === "escrow" || root.kind === "matchFund" ? PAYMENT_ERRORS[root.code] : undefined) ?? `${root.kind} contract error #${root.code}.`;
+    return TABLES[root.kind][root.code] ?? (root.kind === "escrow" || root.kind === "matchFund" || root.kind === "attest" ? PAYMENT_ERRORS[root.code] : undefined) ?? `${root.kind} contract error #${root.code}.`;
   }
   if (/TrustlineMissing|trustline entry is missing/i.test(text)) return TOKEN_ERRORS[13]!;
   const m = /Error\(Contract, #(\d+)\)/.exec(text);
   if (m) {
     const code = Number(m[1]);
-    return TABLES[contract][code] ?? (contract === "escrow" || contract === "matchFund" ? PAYMENT_ERRORS[code] : undefined) ?? `Contract error #${code}.`;
+    return TABLES[contract][code] ?? (contract === "escrow" || contract === "matchFund" || contract === "attest" ? PAYMENT_ERRORS[code] : undefined) ?? `Contract error #${code}.`;
   }
   if (/ProofRejected|verification failed|UnreachableCodeReached|WasmVm, InvalidAction/i.test(text)) return ESCROW_ERRORS[22]!;
   if (/NotAllowedError|The operation either timed out or was not allowed/i.test(text)) return "Passkey prompt was cancelled.";

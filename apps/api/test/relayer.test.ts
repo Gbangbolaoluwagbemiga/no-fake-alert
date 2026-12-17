@@ -24,6 +24,17 @@ describe("relayer allowlist (T22)", () => {
     expect(checkHostFunction(call(TESTNET.contracts.matchFund, "settle"), TESTNET).ok).toBe(true);
     for (const fn of ["create_campaign", "close", "top_up"]) expect(checkHostFunction(call(TESTNET.contracts.matchFund, fn), TESTNET).ok).toBe(false);
   });
+  it("sponsors nfa-attest order calls, keyed by platform and by order for proof retries", () => {
+    const platform = Keypair.random().publicKey();
+    const id = Buffer.alloc(32, 0xab);
+    const args = [nativeToScVal(platform, { type: "address" }), nativeToScVal(id, { type: "bytes" })];
+    expect(checkHostFunction(call(TESTNET.contracts.attest, "open_order", args), TESTNET)).toMatchObject({ ok: true, kind: "open_order", caller: platform });
+    expect(checkHostFunction(call(TESTNET.contracts.attest, "submit_proof", args), TESTNET))
+      .toMatchObject({ ok: true, caller: platform, dealId: `attest:${platform}:${id.toString("hex")}` });
+    expect(checkHostFunction(call(TESTNET.contracts.attest, "cancel_order", args), TESTNET).ok).toBe(true);
+    // Reads are free anyway; anything else on attest is not sponsored.
+    expect(checkHostFunction(call(TESTNET.contracts.attest, "totals"), TESTNET).ok).toBe(false);
+  });
   it("refuses a direct USDC transfer (it would let anyone drain funds through sponsored fees)", () => {
     expect(checkHostFunction(call(TESTNET.contracts.usdc, "transfer"), TESTNET).ok).toBe(false);
   });

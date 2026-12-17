@@ -57,6 +57,8 @@ export async function startDesk(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
   const nameSalt = salt(env.DEMO_MERCHANT_SECRET, "nfa-desk-name-salt");
   const read = reader(net);
   const { escrow } = clients(net, { publicKey: merchant.publicKey(), ...basicNodeSigner(merchant, net.networkPassphrase) });
+  /** The desk's salted alert-inbox commitment: what any platform's order names as the recipient. */
+  const emailHash = hex32(commitments.toAddress(DESK.alertAddress, toSalt));
 
   const state = { adId: null as number | null, eurcAdId: null as number | null, eurcError: null as string | null, ready: false, error: null as string | null };
   // Hosted demo arbiter (testnet): registered in nfa_arbitration by the admin; rules desk disputes from the arbiter console.
@@ -72,7 +74,9 @@ export async function startDesk(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
       salts: { to: toSalt, name: nameSalt },
       ...(kyc ? { verifiedName: async (payer: string) => { const r = await kyc.get(payer); return r ? { name: r.name, provider: r.provider } : null; } } : {}),
     },
-    rpcChain(net, merchant.publicKey(), env.TELLER_SECRET),
+    // Any-platform mode: the same Teller also proves payments for the desk's orders on any
+    // platform that uses nfa-attest (the demo platforms on /platforms, or anyone's).
+    rpcChain(net, merchant.publicKey(), env.TELLER_SECRET, { bankId: "TESTBANK", emailHash: emailHash, last4: DESK.last4 }),
     nativeProver(env.BB_PATH, log),
     log,
   );
@@ -292,6 +296,10 @@ export async function startDesk(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
     state,
     merchant: merchant.publicKey(),
     tellerAddress: tellerKp.publicKey(),
+    /** For platforms' nfa-attest orders to this desk (public: it's in the desk's ads on-chain too). */
+    recipient: { bankId: "TESTBANK", emailHash: emailHash.toString("hex"), last4: DESK.last4 },
+    /** Signing inputs the demo needs to re-prove an alert (never exposed over HTTP). */
+    salts: { to: toSalt, name: nameSalt },
     keypair: merchant,
     arbiter,
     topUp,

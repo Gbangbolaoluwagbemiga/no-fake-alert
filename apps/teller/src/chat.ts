@@ -62,6 +62,10 @@ export function jobNotification(job: Job, explorerTx: (h: string) => string): st
       const secs = proved && proved.step === "proved" ? ` (proof ${((proved.proveMs + proved.witnessMs) / 1000).toFixed(1)}s)` : "";
       return `✅ Payment proven and released: ${deal}${secs}\n${job.tx ? explorerTx(job.tx) : ""}`.trim();
     }
+    case "verified": {
+      const o = job.order ? `order ${job.order.orderId.slice(0, 8)}… on platform ${job.order.platform.slice(0, 6)}…` : "a platform order";
+      return `✅ Payment proven for ${o}. The platform can release now.\n${job.tx ? explorerTx(job.tx) : ""}`.trim();
+    }
     case "rejected":
       return `🚫 Alert rejected for ${deal}: ${reason}\nNothing was released. If someone sent you this alert, it is not genuine.`;
     case "held":
@@ -77,7 +81,7 @@ export async function contextSnapshot(m: ChatReadModel): Promise<string> {
   const deals = (await m.merchantDeals()).slice(0, 15).map(dealLine);
   return [
     `Merchant ${short(m.merchant)}.`,
-    `Teller: ${metrics.alerts} alerts, ${metrics.released} released, ${metrics.rejected} rejected, ${metrics.held} held, ${metrics.failed} failed, ${metrics.flags} auto-flags.`,
+    `Teller: ${metrics.alerts} alerts, ${metrics.released} released, ${metrics.verified} platform orders verified, ${metrics.rejected} rejected, ${metrics.held} held, ${metrics.failed} failed, ${metrics.flags} auto-flags.`,
     `Last heartbeat: ${metrics.lastHeartbeat ? new Date(metrics.lastHeartbeat.at).toISOString() : "none yet"}.`,
     "Recent deals:",
     ...(deals.length ? deals : ["(none)"]),
@@ -110,9 +114,10 @@ export async function handleMessage(text: string, chatId: string, m: ChatReadMod
   switch (command) {
     case "status": {
       const x = m.metrics();
-      const avg = x.released ? ` · avg proof ${(x.proveMsTotal / x.released / 1000).toFixed(1)}s` : "";
+      const proven = x.released + x.verified;
+      const avg = proven ? ` · avg proof ${(x.proveMsTotal / proven / 1000).toFixed(1)}s` : "";
       const hb = x.lastHeartbeat ? `${formatDuration(Math.floor((Date.now() - x.lastHeartbeat.at) / 1000))} ago` : "not yet";
-      return `Teller is running. Alerts ${x.alerts} · released ${x.released} · rejected ${x.rejected} · held ${x.held} · failed ${x.failed}${avg}\nHeartbeat ${hb}${x.lastError ? `\nLast error: ${x.lastError}` : ""}`;
+      return `Teller is running. Alerts ${x.alerts} · released ${x.released} · platform orders ${x.verified} · rejected ${x.rejected} · held ${x.held} · failed ${x.failed}${avg}\nHeartbeat ${hb}${x.lastError ? `\nLast error: ${x.lastError}` : ""}`;
     }
     case "today": {
       const since = BigInt(Math.floor(Date.now() / 1000) - 86_400);

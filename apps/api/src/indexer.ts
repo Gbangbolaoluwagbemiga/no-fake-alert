@@ -33,7 +33,12 @@ export function decodeEvent(e: { id: string; ledger: number; txHash: string; con
     topic: String(topics[0]),
     // Escrow and arbitration events carry the deal id second; the match fund's are campaign ids.
     dealId: typeof second === "bigint" && (names[contract] === "escrow" || names[contract] === "arbitration") ? second.toString() : null,
-    value: plain({ ...(typeof scValToNative(e.value) === "object" ? (scValToNative(e.value) as object) : { value: scValToNative(e.value) }), ...(names[contract] === "registry" && second !== undefined ? { key: plain(second) } : {}) }),
+    value: plain({
+      ...(typeof scValToNative(e.value) === "object" ? (scValToNative(e.value) as object) : { value: scValToNative(e.value) }),
+      ...(names[contract] === "registry" && second !== undefined ? { key: plain(second) } : {}),
+      // nfa-attest events carry (platform, order id) as topics; keep them on the record for lookups and webhooks.
+      ...(names[contract] === "attest" ? { platform: String(second), order_id: plain(topics[2]) } : {}),
+    }),
     at: e.ledgerClosedAt,
   };
 }
@@ -44,7 +49,7 @@ export interface EventSink {
 }
 
 /**
- * Polls RPC getEvents for our five contracts and stores every event. Idempotent (events are
+ * Polls RPC getEvents for our contracts and stores every event. Idempotent (events are
  * keyed by their RPC id) and resumable from the stored cursor; on first run it starts at the
  * oldest ledger the RPC still retains.
  */
@@ -63,8 +68,11 @@ export function startIndexer(
     [net.contracts.arbitration]: "arbitration",
     [net.contracts.verifier]: "verifier",
     [net.contracts.matchFund]: "matchFund",
+    ...(net.contracts.attest ? { [net.contracts.attest]: "attest" } : {}),
   };
-  const filters = [{ type: "contract" as const, contractIds: Object.keys(names) }];
+  // RPC allows at most 5 contract ids per filter (and 5 filters per request).
+  const ids = Object.keys(names);
+  const filters = Array.from({ length: Math.ceil(ids.length / 5) }, (_, i) => ({ type: "contract" as const, contractIds: ids.slice(i * 5, i * 5 + 5) }));
   let stopped = false;
   const state = { indexed: 0, lastLedger: 0, error: null as string | null };
 

@@ -5,7 +5,7 @@ export interface NfaNetwork {
   horizonUrl: string;
   networkPassphrase: string;
   explorer: string;
-  contracts: { escrow: string; registry: string; verifier: string; arbitration: string; usdc: string; eurc: string; matchFund: string };
+  contracts: { escrow: string; registry: string; verifier: string; arbitration: string; usdc: string; eurc: string; matchFund: string; attest: string };
   /** The circuit id TESTBANK credit proofs are verified under. */
   circuits: { testbankCredit: string; testbankDebit: string };
 }
@@ -26,6 +26,8 @@ export const TESTNET: NfaNetwork = {
     eurc: "CCUUDM434BMZMYWYDITHFXHDMIVTGGD6T2I5UKNX5BSLXLW7HVR4MCGZ",
     /** Naira Match Fund: the second app built on verify_naira_payment (contracts/nfa-match-fund). */
     matchFund: "CB7TTIXHNS56377P7WL77HCMHHEWMMJ2TTQYCEOOWEC7X7N6P5PEIAHK",
+    /** Proof of naira payment for any P2P platform: verify-only, no funds, no admin (contracts/nfa-attest). */
+    attest: "CBEYDDBG6G73MULA4F5RWWDYX4W5HMO7TINMPDYI3NFG5CAWGYJ3RST3",
   },
   circuits: { testbankCredit: "tb_credit", testbankDebit: "tb_debit" },
 };

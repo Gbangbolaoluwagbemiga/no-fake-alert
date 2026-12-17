@@ -29,7 +29,7 @@ What no single platform can build alone:
   `OpenAmount(sha256(bank, email_hash, last4), amount)`. While one platform has a ₦50,248 order open
   to a merchant, no other platform can open the same amount to the same merchant, so a single alert
   can't be steered to a look-alike order.
-- **A public record.** `order`, `verification`, `is_verified`, `platform_stats` and `totals` are all views.
+- **A public record.** `order`, `verification`, `is_verified`, `platform_stats` and `totals` are all views. `order_for_amount` lets the merchant's Teller find which order an incoming alert pays.
 
 The contract must be allowlisted as a nullifier consumer on nfa-verifier (a multisig admin call), or
 `submit_proof` fails with `NotAConsumer`.
@@ -38,5 +38,5 @@ Cost of one real TestBank proof through the real verifier (test env): CPU 81,917
 memory 3,833,897 bytes.
 
 ```sh
-cargo test -p nfa-attest   # 11 tests, incl. a real proof verifying an order
+cargo test -p nfa-attest   # 12 tests, incl. a real proof verifying an order
 ```

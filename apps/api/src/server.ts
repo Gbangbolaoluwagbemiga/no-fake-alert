@@ -13,6 +13,8 @@ import { stellarOps } from "./stellar";
 import { openStore } from "./store";
 import { createRelayer } from "./relayer";
 import { startIndexer } from "./indexer";
+import { platformService } from "./platforms";
+import { startDemoPlatforms } from "./demo-platforms";
 
 const env = loadEnv();
 const log = (msg: string, data: Record<string, unknown> = {}) => console.log(JSON.stringify({ t: new Date().toISOString(), msg, ...data }));
@@ -42,10 +44,17 @@ const relayer = createRelayer(TESTNET, env.DEMO_MERCHANT_SECRET, log);
 for (const a of relayer.addresses) await ops.ensureFunded(a).catch((e) => log("relayer funding failed", { error: String(e) }));
 log("relayer ready", { channels: relayer.addresses });
 const push = pushService(store, vapidFrom(env.DEMO_MERCHANT_SECRET));
-const indexer = startIndexer(TESTNET, store, log, 6_000, (events) => push.notify(events));
+const allowLocal = env.WEBHOOK_ALLOW_LOCAL === "1";
+const platforms = platformService({ net: TESTNET, store, log, allowLocal });
+const publicUrl = env.PUBLIC_URL ?? (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : allowLocal ? `http://127.0.0.1:${env.PORT}` : undefined);
+const demoPlatforms = await startDemoPlatforms({ env, net: TESTNET, ops, log, desk, platforms, ...(publicUrl ? { publicUrl } : {}) })
+  .catch((e) => { log("demo platforms failed to start", { error: String(e).slice(0, 200) }); return undefined; });
+const indexer = startIndexer(TESTNET, store, log, 6_000, (events) => Promise.allSettled([push.notify(events), platforms.onEvents(events)]));
 const app = buildApp({
   indexer: indexer.state,
   relayer,
+  platforms,
+  ...(demoPlatforms ? { demoPlatforms } : {}),
   net: TESTNET,
   desk,
   sell,

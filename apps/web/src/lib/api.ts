@@ -21,6 +21,7 @@ export type JobStep =
   | { step: "dkim"; at: number; ok: boolean; reason?: string }
   | { step: "parsed"; at: number; amountKobo: string; reference: string | null; last4: string }
   | { step: "matched"; at: number; dealId: string }
+  | { step: "matched_order"; at: number; platform: string; orderId: string }
   | { step: "proving"; at: number }
   | { step: "proved"; at: number; witnessMs: number; proveMs: number }
   | { step: "submitted"; at: number; tx: string }
@@ -28,10 +29,41 @@ export type JobStep =
 
 export interface TellerJob {
   id: string;
-  outcome: "running" | "released" | "rejected" | "held" | "failed";
+  outcome: "running" | "released" | "verified" | "rejected" | "held" | "failed";
   tx: string | null;
   steps: JobStep[];
   tampered?: boolean;
+}
+
+/** An nfa-attest order as the API returns it (bigints as strings, bytes as hex). */
+export interface AttestOrder {
+  id: string;
+  platform: string;
+  amount_kobo: string;
+  bank_id: string;
+  created_at: string;
+  expires_at: string;
+  status: number;
+  statusName: "Open" | "Verified" | "Cancelled";
+  referenceText: string | null;
+}
+
+export interface DemoPlatforms {
+  ready: boolean;
+  webhooks: boolean;
+  attest: string;
+  merchant: { name: string; bank: string; bankId: string; last4: number; recipientEmailHash: string };
+  platforms: Record<"a" | "b", { name: string; note: string; address: string }>;
+}
+
+export interface DemoOrderState {
+  order: AttestOrder;
+  verification: { circuit_id: string; nullifier: string; alert_time: string; verified_at: string } | null;
+  teller: Array<TellerJob & { tampered: boolean }>;
+  webhooks: Array<{ received: number; type: string; signatureValid: boolean }>;
+  released: number | null;
+  reuse: { otherPlatform: "a" | "b"; otherOrderId: string; refused: boolean; reason: string; cancelTx: string | null } | null;
+  deliveries: Array<{ eventId: string; type: string; status: number | null; attempts: number; at: string }>;
 }
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
@@ -100,6 +132,11 @@ export const api = {
   sell: () => call<{ ready: boolean; adId: number | null; error: string | null; rateKobo: string; payerLast4: string; inboxDomain: string }>("/sell"),
   sellJob: (dealId: string) => call<SellJob>(`/sell/${dealId}`),
   sellNudge: (dealId: string) => call<{ ok: boolean }>(`/sell/${dealId}/nudge`, { method: "POST" }),
+  demoPlatforms: () => call<DemoPlatforms>("/demo/platforms"),
+  demoOpen: (p: "a" | "b", naira: number) => call<{ order: AttestOrder; amount: string; reference: string | null }>(`/demo/platforms/${p}/orders`, { method: "POST", body: JSON.stringify({ naira }) }),
+  demoPay: (p: "a" | "b", id: string, tamper = false) => call<{ jobId: string }>(`/demo/platforms/${p}/orders/${id}/pay`, { method: "POST", body: JSON.stringify({ tamper }) }),
+  demoOrder: (p: "a" | "b", id: string) => call<DemoOrderState>(`/demo/platforms/${p}/orders/${id}`),
+  demoReuse: (p: "a" | "b", id: string) => call<{ reuse: NonNullable<DemoOrderState["reuse"]> }>(`/demo/platforms/${p}/orders/${id}/reuse`, { method: "POST" }),
   offchain: () => call<{ forgedBlocked: number; released: number; held: number; proofs: number; avgProveMs: number | null; note: string }>("/stats/offchain"),
 };
 

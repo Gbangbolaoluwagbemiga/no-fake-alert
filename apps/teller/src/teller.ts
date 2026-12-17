@@ -11,6 +11,8 @@ export interface Job extends JobResult {
 export interface Metrics {
   alerts: number;
   released: number;
+  /** Platform orders (nfa-attest) proven paid. */
+  verified: number;
   rejected: number;
   held: number;
   failed: number;
@@ -26,7 +28,7 @@ export interface Metrics {
  */
 export class Teller extends EventEmitter {
   readonly jobs = new Map<string, Job>();
-  readonly metrics: Metrics = { alerts: 0, released: 0, rejected: 0, held: 0, failed: 0, flags: 0, proveMsTotal: 0, lastHeartbeat: null, lastError: null };
+  readonly metrics: Metrics = { alerts: 0, released: 0, verified: 0, rejected: 0, held: 0, failed: 0, flags: 0, proveMsTotal: 0, lastHeartbeat: null, lastError: null };
   private queue: Promise<unknown> = Promise.resolve();
   private seq = 0;
   /** Alerts this Teller already released with, so a resent email is reported as a duplicate. */
@@ -55,14 +57,14 @@ export class Teller extends EventEmitter {
         if (s.step === "matched") job.dealId = s.dealId;
         this.emit("step", id, s);
       });
-      Object.assign(job, { outcome: res.outcome, tx: res.tx, dealId: res.dealId ?? job.dealId, steps: res.steps });
+      Object.assign(job, { outcome: res.outcome, tx: res.tx, dealId: res.dealId ?? job.dealId, steps: res.steps, ...(res.order ? { order: res.order } : {}) });
       this.metrics[res.outcome]++;
       const proved = res.steps.find((s) => s.step === "proved");
       if (proved && proved.step === "proved") this.metrics.proveMsTotal += proved.proveMs + proved.witnessMs;
       const last = res.steps[res.steps.length - 1];
       if (res.outcome === "failed" && last && "reason" in last) this.metrics.lastError = last.reason ?? null;
       // Structured log: outcome and ids only, never email content.
-      this.log("alert processed", { job: id, outcome: res.outcome, deal: res.dealId, tx: res.tx });
+      this.log("alert processed", { job: id, outcome: res.outcome, deal: res.dealId, ...(res.order ? { platform: res.order.platform, order: res.order.orderId } : {}), tx: res.tx });
       this.emit("done", id, job);
     }).catch((e) => this.log("queue error", { error: String(e) }));
     // Keep the job map bounded.
@@ -72,6 +74,7 @@ export class Teller extends EventEmitter {
 
   job(id: string) { return this.jobs.get(id); }
   jobsForDeal(dealId: string) { return [...this.jobs.values()].filter((j) => j.dealId === dealId); }
+  jobsForOrder(platform: string, orderId: string) { return [...this.jobs.values()].filter((j) => j.order?.platform === platform && j.order.orderId === orderId); }
 
   async heartbeat(adId: number) {
     if (!this.chain.heartbeat) return;

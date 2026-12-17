@@ -27,6 +27,13 @@ const Env = z.object({
   INBOX_DIR: z.string().optional(),
   /** KYC for the stolen-account name match: "mock" (MOCK, test only; the demo) or "didit" (real; adapter not built). */
   KYC_PROVIDER: z.enum(["mock", "didit"]).default("mock"),
+  /** This API's public base URL, for the demo platforms' webhooks. On Railway it defaults to the service domain. */
+  PUBLIC_URL: z.string().url().optional(),
+  /**
+   * "1" lets webhooks use http and private addresses: only for a local run (docker compose).
+   * Never on a public server, where it would let anyone make this server call its own network.
+   */
+  WEBHOOK_ALLOW_LOCAL: z.enum(["0", "1"]).default("0"),
 });
 
 const LOCAL_KEYS_FILE = join(root, ".local/desk-keys.json");

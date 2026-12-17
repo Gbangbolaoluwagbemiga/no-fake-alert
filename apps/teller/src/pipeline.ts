@@ -16,6 +16,7 @@ export type Step =
   | { step: "dkim"; at: number; ok: boolean; reason?: string }
   | { step: "parsed"; at: number; amountKobo: string; reference: string | null; last4: string }
   | { step: "matched"; at: number; dealId: string }
+  | { step: "matched_order"; at: number; platform: string; orderId: string }
   | { step: "name"; at: number; result: NameMatch; provider: string }
   | { step: "proving"; at: number }
   | { step: "proved"; at: number; witnessMs: number; proveMs: number }
@@ -25,13 +26,27 @@ export type Step =
   | { step: "rejected"; at: number; reason: string }
   | { step: "failed"; at: number; reason: string };
 
-export type Outcome = "released" | "rejected" | "held" | "failed";
+/** `verified`: a platform order (nfa-attest) was proven paid; the platform releases from its own escrow. */
+export type Outcome = "released" | "verified" | "rejected" | "held" | "failed";
 
 export interface JobResult {
   outcome: Outcome;
   dealId: string | null;
+  /** Set when the alert paid a platform order rather than an NFA escrow deal. */
+  order?: { platform: string; orderId: string };
   tx: string | null;
   steps: Step[];
+}
+
+/** An open order on any P2P platform that uses nfa-attest, waiting for a payment to this merchant. */
+export interface OpenOrder {
+  platform: string;
+  /** 64-hex order id. */
+  orderId: string;
+  amountKobo: bigint;
+  reference: string | null;
+  createdAt: bigint;
+  expiresAt: bigint;
 }
 
 export interface OpenDeal {
@@ -56,6 +71,13 @@ export interface TellerChain {
    * explain an alert that matches no open deal (partial, over- or late payment).
    */
   dealByReference?(reference: string): Promise<OpenDeal | null>;
+  /**
+   * Any-platform mode (optional): the open nfa-attest order, on any platform, for exactly this
+   * amount to this merchant. With it, one Teller proves payments for the merchant's orders on
+   * every platform that integrates NFA, not only NFA's own escrow.
+   */
+  openOrderForAmount?(nairaKobo: bigint): Promise<OpenOrder | null>;
+  submitOrderProof?(platform: string, orderId: string, circuitId: string, proof: Uint8Array, publicInputs: Uint8Array): Promise<string>;
 }
 
 const naira = (kobo: bigint) => `₦${koboToNaira(kobo < 0n ? -kobo : kobo)}`;
@@ -142,7 +164,49 @@ export async function processAlert(
     return done("rejected");
   }
 
+  const ts = unix(facts.date);
+  const prove = async () => {
+    push({ step: "proving", at: Date.now() });
+    try {
+      const p = await prover.prove(cfg.circuit, inputs as unknown as InputMap);
+      push({ step: "proved", at: Date.now(), witnessMs: Math.round(p.witnessMs), proveMs: Math.round(p.proveMs) });
+      return p;
+    } catch (e) {
+      push({ step: "failed", at: Date.now(), reason: `proving failed: ${(e as Error).message.slice(0, 200)}` });
+      return null;
+    }
+  };
+
+  /** A platform order: same checks as a deal (reference, date), then nfa-attest submit_proof. */
+  async function proveOrder(o: OpenOrder): Promise<JobResult> {
+    const ref = { platform: o.platform, orderId: o.orderId };
+    const held = (reason: string) => { push({ step: "held", at: Date.now(), reason }); return { ...done("held"), order: ref }; };
+    if (o.reference && reference && o.reference !== reference) return held(`reference ${reference} doesn't match the order's ${o.reference}`);
+    if (!Number.isFinite(ts) || BigInt(ts) < o.createdAt) return held("alert is dated before the order was opened");
+    push({ step: "matched_order", at: Date.now(), platform: o.platform, orderId: o.orderId });
+    const p = await prove();
+    if (!p) return { ...done("failed"), order: ref };
+    try {
+      const tx = await chain.submitOrderProof!(o.platform, o.orderId, cfg.circuitId, p.proof, p.publicInputs);
+      cfg.seen?.add(signature);
+      push({ step: "submitted", at: Date.now(), tx });
+      return { ...done("verified", null, tx), order: ref };
+    } catch (e) {
+      push({ step: "failed", at: Date.now(), reason: (e as Error).message.slice(0, 300) });
+      return { ...done("failed"), order: ref };
+    }
+  }
+
   const deal = await chain.openDealForAmount(facts.amountKobo);
+  const order = chain.openOrderForAmount && chain.submitOrderProof ? await chain.openOrderForAmount(facts.amountKobo) : null;
+  if (deal && order) {
+    // Each contract keeps amounts unique on its own, so a deal and a platform order can share
+    // one. The alert's nullifier can only ever be used once, so guessing could pay the wrong
+    // one: the merchant decides.
+    push({ step: "held", at: Date.now(), reason: `this payment matches both deal #${deal.id} and an order on platform ${order.platform.slice(0, 6)}… for the same amount. Check the payer and release the right one by hand.` });
+    return done("held", deal.id.toString());
+  }
+  if (!deal && order) return proveOrder(order);
   if (!deal) {
     const byRef = reference && chain.dealByReference ? await chain.dealByReference(reference).catch(() => null) : null;
     push({ step: "held", at: Date.now(), reason: explainUnmatched(facts.amountKobo, reference, byRef) });
@@ -153,7 +217,6 @@ export async function processAlert(
     push({ step: "held", at: Date.now(), reason: `reference ${reference} doesn't match the deal's ${deal.reference}` });
     return done("held", id);
   }
-  const ts = unix(facts.date);
   if (!Number.isFinite(ts) || BigInt(ts) < deal.createdAt) {
     push({ step: "held", at: Date.now(), reason: "alert is dated before the deal was opened" });
     return done("held", id);
@@ -178,15 +241,8 @@ export async function processAlert(
     }
   }
 
-  push({ step: "proving", at: Date.now() });
-  let p;
-  try {
-    p = await prover.prove(cfg.circuit, inputs as unknown as InputMap);
-  } catch (e) {
-    push({ step: "failed", at: Date.now(), reason: `proving failed: ${(e as Error).message.slice(0, 200)}` });
-    return done("failed", id);
-  }
-  push({ step: "proved", at: Date.now(), witnessMs: Math.round(p.witnessMs), proveMs: Math.round(p.proveMs) });
+  const p = await prove();
+  if (!p) return done("failed", id);
 
   try {
     const tx = await chain.releaseWithProof(deal.id, cfg.circuitId, p.proof, p.publicInputs);

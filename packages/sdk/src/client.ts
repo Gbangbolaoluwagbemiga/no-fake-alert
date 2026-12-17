@@ -3,6 +3,7 @@ import { Client as RegistryClient } from "./generated/registry";
 import { Client as VerifierClient } from "./generated/verifier";
 import { Client as ArbitrationClient } from "./generated/arbitration";
 import { Client as MatchFundClient, type Campaign, type Pledge } from "./generated/match_fund";
+import { Client as AttestClient } from "./generated/attest";
 import type { Ad, Deal, Reputation } from "./generated/escrow";
 import { TESTNET, type NfaNetwork } from "./network";
 
@@ -21,6 +22,7 @@ export function clients(net: NfaNetwork = TESTNET, signer: Signer = {}) {
     verifier: new VerifierClient({ ...base, contractId: net.contracts.verifier }),
     arbitration: new ArbitrationClient({ ...base, contractId: net.contracts.arbitration }),
     matchFund: new MatchFundClient({ ...base, contractId: net.contracts.matchFund }),
+    attest: new AttestClient({ ...base, contractId: net.contracts.attest }),
   };
 }
 

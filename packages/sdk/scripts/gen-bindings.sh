@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 ROOT=../..
 (cd $ROOT/contracts && stellar contract build >/dev/null)
 TMP=$(mktemp -d)
-for c in escrow registry verifier arbitration match_fund; do
+for c in escrow registry verifier arbitration match_fund attest; do
   stellar contract bindings typescript --wasm "$ROOT/contracts/target/wasm32v1-none/release/nfa_$c.wasm" \
     --output-dir "$TMP/$c" --overwrite >/dev/null
   # Each binding re-exports the whole stellar-sdk; drop that so they can live side by side.

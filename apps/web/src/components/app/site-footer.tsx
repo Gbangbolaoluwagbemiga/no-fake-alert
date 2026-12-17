@@ -16,7 +16,7 @@ export function SiteFooter() {
         </div>
         <div className="space-y-2 text-sm">
           <p className="font-medium">Contracts (testnet)</p>
-          {(["escrow", "registry", "verifier", "arbitration"] as const).map((k) => (
+          {(["attest", "escrow", "registry", "verifier", "arbitration"] as const).map((k) => (
             <a key={k} href={contractUrl(NET, c[k])} target="_blank" rel="noreferrer" className="flex justify-between gap-3 text-muted-foreground hover:text-foreground">
               <span className="capitalize">{k}</span><span className="font-mono text-xs">{c[k].slice(0, 6)}…{c[k].slice(-4)}</span>
             </a>
