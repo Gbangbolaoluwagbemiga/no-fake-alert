@@ -144,3 +144,27 @@ Every non-obvious choice, with the date, the options considered and why. Newest 
 - **How it's enforced:** a pass is tied to a fingerprint of the inbox, last 4, name and both salts. Editing any of them locks "Create ad" again.
 - **Why not server-side:** a real alert must never leave the device (§4.3, T20). The only network calls carry the proof and public outputs.
 - **What it doesn't do:** it doesn't stop a merchant calling `create_ad` directly. It's a UX guard against misconfiguration, not a contract rule; the contract's checks on every payment are unchanged.
+
+## D-028 Zero-knowledge proofs: move to the ZK flavour (nargo 1.0.0 + bb 6.1.0) (2026-12-17)
+- **Upstream status (checked 2026-12-17):** rs-soroban-ultrahonk PRs #118–#121 merged into `develop` on 2026-12-14/15. The verifier now accepts `UltraKeccakFlavor` (non-ZK) and `UltraKeccakZKFlavor` (ZK), chosen with `UltraHonkVerifier::new(env, Flavour::Zk, vk)`. It's on soroban-sdk 30, with the toolchain pinned to **Noir 1.0.0 and bb 6.1.0**. The browser package for bb 6.1.0 is `@aztec-foundation/bb.js`: it's the name in AztecProtocol's own source at tag v6.1.0, published by Aztec's foundation npm account.
+- **Spike (scratch, nothing shipped):**
+  - nargo 1.0.0 and bb 6.1.0 were installed beside the pinned tools, each archive checked against upstream's SHA-256.
+  - Our circuits compile on nargo 1.0.0 once the vendored libraries move to the set zkpassport/noir_rsa v0.12.1 pins: zkpassport/noir-bignum v0.11.0-1, sha256 v0.3.0, sha512 v0.2.0, sha1 v0.11 and poseidon v0.3.0. Only one line of our own code changed (`sha256_var` takes a `u32` length).
+  - **All 37 circuit tests pass**, every negative case included.
+- **Measured on the TestBank credit fixture:**
+
+  | | Non-ZK (live today) | ZK |
+  |---|---|---|
+  | Native proving | 2.3 s | **1.41 s**, 430 MB peak |
+  | Proof size | 14,592 B | **9,536 B** |
+  | On-chain verify | ~60M CPU | **81.3M CPU** (≈20% of the 400M tx limit), 3.6 MB memory |
+
+  A proof checked against an edited public output is rejected.
+- **A change that matters:** bignum v0.11 uses 6 Barrett overflow bits (we used 4), so `redc = floor(2^(2·bits+6) / n)`. `key_hash` covers `redc`, so the TestBank key hash changes and must be re-proposed through the registry timelock. Also, bignum v0.11 no longer trusts `redc` in constrained code (a wrong value only breaks witness generation), which makes the old "bad redc" risk moot.
+- **Caveat:** the ZK code postdates the OpenZeppelin audit (the audited commit is from Aug 2026). We pin a `develop` commit, say it's unaudited in the README and MAINNET.md, and keep the non-ZK route registrable so a ZK-specific bug can be routed around.
+- **Plan:**
+  1. Circuits, vendor, prover (native and browser), toolchain, CI and Docker, all moved to 1.0.0 / 6.1.0.
+  2. `nfa-verifier` with a flavour per circuit, ZK for both TestBank circuits.
+  3. One contract release that also carries the Scout fixes: the escrow is locked to its verifier (D-024), so it's redeployed with it.
+  4. Re-run every flow on the new contracts for fresh evidence.
+  5. Only then do the README and app say "zero-knowledge". Old transactions stay listed as history.

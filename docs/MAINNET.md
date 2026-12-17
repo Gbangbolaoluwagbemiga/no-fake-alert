@@ -43,11 +43,26 @@ What the admin **can** do, and how it's contained:
 - The verifier is Nethermind's UltraHonk Soroban verifier at a pinned revision of the
   OpenZeppelin-audited line (`docs/VERSIONS.md`). Re-check for newer audited releases and
   re-measure budgets before launch.
-- Proofs from this verifier are **non-ZK** (`docs/research/2026-12-11-verifier-spike.md`): the
-  public outputs are hashes and deal-public values, and the email stays on the device, but a
-  hiding (ZK) flavour should replace it when the verifier supports one.
+- **Zero-knowledge:** the move to zero-knowledge proofs (`UltraKeccakZKFlavor`, bb 6.1) is decision D-028. The ZK code
+  in the upstream verifier came after its OpenZeppelin audit, so a mainnet launch needs either a
+  new audit of that code or our own review of it.
 - Real-bank templates need Gate 0 evidence per bank (`docs/BANKS.md`), plus a monitoring job that
   alerts when a bank changes its alert format, because a template mismatch stops auto-release.
+
+## 4a. Post-quantum roadmap (honest version)
+
+Today nothing in No Fake Alert is post-quantum secure end to end, and the README doesn't claim it is. What a large quantum computer would break, and what we can do:
+
+| Layer | Today | Quantum risk | What we can do |
+|---|---|---|---|
+| The bank's DKIM signature | RSA-1024/2048, chosen by the bank | Shor's algorithm forges RSA signatures | Out of our hands until banks adopt post-quantum DKIM. The registry already stores a key type and size per bank key (`key_bits`), so a new key type is a new registry entry and a new circuit, not a redesign |
+| The proof system | UltraHonk with KZG commitments on BN254 | Pairing-based, so not post-quantum | `nfa_verifier` is the only contract that knows the proof system. A hash-based STARK verifier (FRI, which is plausibly post-quantum) can be registered as a new circuit route once Soroban can verify one at an acceptable cost. Today STARK proofs are hundreds of KB, well past what one transaction can carry |
+| Commitments, nullifiers, salted inbox and name hashes | Poseidon and SHA-256 | Grover's algorithm only halves the security bits, so 256-bit hashes keep about 128 bits | Already the post-quantum-safe part of the design |
+| Account signatures (Ed25519, passkey P-256) | Stellar protocol | Shor's algorithm | Follows Stellar's own post-quantum migration. Smart accounts (passkeys) can rotate to new signer types without moving funds |
+
+**The point is crypto-agility, not a post-quantum claim:**
+- the escrow never touches the proof system or the bank key types;
+- both sit behind `nfa_verifier` and `nfa_registry`, whose changes go through the timelock.
 
 ## 5. Operations
 
