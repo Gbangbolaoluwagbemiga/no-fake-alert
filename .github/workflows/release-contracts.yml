@@ -5,6 +5,8 @@
 #   gh attestation verify nfa_escrow.wasm --repo Gbangbolaoluwagbemiga/no-fake-alert
 #   stellar contract info build --wasm-hash <hash>   # reads the same attestation
 #
+# Anyone can also rebuild a tag and compare hashes with what is on-chain: scripts/verify-wasm.sh.
+#
 # Same approach as stellar-expert/soroban-build-workflow (source_repo meta + GitHub attestation),
 # written out here because that workflow pins stellar-cli 28.1.0 and soroban-sdk 30 requires
 # stellar-cli 30. Testnet releases are deployed from these artifacts, never from a local build
@@ -28,8 +30,10 @@ jobs:
         working-directory: contracts
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      # Pinned so a rebuild of the same tag gives the same wasm hash (scripts/verify-wasm.sh).
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: "1.97.1"
           targets: wasm32v1-none
       - name: install stellar-cli 30.0.1 (sha256-pinned)
         run: |
@@ -47,7 +51,11 @@ jobs:
               --meta home_domain=no-fake-alert.vercel.app
           done
           cd ../release && sha256sum *.wasm | tee SHA256SUMS
+      # GitHub only stores attestations for public repositories (or organisation plans), so this
+      # step runs once the repository is public. Re-running this workflow on the same tag then
+      # attests the very same bytes already deployed, because an attestation is keyed by digest.
       - name: attest build provenance
+        if: ${{ !github.event.repository.private }}
         uses: actions/attest-build-provenance@v2
         with:
           subject-path: release/*.wasm

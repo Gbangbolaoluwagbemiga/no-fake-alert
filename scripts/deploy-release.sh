@@ -14,7 +14,12 @@ DIR=$(mktemp -d)
 gh release download "$TAG" --repo "$REPO" --pattern '*.wasm' --pattern SHA256SUMS --dir "$DIR" --clobber
 (cd "$DIR" && sha256sum -c SHA256SUMS 2>/dev/null || shasum -a 256 -c SHA256SUMS)
 for c in nfa_registry nfa_verifier nfa_escrow nfa_arbitration nfa_match_fund; do
-  gh attestation verify "$DIR/$c.wasm" --repo "$REPO" >/dev/null
+  # Attestations exist once the repository is public; until then ALLOW_UNATTESTED=1 accepts a
+  # release built by the workflow (checked by its SHA256SUMS and the wasm's source_ref meta).
+  if ! gh attestation verify "$DIR/$c.wasm" --repo "$REPO" >/dev/null 2>&1; then
+    [[ "${ALLOW_UNATTESTED:-0}" == 1 ]] || { echo "$c.wasm has no attestation (is the repo public?). ALLOW_UNATTESTED=1 to proceed."; exit 1; }
+    echo "warning: $c.wasm is not attested yet"
+  fi
   # The wasm says where it was built from; refuse anything else.
   stellar contract info meta --wasm "$DIR/$c.wasm" | grep -q "source_ref: $TAG" || { echo "$c.wasm is not from $TAG"; exit 1; }
   echo "$c: $(shasum -a 256 "$DIR/$c.wasm" | cut -c1-64) (attested, $TAG)"
