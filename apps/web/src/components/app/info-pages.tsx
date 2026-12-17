@@ -210,15 +210,16 @@ export function StatsView() {
 
 /* ---------------- Developers ---------------- */
 
-const TS = `import { clients, reader, formatNaira, humanError } from "@nofakealert/sdk";
+const TS = `import { orderIdFor, openOrder, orders, verifyWebhook } from "@nofakealert/sdk";
 
-const deal = await reader().deal(6n);
-console.log(formatNaira(deal.naira_kobo));        // "₦50,190.00"
+// A platform opens an order on nfa_attest; the buyer is shown the unique amount.
+const orderId = await orderIdFor("order-8812");
+const { order } = await openOrder({ signer }, { orderId, bankId: "TESTBANK", recipientLast4: 1234, amountKobo: 5_000_000n });
 
-// Anyone may relay a proof; funds always go to the deal's stored payer.
-const { escrow } = clients(TESTNET, signer);
-const tx = await escrow.release_with_proof({ deal_id, circuit_id: "tb_credit", proof, public_inputs });
-await tx.signAndSend();`;
+// The merchant's Teller proves the alert. Poll the chain …
+await orders().isVerified(signer.publicKey, orderId);
+// … or check each signed webhook delivery (POST /v1/webhooks to register).
+const ok = await verifyWebhook(secret, rawBody, req.headers["nfa-signature"]);`;
 
 const RUST = `use nfa_interface::{verify_naira_payment, AlertKind, Expected};
 
@@ -230,11 +231,14 @@ let facts = verify_naira_payment(&env, &verifier, &registry, &circuit, &proof, &
 export function DevelopersView() {
   const items = [
     { icon: Code2, t: "Rust crate: nfa-interface", d: "One call verifies a naira payment proof against the verifier, registry and nullifier set.", href: `${REPO_URL}/tree/main/contracts/nfa-interface`, status: "available" },
-    { icon: Sparkles, t: "TypeScript SDK: @nofakealert/sdk", d: "Typed clients generated from the contracts, readers, formatting and human error messages.", href: `${REPO_URL}/tree/main/packages/sdk`, status: "available" },
+    { icon: Sparkles, t: "TypeScript SDK: @nofakealert/sdk", d: "Platform orders (openOrder, orders().isVerified, verifyWebhook), typed clients for every contract, formatting and human error messages.", href: `${REPO_URL}/tree/main/packages/sdk`, status: "available" },
     { icon: Bot, t: "MCP server: nfa-mcp", d: "list_ads, deal_status, merchant_summary, and with write enabled open_deal, submit_proof, raise_dispute. Read-only by default; emails are proven locally.", href: `${REPO_URL}/tree/main/apps/mcp`, status: "available" },
     { icon: FileText, t: "skill.md for agents", d: "One page an agent can read to use No Fake Alert: tools, SDK, crate, API, contract IDs and the rules it must keep. Also /llms.txt.", href: "/skill.md", status: "available" },
   ];
   const endpoints = [
+    ["GET", "/v1/orders/:platform/:orderId", "A platform order's status and proven facts, read from nfa_attest"],
+    ["GET", "/v1/platforms/:platform", "A platform's order totals"],
+    ["POST", "/v1/webhooks", "Register a webhook, signed with the platform's Stellar key; deliveries are HMAC-signed"],
     ["GET", "/desk", "The demo desk's ad, TestBank account and Teller metrics"],
     ["POST", "/testbank/pay", "Simulate a TestBank transfer for a desk deal ({ dealId, tamper })"],
     ["POST", "/testbank/alert", "Sign a TestBank credit alert for any inbox (returns .eml)"],
@@ -244,7 +248,7 @@ export function DevelopersView() {
   return (
     <Shell>
       <PageHead eyebrow="Developers" title={<>Accept naira, <span className="text-gradient">with proof.</span></>}>
-        Any Stellar app can accept a Nigerian bank transfer without trusting anyone. Contracts, SDK and API are open source and live on testnet.
+        Any P2P platform can get proof that naira arrived, and any Stellar contract can accept a Nigerian bank transfer, without trusting anyone. Contracts, SDK and API are open source and live on testnet.
       </PageHead>
       <div className="mt-10 grid gap-4 md:grid-cols-3">
         {items.map((x) => (
@@ -262,7 +266,7 @@ export function DevelopersView() {
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <div className="rounded-3xl border bg-card/70 p-6">
           <p className="mb-4 font-semibold">Contracts (testnet)</p>
-          {(["escrow", "registry", "verifier", "arbitration", "usdc"] as const).map((k) => (
+          {(["attest", "verifier", "registry", "escrow", "arbitration", "usdc"] as const).map((k) => (
             <div key={k} className="flex items-center gap-3 border-b py-2.5 text-sm last:border-0">
               <span className="w-24 capitalize text-muted-foreground">{k}</span>
               <a className="min-w-0 flex-1 truncate font-mono text-xs hover:text-foreground" href={contractUrl(NET, NET.contracts[k])} target="_blank" rel="noreferrer">{NET.contracts[k]}</a>

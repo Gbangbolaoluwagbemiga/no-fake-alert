@@ -25,6 +25,8 @@ export interface Origin {
   ads: { ours: number; notOurs: number };
   deals: { ours: number; notOurs: number; scanned: number };
   platformOrders: { ours: number; notOurs: number };
+  /** Platform orders marked paid by a verified proof (payment_verified events on nfa_attest). */
+  platformProofs: number;
   ourAddresses: Record<string, string>;
   note: string;
 }
@@ -35,7 +37,7 @@ export function splitOrigin(
   ads: Array<{ merchant: string }>,
   deals: Array<{ merchant: string; payer: string; locker: string }>,
   platforms: string[],
-): Omit<Origin, "ourAddresses" | "note"> {
+): Omit<Origin, "ourAddresses" | "note" | "platformProofs"> {
   const mine = (a: string) => a in ours;
   const split = <T>(xs: T[], f: (x: T) => boolean) => ({ ours: xs.filter(f).length, notOurs: xs.filter((x) => !f(x)).length });
   return {
@@ -55,8 +57,10 @@ export function originStats(net: NfaNetwork, store: Store, hosted: Record<string
     const ads = await read.ads();
     const deals = await read.recentDeals(300);
     const opened = await store.events({ contract: "attest", topic: "order_opened", limit: 1000 });
+    const verified = await store.events({ contract: "attest", topic: "payment_verified", limit: 1000 });
     const v: Origin = {
       ...splitOrigin(ours, ads, deals, opened.map((e) => String((e.value as { platform?: string }).platform))),
+      platformProofs: verified.length,
       ourAddresses: ours,
       note: "Ours = our demo desk, demo platforms, match-fund demo and test scripts, listed by address. 'Not ours' is an upper bound: our automated browser tests also create fresh passkey wallets. We know of no outside users yet.",
     };

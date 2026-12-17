@@ -33,7 +33,7 @@ export function Problem() {
   const lies = [
     { t: "The Photoshopped screenshot", d: "Same font, same logo, same green tick. Pixels prove nothing." },
     { t: "The spoofed SMS", d: "Sender IDs can be faked. The bank's name at the top means nothing." },
-    { t: "“I don’t see it yet”", d: "The merchant waits, the buyer insists, someone gets robbed." },
+    { t: "“I don’t see it yet”", d: "The merchant waits, the buyer insists, and the platform's support team has to guess who is lying." },
   ];
   return (
     <section className="mx-auto max-w-7xl px-4 py-24 sm:px-6">
@@ -41,11 +41,12 @@ export function Problem() {
         <motion.div {...fadeUp}>
           <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-forged">The fake alert</p>
           <h2 className="font-display text-4xl font-semibold leading-[1.05] sm:text-5xl">
-            Nigerian P2P traders check payments by eye, under pressure.
+            Every naira P2P platform still checks payment by eye.
           </h2>
           <p className="mt-5 max-w-lg text-muted-foreground sm:text-lg">
-            Since the big exchanges left naira P2P, merchants settle trades with strangers on a hunch. The scam is old and it still works,
-            because a picture of a payment looks exactly like a payment.
+            Since the big exchanges left naira P2P, platforms, OTC desks and their merchants settle with strangers on a screenshot or an SMS.
+            The scam is old and it still works, because a picture of a payment looks exactly like a payment. Each platform fights it alone,
+            in its own appeals queue.
           </p>
         </motion.div>
         <div className="space-y-3">
@@ -77,14 +78,14 @@ const STEPS = [
   },
   {
     icon: Cpu,
-    title: "A proof is made on your device",
-    body: "A Noir circuit checks the bank's signature and outputs only the amount, reference, recipient hash and time. The email itself never leaves your machine.",
+    title: "The merchant's Teller proves it",
+    body: "Teller, running on the merchant's own machine, checks the bank's signature and builds a zero-knowledge proof (Noir) that reveals only the amount, recipient, time and a few hashes. The email never leaves that machine.",
     visual: "prove",
   },
   {
     icon: Zap,
-    title: "Stellar checks it and pays",
-    body: "The escrow verifies the proof on-chain, checks the bank's key in a public registry, and releases USDC to the buyer. No human in the loop.",
+    title: "Stellar marks the order paid",
+    body: "The contract verifies the proof, checks the bank's key in a public registry and spends the alert, so it can never pay a second order on any platform. The platform gets a signed webhook and releases its own escrow.",
     visual: "release",
   },
 ] as const;
@@ -93,7 +94,7 @@ export function HowItWorks() {
   return (
     <section id="how" className="relative mx-auto max-w-7xl px-4 py-24 sm:px-6">
       <SectionHeading eyebrow="How it works" title={<>Three steps. <span className="text-gradient">Zero trust.</span></>}>
-        Not the buyer&apos;s word, not the merchant&apos;s word, not ours. Only the bank&apos;s signature counts.
+        Not the buyer&apos;s word, not the merchant&apos;s word, not the platform&apos;s, not ours. Only the bank&apos;s signature counts.
       </SectionHeading>
       <div className="relative grid gap-5 md:grid-cols-3">
         <div className="absolute left-0 right-0 top-[76px] hidden h-px md:block">
@@ -155,15 +156,72 @@ function StepVisual({ kind }: { kind: "dkim" | "prove" | "release" }) {
         <motion.span className="absolute -top-1.5 size-3 rounded-full bg-verified shadow-[0_0_14px_var(--verified)]"
           animate={{ left: ["0%", "100%"] }} transition={{ duration: 1.6, repeat: Infinity, ease: "easeInOut", repeatDelay: 0.6 }} />
       </div>
-      <div className="text-center"><p className="font-display text-lg font-semibold text-verified">USDC</p><p className="text-[10px] text-muted-foreground">to the buyer</p></div>
+      <div className="text-center"><p className="font-display text-lg font-semibold text-verified">PAID</p><p className="text-[10px] text-muted-foreground">webhook to the platform</p></div>
     </div>
+  );
+}
+
+/* ---------- For platforms ---------- */
+
+const PLATFORM_TS = `import { orderIdFor, openOrder, verifyWebhook } from "@nofakealert/sdk";
+
+// 1. Your order, opened on nfa_attest (fees can be sponsored)
+const orderId = await orderIdFor("order-8812");
+const { order } = await openOrder({ signer }, {
+  orderId, bankId: "TESTBANK", recipientLast4: 1234, amountKobo: 5_000_000n,
+});
+// show the buyer order.amount_kobo: a unique amount, e.g. ₦50,013.00
+
+// 2. The merchant's Teller proves the bank alert. You get a signed webhook:
+if (await verifyWebhook(secret, rawBody, req.headers["nfa-signature"])) {
+  releaseEscrow("order-8812");   // 3. your escrow, your rules
+}`;
+
+export function ForPlatforms() {
+  const points = [
+    { icon: Lock, t: "You keep your escrow and your users", d: "NFA only answers one question: did this naira really arrive? Releasing stays yours." },
+    { icon: ShieldCheck, t: "One alert pays one order, on every platform", d: "Each alert is spent on-chain. A scammer can't show the same real alert on two platforms." },
+    { icon: Fingerprint, t: "Nothing to trust", d: "nfa_attest holds no funds and has no admin. Built from a tagged release in GitHub Actions and attested." },
+  ];
+  return (
+    <section id="platforms" className="mx-auto max-w-7xl px-4 py-24 sm:px-6">
+      <div className="grid items-center gap-10 lg:grid-cols-2">
+        <motion.div {...fadeUp}>
+          <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-verified">For P2P platforms and OTC desks</p>
+          <h2 className="font-display text-4xl font-semibold leading-[1.05] sm:text-5xl">Proof of payment in one integration.</h2>
+          <p className="mt-4 text-muted-foreground sm:text-lg">
+            Open an order with one call. When the merchant&apos;s bank alert is proven on Stellar, you get a signed webhook, or read it on-chain yourself.
+          </p>
+          <div className="mt-8 space-y-4">
+            {points.map((x) => (
+              <div key={x.t} className="flex gap-4">
+                <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-verified/12 text-verified"><x.icon className="size-5" /></div>
+                <div><p className="font-medium">{x.t}</p><p className="text-sm text-muted-foreground">{x.d}</p></div>
+              </div>
+            ))}
+          </div>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Button asChild className="gap-2"><Link href="/platforms">See it on two platforms <ArrowRight /></Link></Button>
+            <Button asChild variant="outline"><Link href="/developers">API and SDK</Link></Button>
+          </div>
+          <p className="mt-4 text-xs text-muted-foreground">Designed for platforms to integrate. No platform has integrated yet; the two on the demo page are fictional.</p>
+        </motion.div>
+        <motion.div {...fadeUp} transition={{ ...fadeUp.transition, delay: 0.1 }} className="overflow-hidden rounded-3xl border border-border/70 bg-[oklch(0.11_0.01_170)] shadow-2xl">
+          <div className="flex items-center gap-1.5 border-b border-white/5 px-4 py-3">
+            <span className="size-2.5 rounded-full bg-forged/70" /><span className="size-2.5 rounded-full bg-naira/70" /><span className="size-2.5 rounded-full bg-verified/70" />
+            <span className="ml-3 font-mono text-[11px] text-white/40">your-platform.ts</span>
+          </div>
+          <pre className="overflow-x-auto p-5 font-mono text-[12.5px] leading-relaxed text-white/85"><code>{PLATFORM_TS}</code></pre>
+        </motion.div>
+      </div>
+    </section>
   );
 }
 
 /* ---------- Proven vs private ---------- */
 
 export function ProvenPrivate() {
-  const proven = [["Bank", "TestBank (key in the on-chain registry)"], ["Amount", "₦50,190.00 exactly"], ["Paid to", "the merchant's account ****3456"], ["Reference", "NFA-KKMMZG"], ["Time", "after the deal opened"]];
+  const proven = [["Bank", "TestBank (key in the on-chain registry)"], ["Amount", "₦50,190.00 exactly"], ["Paid to", "the merchant's account ****3456"], ["Reference", "NFA-KKMMZG"], ["Time", "after the order opened"]];
   const hidden = ["Your balance", "Every other transaction", "Sender's full account number", "Message body and footers", "Your email contents"];
   return (
     <section className="mx-auto max-w-7xl px-4 py-24 sm:px-6">
@@ -211,8 +269,9 @@ export function BothProofs() {
   ] as const;
   return (
     <section className="mx-auto max-w-7xl px-4 py-24 sm:px-6">
-      <SectionHeading eyebrow="The both-proofs design" title="Every side has a reason to prove.">
-        A credit proof alone fails when the seller won&apos;t prove. A debit proof alone fails when the money never lands. So we use both, plus a bonded dispute.
+      <SectionHeading eyebrow="The reference app" title="No escrow of your own? Ours runs the full design.">
+        NFA&apos;s USDC market shows what a complete settlement looks like on these proofs: funds locked on-chain, a credit proof, a debit proof and a bonded dispute.
+        A credit proof alone fails when the seller won&apos;t prove; a debit proof alone fails when the money never lands. So it uses both.
       </SectionHeading>
       <div className="grid gap-5 md:grid-cols-3">
         {paths.map((p, i) => (
@@ -227,6 +286,9 @@ export function BothProofs() {
             <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{p.body}</p>
           </motion.div>
         ))}
+      </div>
+      <div className="mt-8 flex justify-center">
+        <Button asChild variant="outline" className="gap-2"><Link href="/market">Try the reference market <ArrowRight /></Link></Button>
       </div>
     </section>
   );
@@ -281,7 +343,7 @@ token.transfer(&contract, &freelancer, &amount);`;
 export function Developers() {
   const tiles = [
     { icon: Code2, t: "Rust crate", d: "nfa-interface: one call to accept a naira transfer in any Soroban contract." },
-    { icon: Sparkles, t: "TypeScript SDK", d: "Typed clients generated from the contracts, plus formatting and error helpers." },
+    { icon: Sparkles, t: "TypeScript SDK", d: "openOrder, verifyWebhook and typed clients for every contract, plus formatting and error helpers." },
     { icon: Bot, t: "MCP server", d: "Let Claude list ads, open deals and check status. Write tools are opt-in." },
   ];
   return (
@@ -291,7 +353,7 @@ export function Developers() {
           <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-stellar">For builders</p>
           <h2 className="font-display text-4xl font-semibold leading-[1.05] sm:text-5xl">A building block, not just an app.</h2>
           <p className="mt-4 text-muted-foreground sm:text-lg">
-            <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-sm">verify_naira_payment()</code> lets any Stellar app accept a Nigerian bank transfer without trusting anyone. The marketplace is the first app built on it.
+            <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-sm">verify_naira_payment()</code> lets any Stellar contract accept a Nigerian bank transfer without trusting anyone. Platforms use it through <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-sm">nfa_attest</code>; our reference market and the Naira Match Fund are built on it too.
           </p>
           <div className="mt-8 space-y-4">
             {tiles.map((x) => (
@@ -347,13 +409,15 @@ export function FinalCta() {
         <div className="bg-grid absolute inset-0 opacity-60" />
         <div className="absolute left-1/2 top-0 h-64 w-[36rem] -translate-x-1/2 rounded-full bg-verified/20 blur-3xl" />
         <div className="relative">
-          <h2 className="font-display text-4xl font-semibold leading-[1.05] sm:text-6xl">Try it with TestBank.<br /><span className="text-gradient">No Nigerian bank needed.</span></h2>
+          <h2 className="font-display text-4xl font-semibold leading-[1.05] sm:text-6xl">Watch two platforms use it.<br /><span className="text-gradient">No Nigerian bank needed.</span></h2>
           <p className="mx-auto mt-5 max-w-xl text-muted-foreground sm:text-lg">
-            TestBank is a fictional bank with a real DKIM key in the on-chain registry. Take an ad, &ldquo;pay&rdquo;, and watch a real proof release testnet USDC.
+            Two fictional platforms, a forged alert rejected, a real TestBank alert proven by the merchant&apos;s Teller, a signed webhook, and the same alert refused on the second platform. Live on testnet.
+            TestBank is a fictional bank with a real DKIM key in the on-chain registry.
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <Button asChild size="lg" className="gap-2 px-6"><Link href="/market">Open the market <ArrowRight /></Link></Button>
-            <Button asChild size="lg" variant="outline" className="px-6"><Link href="/testbank">Open TestBank</Link></Button>
+            <Button asChild size="lg" className="gap-2 px-6"><Link href="/platforms">See it on two platforms <ArrowRight /></Link></Button>
+            <Button asChild size="lg" variant="outline" className="px-6"><Link href="/market">Try the reference market</Link></Button>
+            <Button asChild size="lg" variant="ghost" className="px-6"><Link href="/testbank">Open TestBank</Link></Button>
           </div>
         </div>
       </motion.div>

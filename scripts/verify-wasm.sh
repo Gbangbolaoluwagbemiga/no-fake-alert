@@ -9,6 +9,9 @@
 # rebuild of the tag it was deployed from. Contracts not redeployed in a later release keep
 # their earlier tag in `releases`.
 #
+# Run it on Linux x86_64, like CI: on macOS arm64, nfa-attest rebuilds with a different function
+# order (D-031); check it there with `gh attestation verify` instead.
+#
 # Needs rustup (installs toolchain 1.97.1 + wasm32v1-none) and stellar-cli 30.0.1.
 set -euo pipefail
 cd "$(dirname "$0")/.."

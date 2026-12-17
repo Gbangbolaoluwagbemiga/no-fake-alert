@@ -14,8 +14,8 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: "No Fake Alert: fake alerts end here", template: "%s · No Fake Alert" },
   description:
-    "USDC releases only when a proof of the bank's own DKIM-signed alert email verifies on Stellar. No screenshots, no spoofed SMS, no shared bank logins.",
-  openGraph: { title: "No Fake Alert", description: "Fake alerts end here. Naira payments, proven on Stellar.", type: "website" },
+    "Proof of naira payment for every P2P platform: an order is marked paid only when a zero-knowledge proof of the bank's own DKIM-signed alert email verifies on Stellar. No screenshots, no spoofed SMS, no shared bank logins.",
+  openGraph: { title: "No Fake Alert", description: "Fake alerts end here. Proof of naira payment for every P2P platform, on Stellar.", type: "website" },
   applicationName: "No Fake Alert",
   icons: { icon: "/icons/icon-192.png", apple: "/icons/apple-touch-icon.png" },
   appleWebApp: { capable: true, title: "No Fake Alert", statusBarStyle: "black-translucent" },

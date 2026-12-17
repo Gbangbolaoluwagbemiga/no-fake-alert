@@ -4,7 +4,7 @@ import { GithubIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { HeroAlerts } from "@/components/landing/hero-alerts";
 import { LiveStats } from "@/components/landing/live-stats";
-import { Audience, BothProofs, Developers, FinalCta, HowItWorks, Problem, ProvenPrivate, ThreatWall } from "@/components/landing/sections";
+import { Audience, BothProofs, Developers, FinalCta, ForPlatforms, HowItWorks, Problem, ProvenPrivate, ThreatWall } from "@/components/landing/sections";
 import { HeroCopy } from "@/components/landing/hero-copy";
 import { REPO_URL } from "@/lib/config";
 
@@ -37,9 +37,10 @@ export default function Home() {
       </section>
       <Problem />
       <HowItWorks />
+      <ForPlatforms />
+      <Audience />
       <ProvenPrivate />
       <BothProofs />
-      <Audience />
       <ThreatWall />
       <Developers />
       <FinalCta />

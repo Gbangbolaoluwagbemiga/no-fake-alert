@@ -137,7 +137,7 @@ export const api = {
   demoPay: (p: "a" | "b", id: string, tamper = false) => call<{ jobId: string }>(`/demo/platforms/${p}/orders/${id}/pay`, { method: "POST", body: JSON.stringify({ tamper }) }),
   demoOrder: (p: "a" | "b", id: string) => call<DemoOrderState>(`/demo/platforms/${p}/orders/${id}`),
   demoReuse: (p: "a" | "b", id: string) => call<{ reuse: NonNullable<DemoOrderState["reuse"]> }>(`/demo/platforms/${p}/orders/${id}/reuse`, { method: "POST" }),
-  origin: () => call<{ ads: { ours: number; notOurs: number }; deals: { ours: number; notOurs: number; scanned: number }; platformOrders: { ours: number; notOurs: number }; ourAddresses: Record<string, string>; note: string }>("/stats/origin"),
+  origin: () => call<{ ads: { ours: number; notOurs: number }; deals: { ours: number; notOurs: number; scanned: number }; platformOrders: { ours: number; notOurs: number }; platformProofs: number; ourAddresses: Record<string, string>; note: string }>("/stats/origin"),
   offchain: () => call<{ forgedBlocked: number; released: number; held: number; proofs: number; avgProveMs: number | null; note: string }>("/stats/offchain"),
 };
 

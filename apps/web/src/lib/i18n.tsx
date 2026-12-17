@@ -29,7 +29,7 @@ const en = {
   "hero.p2": "Teller proves alerts 24/7",
   "hero.p3": "Email never leaves your device",
 
-  "market.kicker": "Market · testnet",
+  "market.kicker": "Reference app · testnet",
   "market.title.buy": "Buy USDC. Pay naira. Get proof.",
   "market.title.sell": "Sell USDC. Get naira. Keep control.",
   "market.sub.buy": "Every ad is backed by USDC already locked in the escrow. You send naira; the merchant's bank alert is proven on Stellar and the USDC is released to you. Nobody can fake it.",

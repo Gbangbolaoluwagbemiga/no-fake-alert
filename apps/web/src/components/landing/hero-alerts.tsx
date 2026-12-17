@@ -2,17 +2,17 @@
 
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { BadgeCheck, ImageIcon, Mail, ShieldX, ArrowDownRight } from "lucide-react";
+import { BadgeCheck, CheckCheck, ImageIcon, Mail, ShieldX } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
  * The pitch in one loop: two alerts that look identical. The scanner passes; the
  * screenshot has no bank signature and is stamped FORGED, the DKIM-signed email
- * becomes a proof and releases USDC. The release shown is the real testnet E2E
- * transaction from docs/EVIDENCE.md.
+ * becomes a proof and the platform's order is marked paid. The transaction shown is
+ * the real testnet order verification on nfa_attest from the README (e2e:attest).
  */
 const PHASES = [1600, 2200, 3800, 900] as const; // show, scan, verdict, reset
-const RELEASE_TX = "21fb234cde1a2fc02e028ae9553ea132a64268d39969aaf7fc326f69edbecb87";
+const ORDER_TX = "198eb5692ee81f97114be77b7190d976fb924cf0af1e8131c96badb19c6f0142";
 
 export function HeroAlerts() {
   const [phase, setPhase] = useState(0);
@@ -47,7 +47,7 @@ export function HeroAlerts() {
           {verdict ? (
             <motion.a
               key="release"
-              href={`https://stellar.expert/explorer/testnet/tx/${RELEASE_TX}`}
+              href={`https://stellar.expert/explorer/testnet/tx/${ORDER_TX}`}
               target="_blank"
               rel="noreferrer"
               initial={{ opacity: 0, y: 14, scale: 0.98 }}
@@ -57,19 +57,19 @@ export function HeroAlerts() {
               className="ring-glow absolute inset-0 flex items-center gap-4 rounded-2xl border border-verified/30 bg-card/80 px-4 backdrop-blur"
             >
               <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-verified text-primary-foreground">
-                <ArrowDownRight className="size-5" />
+                <CheckCheck className="size-5" />
               </div>
               <div className="min-w-0 flex-1">
                 <p className="font-display text-xl font-semibold tabular">
-                  31.25 <span className="text-verified">USDC</span> released
+                  Order <span className="text-verified">paid</span>
                 </p>
                 <p className="truncate font-mono text-[11px] text-muted-foreground">
-                  proof verified on Stellar · tx {RELEASE_TX.slice(0, 10)}…{RELEASE_TX.slice(-6)}
+                  proof verified on Stellar · tx {ORDER_TX.slice(0, 10)}…{ORDER_TX.slice(-6)}
                 </p>
               </div>
               <div className="text-right">
-                <p className="font-display text-2xl font-semibold tabular text-verified">19s</p>
-                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">alert → release</p>
+                <p className="font-display text-2xl font-semibold tabular text-verified">11s</p>
+                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">alert → paid</p>
               </div>
             </motion.a>
           ) : (
@@ -83,7 +83,7 @@ export function HeroAlerts() {
               {scanning ? (
                 <span className="flex items-center gap-2"><span className="size-2 animate-pulse rounded-full bg-verified" /> Checking the bank&apos;s signature…</span>
               ) : (
-                "They look the same. Only one can release money."
+                "They look the same. Only one can mark an order paid."
               )}
             </motion.div>
           )}

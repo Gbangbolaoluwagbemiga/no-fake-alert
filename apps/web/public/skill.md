@@ -5,7 +5,7 @@ description: Check whether a Nigerian naira bank transfer really happened. Use i
 
 # No Fake Alert, for agents
 
-No Fake Alert releases USDC only when a proof (Noir/UltraHonk) of the bank's own DKIM-signed alert email verifies on Stellar. A screenshot or an SMS can't release anything. The proof shows:
+No Fake Alert is proof of naira payment for P2P platforms: a platform's order is marked paid (and, in NFA's own reference market, USDC is released) only when a proof (Noir/UltraHonk) of the bank's own DKIM-signed alert email verifies on Stellar. A screenshot or an SMS can't release anything. The proof shows:
 - the bank's registered key signed the email;
 - the exact naira amount;
 - the recipient (a salted hash of the `To:` address);
@@ -86,7 +86,7 @@ Base: https://api-production-01a06e64.up.railway.app
 | nfa_verifier | `CADD6P54E7J6EUXZKF3MCWZZB5ZH7ZXPS6W252SHMOEZFM6U5RBFEHLD` |
 | nfa_registry | `CCAGVCWZSVJK7HBS7GTKBGEYH22ZTA7TPUHIDMR76KPRQGW4AVCSQZVF` |
 | nfa_arbitration | `CAZJPYNKPPNJUBDRY6NQQQDJNP6H5QROMOHCE6CSJZS73C4GEMDIVAS2` |
-| nfa_attest | `CBEYDDBG6G73MULA4F5RWWDYX4W5HMO7TINMPDYI3NFG5CAWGYJ3RST3` |
+| nfa_attest | `CDUENQ5PV2FXEGQ5TE4SKNSJWAKNFUMSME2D62MLFACNDAZEIK5TEMMZ` |
 
 ## Rules an agent must keep
 

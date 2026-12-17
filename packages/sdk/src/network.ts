@@ -27,7 +27,7 @@ export const TESTNET: NfaNetwork = {
     /** Naira Match Fund: the second app built on verify_naira_payment (contracts/nfa-match-fund). */
     matchFund: "CB7TTIXHNS56377P7WL77HCMHHEWMMJ2TTQYCEOOWEC7X7N6P5PEIAHK",
     /** Proof of naira payment for any P2P platform: verify-only, no funds, no admin (contracts/nfa-attest). */
-    attest: "CBEYDDBG6G73MULA4F5RWWDYX4W5HMO7TINMPDYI3NFG5CAWGYJ3RST3",
+    attest: "CDUENQ5PV2FXEGQ5TE4SKNSJWAKNFUMSME2D62MLFACNDAZEIK5TEMMZ",
   },
   circuits: { testbankCredit: "tb_credit", testbankDebit: "tb_debit" },
 };

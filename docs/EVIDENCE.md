@@ -13,7 +13,8 @@ Current ids are in [`deployments/testnet.json`](../deployments/testnet.json).
 | nfa_escrow | `CCNJTA6N7TOYG2BHY72F2DBQZKJZLIMTUHMULSLTS66JBQ7ZPVYFW3Q6` (release v0.4.2: staking tiers, EURC) |
 | nfa_arbitration | `CAZJPYNKPPNJUBDRY6NQQQDJNP6H5QROMOHCE6CSJZS73C4GEMDIVAS2` (release v0.4.2) |
 | nfa_match_fund | `CB7TTIXHNS56377P7WL77HCMHHEWMMJ2TTQYCEOOWEC7X7N6P5PEIAHK` (release v0.4.2) |
-| nfa_attest | `CBEYDDBG6G73MULA4F5RWWDYX4W5HMO7TINMPDYI3NFG5CAWGYJ3RST3` (2026-12-17, built locally by `scripts/deploy-attest.sh`; not yet in a CI release, D-030) |
+| nfa_attest | `CDUENQ5PV2FXEGQ5TE4SKNSJWAKNFUMSME2D62MLFACNDAZEIK5TEMMZ` (release v0.5.0, CI-built and attested; deployed 2026-12-17 by `scripts/deploy-attest.sh v0.5.0`, D-031) |
+| nfa_attest v2 (retired 2026-12-17 for the v0.5.0 build) | `CBEYDDBG6G73MULA4F5RWWDYX4W5HMO7TINMPDYI3NFG5CAWGYJ3RST3`: same source, built locally. Removed as a verifier consumer in `c27a6e2f95dfee62f184bcecbe9ff782366c3509527b18701487d21c70e49a35` |
 | nfa_attest v1 (retired 2026-12-17, the same day) | `CA3XLN7KEHNJOGSUS2IGUSWKBSPVWFXR4YX3DIQQ6NIVSUUOE6DA6I5A`: it had no `order_for_amount` view, so Teller couldn't find orders. Removed as a verifier consumer in `0677b416f5b4f833dbf402937eb551219b5f1b68f5a55ba2befbfb44abd6e25d` |
 | Admin of verifier, registry, escrow and arbitration | `GAVA6PZ2SVXDECRSVCGZ6FUHYTABB3X6HMLUCUIW2DIGSVCDAPFIK6MQ`: a 2-of-3 multisig account (master key weight 0) |
 | EURC (Circle testnet, SAC) | `CCUUDM434BMZMYWYDITHFXHDMIVTGGD6T2I5UKNX5BSLXLW7HVR4MCGZ` (issuer `GB3Q6QDZ…NM2ZTVO`, home domain circle.com) |
@@ -188,11 +189,23 @@ On v1, deal 25 was ruled by the demo arbiter in `c0d95664f74a83336d324018d15d029
 
 ## Proof of payment for any platform: nfa-attest (2026-12-17; D-030)
 
-`pnpm --filter @nofakealert/scripts e2e:attest` uses two test platform keys (`nfa-e2e-platform-a`, `nfa-e2e-platform-b`). Neither stands for a real company. This run is on the current contract.
+`pnpm --filter @nofakealert/scripts e2e:attest` uses two test platform keys (`nfa-e2e-platform-a`, `nfa-e2e-platform-b`). Neither stands for a real company. This run is on the current contract (release v0.5.0).
 
 | Step | Result | Tx |
 |---|---|---|
-| The multisig allowlists nfa-attest as a nullifier consumer on the verifier | `is_consumer` → true | `6d1c828434537dfd89a10f08a8e3127ffb990ebeae4141623a957c1c5266d29c` |
+| Deploy from the attested v0.5.0 wasm (`709a3962…1e13`; `gh attestation verify` and the `source_ref` meta checked first) | Deployed | `742ae98ce1036ba05d12c23cb5728500a50a81d77c73c4bc2b331e6cffbfd690` |
+| The multisig allowlists it as a nullifier consumer, then revokes the v2 contract | `is_consumer` → true / false | `b6071d8c8bd36dbbb6247911e7d51663b3caf7e3d37490b87afe5d6ec51f6d3a`, `c27a6e2f95dfee62f184bcecbe9ff782366c3509527b18701487d21c70e49a35` |
+| Platform A: `open_order` for ₦50,000; the contract picks ₦50,326 and reference NFA-DEYW9Z | Open | `85fdb05d9e425e2ecd5c8dd82920661e6aa97d3d85ff0e8fa1da604594b9fd04` |
+| Platform B: the same merchant and ₦50,326 while A's order is open | refused, `AmountInUse` (#7), simulated | none |
+| A relayer key submits the zero-knowledge proof of the merchant's TestBank alert (proved locally in 1.8 s) | A's order Verified, 11 s from alert | `198eb5692ee81f97114be77b7190d976fb924cf0af1e8131c96badb19c6f0142` |
+| Platform B: `open_order` for ₦50,326 once A is verified | Open | `c2bab8b65673f543d280419c73fa1998c906a4857968c558a0c9a0c5aea569c2` |
+| The same alert submitted for B's order | refused, `AlreadyUsed` (#110), simulated | none |
+| Platform B: `cancel_order` | Cancelled | `0691db1ef2d6eb917920be3c2d6c9a8c21acd4317e4afb37930faef82116220b` |
+
+The run on the v2 contract (same source, built locally) is history: allowlisted in `6d1c828434537dfd89a10f08a8e3127ffb990ebeae4141623a957c1c5266d29c`, then:
+
+| Step | Result | Tx |
+|---|---|---|
 | Platform A: `open_order` for ₦50,000; the contract picks ₦50,154 and reference NFA-A46T77 | Open | `9090648b35ef7e7de3473d56a0da906cac260618b004510d12a1fc07e44d76ff` |
 | Platform B: the same merchant and ₦50,154 while A's order is open | refused, `AmountInUse` (#7), simulated | none |
 | A relayer key submits the zero-knowledge proof of the merchant's TestBank alert (proved locally in 2.8 s) | A's order Verified, 14 s from alert | `ea266f81068799230b21563b5d12012d1de55e8948e4b7ab854247e9bcdb065b` |

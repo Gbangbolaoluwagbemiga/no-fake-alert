@@ -35,13 +35,13 @@ The reference marketplace is at https://no-fake-alert.vercel.app/market (a passk
 
 | Claim | Check |
 |---|---|
-| A platform order verified by a ZK proof of a bank email on Stellar | [tx ea266f81](https://stellar.expert/explorer/testnet/tx/ea266f81068799230b21563b5d12012d1de55e8948e4b7ab854247e9bcdb065b); the reuse on a second platform and the look-alike amount are refused (`pnpm --filter @nofakealert/scripts e2e:attest`) |
+| A platform order verified by a ZK proof of a bank email on Stellar | [tx 198eb569](https://stellar.expert/explorer/testnet/tx/198eb5692ee81f97114be77b7190d976fb924cf0af1e8131c96badb19c6f0142); the reuse on a second platform and the look-alike amount are refused (`pnpm --filter @nofakealert/scripts e2e:attest`) |
 | ZK proof releases USDC in the reference escrow | [tx 63727d71](https://stellar.expert/explorer/testnet/tx/63727d71f8f17c738bbac2f87dafa77c1eaa53d7bfd05e54cbb050e30d610a3b) |
 | Disputes: bonded flag, arbiter ruling | [tx 7b0f94ed](https://stellar.expert/explorer/testnet/tx/7b0f94edc6bdfedbb3ff0e46776683c41d5dbcab3c94e05569a15ea4ed8a3fba) |
 | A late genuine credit closes a dispute | [tx ef90f893](https://stellar.expert/explorer/testnet/tx/ef90f893ac9dabee24ff5ad7121342fc504bebf01d941608d5c85dce3ff0644d) |
 | A second app on the same proof | [tx b2b8e0b4](https://stellar.expert/explorer/testnet/tx/b2b8e0b4a14074121d04ff08ac2abf20ad81d81a5a2fc7561e837c8f6b5549a4) |
 | Admin changes need two of three signers | [tx a1a02eb3](https://stellar.expert/explorer/testnet/tx/a1a02eb3bec653a1f5a01402b594c2f9594fccb7d189f62c995c3182cf0e0d58) |
-| Deployed wasm equals the source (the five released contracts) | `scripts/verify-wasm.sh v0.4.2`, or `gh attestation verify` |
+| Deployed wasm equals the source (all six contracts: v0.4.2, and v0.5.0 for nfa-attest) | `gh attestation verify`, or `scripts/verify-wasm.sh` |
 | Every hash in the docs is real | `pnpm --filter @nofakealert/scripts verify-claims` (runs in CI) |
 
 All transactions are listed in [EVIDENCE.md](EVIDENCE.md).
