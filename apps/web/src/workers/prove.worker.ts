@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 /**
- * In-browser prover. Runs noir_js (witness) and bb.js (UltraHonk, Keccak transcript, non-ZK
- * flavour, which the on-chain verifier expects) off the main thread.
+ * In-browser prover. Runs noir_js (witness) and bb.js (UltraHonk, Keccak transcript, zero-knowledge
+ * flavour, which the on-chain verifier is registered for; D-028) off the main thread.
  *
  * Privacy: the email arrives by postMessage and is only ever parsed and hashed here. This
  * worker fetches exactly two static files (the compiled circuit and TestBank's public key)
@@ -9,7 +9,7 @@
  * test checks every request made while proving.
  */
 import { Noir, type CompiledCircuit, type InputMap } from "@noir-lang/noir_js";
-import { UltraHonkBackend } from "@aztec/bb.js";
+import { Barretenberg, UltraHonkBackend } from "@aztec-foundation/bb.js";
 import { TESTBANK_CREDIT, TESTBANK_DEBIT } from "@nofakealert/bank-templates";
 import { buildCreditInputs, decodePublicOutputs, decodeReference, hexToBytes, initHasher, modulusFromKey } from "@nofakealert/prover/browser";
 
@@ -63,10 +63,14 @@ self.onmessage = async (ev: MessageEvent<ProveRequest>) => {
 
     post({ type: "stage", stage: "proving", at: performance.now() });
     const threads = self.crossOriginIsolated ? Math.min(navigator.hardwareConcurrency || 4, 8) : 1;
-    const backend = new UltraHonkBackend(circuit.bytecode, { threads });
-    const p = await backend.generateProof(witness, { keccak: true });
+    const api = await Barretenberg.new({ threads });
+    let p: Awaited<ReturnType<UltraHonkBackend["generateProof"]>>;
+    try {
+      p = await new UltraHonkBackend(circuit.bytecode, api).generateProof(witness, { verifierTarget: "evm" });
+    } finally {
+      await api.destroy();
+    }
     const t2 = performance.now();
-    await backend.destroy();
 
     const publicInputs = new Uint8Array(p.publicInputs.length * 32);
     p.publicInputs.forEach((h, i) => publicInputs.set(hexToBytes(h.replace(/^0x/, "").padStart(64, "0")), i * 32));

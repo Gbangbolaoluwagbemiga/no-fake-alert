@@ -1,4 +1,4 @@
-import { BarretenbergSync, Fr } from "@aztec/bb.js";
+import { BarretenbergSync } from "@aztec-foundation/bb.js";
 
 /** Domain tags. Must equal circuits/lib/src/hash.nr. */
 export const TAG = {
@@ -18,9 +18,17 @@ export async function initHasher(): Promise<void> {
   api ??= await BarretenbergSync.initSingleton();
 }
 
+/** A field element as bb.js 6.x serialises it: 32 bytes, big-endian. */
+function fieldBytes(v: bigint): Uint8Array {
+  const out = new Uint8Array(32);
+  for (let i = 31, x = v; i >= 0; i--, x >>= 8n) out[i] = Number(x & 0xffn);
+  return out;
+}
+
 function poseidon2(values: bigint[]): bigint {
   if (!api) throw new Error("call initHasher() first");
-  return BigInt(api.poseidon2Hash(values.map((v) => new Fr(v))).toString());
+  const { hash } = api.poseidon2Hash({ inputs: values.map(fieldBytes) });
+  return hash.reduce((acc, b) => (acc << 8n) | BigInt(b), 0n);
 }
 
 /** Packs bytes into `fields` field elements, 31 bytes each, big-endian, zero-padded to `maxLen` (same as pack_bytes in Noir). */

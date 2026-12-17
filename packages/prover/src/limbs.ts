@@ -16,9 +16,9 @@ export function bitLength(n: bigint): number {
   return n.toString(2).length;
 }
 
-/** Barrett reduction parameter noir-bignum expects: floor(2^(2*bits + 4) / n). */
+/** Barrett reduction parameter noir-bignum v0.11 expects: floor(2^(2*bits + 6) / n) (BARRETT_REDUCTION_OVERFLOW_BITS = 6). */
 export function barrettRedc(modulus: bigint): bigint {
-  return (1n << BigInt(2 * bitLength(modulus) + 4)) / modulus;
+  return (1n << BigInt(2 * bitLength(modulus) + 6)) / modulus;
 }
 
 export function bytesToBigint(bytes: Uint8Array): bigint {

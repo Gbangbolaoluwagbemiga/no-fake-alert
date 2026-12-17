@@ -9,8 +9,11 @@ import { hexToBytes } from "./bytes";
 
 const run = promisify(execFile);
 
-/** Flags the on-chain verifier requires: UltraHonk, Keccak transcript, non-ZK flavour (docs/VERSIONS.md). */
-export const BB_FLAGS = ["--scheme", "ultra_honk", "--oracle_hash", "keccak"] as const;
+/**
+ * Flags the on-chain verifier requires (bb 6.1, D-028): verifier target `evm` = UltraHonk with a
+ * Keccak transcript and zero knowledge (UltraKeccakZKFlavor). `evm-no-zk` would be the old flavour.
+ */
+export const BB_FLAGS = ["-t", "evm"] as const;
 
 export interface NativeProof {
   proof: Uint8Array;
@@ -40,7 +43,8 @@ export async function proveNative(
     await writeFile(circuitPath, JSON.stringify(circuit));
     await writeFile(join(dir, "witness.gz"), witness);
     try {
-      await run(bb, ["prove", ...BB_FLAGS, "-b", circuitPath, "-w", join(dir, "witness.gz"), "-o", dir], { maxBuffer: 64 * 1024 * 1024 });
+      // bb 6.x reads ./target/vk unless told to derive the key from the circuit.
+      await run(bb, ["prove", ...BB_FLAGS, "--write_vk", "-b", circuitPath, "-w", join(dir, "witness.gz"), "-o", dir], { maxBuffer: 64 * 1024 * 1024 });
     } catch (e) {
       const err = e as { code?: number; signal?: string; stderr?: string };
       throw new Error(`bb prove failed (exit ${err.code ?? "?"}${err.signal ? `, signal ${err.signal}` : ""}): ${(err.stderr ?? "").trim().slice(-400)}`);
@@ -56,21 +60,22 @@ export async function proveNative(
 
 /**
  * Proves with bb.js (WebAssembly) in Node: slower than the native binary but needs nothing
- * installed. Same flavour and output as the CLI (non-ZK UltraHonk, Keccak transcript).
+ * installed. Same flavour and output as the CLI (ZK UltraHonk, Keccak transcript).
  */
 export async function proveWasm(circuit: CompiledCircuit, inputs: InputMap, threads = 4): Promise<NativeProof> {
-  const { UltraHonkBackend } = await import("@aztec/bb.js");
+  const { Barretenberg, UltraHonkBackend } = await import("@aztec-foundation/bb.js");
   const t0 = performance.now();
   const { witness } = await new Noir(circuit).execute(inputs);
   const t1 = performance.now();
-  const backend = new UltraHonkBackend(circuit.bytecode, { threads });
+  const api = await Barretenberg.new({ threads });
+  const backend = new UltraHonkBackend(circuit.bytecode, api);
   try {
-    const p = await backend.generateProof(witness, { keccak: true });
+    const p = await backend.generateProof(witness, { verifierTarget: "evm" });
     const publicInputs = new Uint8Array(p.publicInputs.length * 32);
     p.publicInputs.forEach((h, i) => publicInputs.set(hexToBytes(h.replace(/^0x/, "").padStart(64, "0")), i * 32));
     return { proof: p.proof, publicInputs, outputs: decodePublicOutputs(publicInputs), witnessMs: t1 - t0, proveMs: performance.now() - t1 };
   } finally {
-    await backend.destroy();
+    await api.destroy();
   }
 }
 

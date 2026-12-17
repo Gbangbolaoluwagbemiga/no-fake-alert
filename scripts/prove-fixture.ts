@@ -2,7 +2,7 @@
  * Proves a TESTBANK alert natively and writes the artifacts the contract tests use:
  *   contracts/fixtures/testbank_credit/{vk,proof,public_inputs}
  * Run: pnpm tsx scripts/prove-fixture.ts [alert.eml]
- * Needs: circuits compiled (cd circuits && nargo compile) and bb 0.87.0 on PATH.
+ * Needs: circuits compiled (cd circuits && nargo compile) and bb 6.1.0 on PATH (proofs use the zero-knowledge UltraKeccakZK flavour, D-028).
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
