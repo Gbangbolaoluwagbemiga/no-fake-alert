@@ -21,6 +21,42 @@
 
 **Who pays and why they'd switch:** a Nigerian P2P USDC merchant stops checking alerts by hand and stops losing trades to forged screenshots. The pricing is proposed, not live. See [docs/BUSINESS.md](docs/BUSINESS.md).
 
+### What's built, by tier
+
+**Core: the one loop.** A forged alert can't release anything. A real bank-signed alert is proven, the proof is verified on Soroban, and `release_with_proof` pays the buyer.
+
+| Feature | Status | Checked by |
+|---|---|---|
+| Forged alert (one digit edited) is stamped FORGED and never reaches the chain | Live on testnet | e2e `testbank.spec` (T1/T3), `deal.spec` |
+| Real alert → proof on the merchant's machine → `release_with_proof` → USDC to the buyer, 8.5 s on the hosted desk | Live on testnet | [tx 68f5497c](https://stellar.expert/explorer/testnet/tx/68f5497c529d40108502de27fdce31206edda446d73fe9d8f30ca883fa1fe588), e2e `deal.spec` |
+| The same proof made in your browser and accepted by `nfa_verifier` | Live on testnet | e2e `testbank.spec` (T20), [/testbank](https://no-fake-alert.vercel.app/testbank) |
+
+**Key supporting features: what makes the loop safe to trust.**
+
+| Feature | Status | Checked by |
+|---|---|---|
+| Payer protection: a debit proof, then default release if the merchant stalls | Live on testnet | [tx 5862b02e](https://stellar.expert/explorer/testnet/tx/5862b02e3542f92cf60919daa8916aebf2c13f8653651216f7207c3db81a4e43), e2e `dispute.spec` |
+| Bonded "not received" disputes, an arbiter ruling with a session-ID check, late credit auto-resolving | Live on testnet | [tx 3351af46](https://stellar.expert/explorer/testnet/tx/3351af4633d1dfc58684b066ef93708690018f29cb4e08eb6de47c413ce1acf7), [tx 0dc235b2](https://stellar.expert/explorer/testnet/tx/0dc235b21cb0046ab41e1826de577933290b2efc3933a7a408d1f9096a1841f2), e2e `dispute.spec` ×2 |
+| Teller: watches a folder or IMAP inbox, proves locally, releases, sends heartbeats, auto-flags | Live (hosted desk); IMAP tested against a real mail server in CI | `apps/teller` (31 tests + 4 IMAP) |
+| Bank key registry with a timelock and immediate revoke | Live on testnet | [`nfa_registry`](https://stellar.expert/explorer/testnet/contract/CDLIJBI3NTT3WIT54ZUHAWQSZ5OIN2RDHPR4MWGBD4WKDF3J4TS3H6Y6), [/banks](https://no-fake-alert.vercel.app/banks) |
+| Merchant onboarding: one alert proven end to end before ads unlock | Live | e2e `merchant.spec`, `onboarding.spec` |
+| `verify_naira_payment()` (Rust crate) and `@nofakealert/sdk` | Live on testnet | the match fund's [tx ee77acc0](https://stellar.expert/explorer/testnet/tx/ee77acc0dbf15bacd32e2aa5d5d406e185604e40d5d18f1c681a8066a24abe37); SDK 11 tests |
+
+**Also built.**
+
+| Feature | Status | Checked by |
+|---|---|---|
+| Sell USDC (the desk pays naira and proves its debit; you prove your credit) | Live on testnet | [tx f1a9e5ab](https://stellar.expert/explorer/testnet/tx/f1a9e5ab4315bfc2fa1927c74a918f750cf888f85d9effce3f94bd832c2ae98e), e2e `sell.spec` |
+| Naira Match Fund, a second app on the same proof, with the Pay-with-Naira widget | Live on testnet | e2e `fund.spec`, checkout 7 tests |
+| PDF proof receipt; installable PWA with per-deal push; Pidgin English | Live | e2e `receipt`, `pwa`, `i18n`. The Pidgin strings await a native speaker's review |
+| Indicative naira rate (CBN official, display only) | Live | API `rate` tests |
+| MCP server; `skill.md` and `llms.txt` for agents | Built and tested; the files are live | MCP 7 tests, e2e `agents.spec` |
+| Bank template kit (`nfa template test`) | Built and tested; runs locally | 8 tests, [ADD_A_BANK](docs/ADD_A_BANK.md) |
+| KYC-backed name match | **Mock provider (labelled MOCK)**; Didit needs an API key | API tests |
+| Teller's Telegram chat (rule-based commands; the LLM only talks) | Built and tested; **needs the owner's bot token** to run live | Teller tests |
+
+**Not done:** a real-bank template and proof (Gate 0, owner), EURC/USDT0, staking tiers, CCTP deposits, WhatsApp, and the Registry verified-source badge.
+
 ![A forged alert is blocked; the real one is proven and releases USDC](docs/media/deal-released.png)
 
 | | |
