@@ -168,11 +168,12 @@ const PLATFORM_TS = `import { orderIdFor, openOrder, verifyWebhook } from "@nofa
 // 1. Your order, opened on nfa_attest (fees can be sponsored)
 const orderId = await orderIdFor("order-8812");
 const { order } = await openOrder({ signer }, {
-  orderId, bankId: "TESTBANK", recipientLast4: 1234, amountKobo: 5_000_000n,
+  orderId, bankId: "TESTBANK",
+  recipientLast4: 1234, amountKobo: 5_000_000n,
 });
 // show the buyer order.amount_kobo: a unique amount, e.g. ₦50,013.00
 
-// 2. The merchant's Teller proves the bank alert. You get a signed webhook:
+// 2. Teller proves the alert; you get a signed webhook
 if (await verifyWebhook(secret, rawBody, req.headers["nfa-signature"])) {
   releaseEscrow("order-8812");   // 3. your escrow, your rules
 }`;
