@@ -1,7 +1,14 @@
-# Builds every contract in GitHub Actions and publishes the wasm with a signed build
-# attestation (stellar-expert/soroban-build-workflow), so anyone can check that a deployed
-# contract's wasm hash came from this repository at this tag. Testnet releases are deployed
-# from these artifacts, not from a local build (scripts/deploy-release.sh).
+# Builds every contract in GitHub Actions and publishes the wasm with a signed build-provenance
+# attestation, so anyone can check that a deployed contract's wasm hash came from this
+# repository at this tag:
+#
+#   gh attestation verify nfa_escrow.wasm --repo Gbangbolaoluwagbemiga/no-fake-alert
+#   stellar contract info build --wasm-hash <hash>   # reads the same attestation
+#
+# Same approach as stellar-expert/soroban-build-workflow (source_repo meta + GitHub attestation),
+# written out here because that workflow pins stellar-cli 28.1.0 and soroban-sdk 30 requires
+# stellar-cli 30. Testnet releases are deployed from these artifacts, never from a local build
+# (scripts/deploy-release.sh).
 name: release-contracts
 
 on:
@@ -14,16 +21,41 @@ permissions:
   attestations: write
 
 jobs:
-  release:
-    strategy:
-      matrix:
-        package: [nfa-registry, nfa-verifier, nfa-escrow, nfa-arbitration, nfa-match-fund]
-    # Pinned to a commit of the workflow's main branch (2026-12-17).
-    uses: stellar-expert/soroban-build-workflow/.github/workflows/release.yml@6b16426dd3a61715ddddf83a2df322a6371fe071
-    with:
-      release_name: ${{ github.ref_name }}
-      relative_path: contracts
-      package: ${{ matrix.package }}
-      release_description: "No Fake Alert contract ${{ matrix.package }}, built and attested in GitHub Actions"
-    secrets:
-      release_token: ${{ secrets.GITHUB_TOKEN }}
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: contracts
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32v1-none
+      - name: install stellar-cli 30.0.1 (sha256-pinned)
+        run: |
+          curl -fsSL -o /tmp/stellar.tgz https://github.com/stellar/stellar-cli/releases/download/v30.0.1/stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz
+          echo "48c70074020e09af0a3ebbd2bf62d53c9aec47935e49a112d3cd90fb4e37658f  /tmp/stellar.tgz" | sha256sum -c -
+          mkdir -p "$HOME/.local/bin" && tar -xzf /tmp/stellar.tgz -C "$HOME/.local/bin" && echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: build (optimized by default; source_repo, source_ref and home_domain meta)
+        run: |
+          rustc --version && stellar --version
+          mkdir -p ../release
+          for pkg in nfa-registry nfa-verifier nfa-escrow nfa-arbitration nfa-match-fund; do
+            stellar contract build --package "$pkg" --out-dir ../release \
+              --meta source_repo=github:${{ github.repository }} \
+              --meta source_ref=${{ github.ref_name }} \
+              --meta home_domain=no-fake-alert.vercel.app
+          done
+          cd ../release && sha256sum *.wasm | tee SHA256SUMS
+      - name: attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: release/*.wasm
+      - name: publish the release
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" *.wasm SHA256SUMS \
+            --title "Contracts ${{ github.ref_name }}" \
+            --notes "Built in GitHub Actions run ${{ github.run_id }} from ${{ github.sha }} with stellar-cli 30.0.1. Each wasm carries a build-provenance attestation: gh attestation verify <file> --repo ${{ github.repository }}"

@@ -3,7 +3,7 @@
 # (.github/workflows/release-contracts.yml), never from a local build, so every deployed
 # contract's wasm hash can be traced to this repository at that tag.
 #
-#   scripts/deploy-release.sh v0.4.0      # then follow the printed execute_* commands after the timelock
+#   scripts/deploy-release.sh v0.4.1      # then follow the printed execute_* commands after the timelock
 #
 # Each artifact's attestation is checked with `gh attestation verify` before anything is deployed.
 set -euo pipefail
@@ -11,14 +11,13 @@ cd "$(dirname "$0")/.."
 TAG=${1:?usage: deploy-release.sh <tag>}
 REPO=Gbangbolaoluwagbemiga/no-fake-alert
 DIR=$(mktemp -d)
-for pkg in nfa-registry nfa-verifier nfa-escrow nfa-arbitration nfa-match-fund; do
-  REL=$(gh release list --repo "$REPO" --limit 100 --json tagName -q ".[].tagName" | grep -E "^${TAG}_contracts_${pkg}(_|$)" | head -1)
-  [[ -n "$REL" ]] || { echo "no release for $pkg at $TAG"; exit 1; }
-  gh release download "$REL" --repo "$REPO" --pattern '*.wasm' --dir "$DIR/$pkg" --clobber
-  WASM_FILE=$(ls "$DIR/$pkg"/*.wasm)
-  gh attestation verify "$WASM_FILE" --repo "$REPO" >/dev/null
-  cp "$WASM_FILE" "$DIR/${pkg//-/_}.wasm"
-  echo "$pkg: $(shasum -a 256 "$DIR/${pkg//-/_}.wasm" | cut -c1-64) (attested, release $REL)"
+gh release download "$TAG" --repo "$REPO" --pattern '*.wasm' --pattern SHA256SUMS --dir "$DIR" --clobber
+(cd "$DIR" && sha256sum -c SHA256SUMS 2>/dev/null || shasum -a 256 -c SHA256SUMS)
+for c in nfa_registry nfa_verifier nfa_escrow nfa_arbitration nfa_match_fund; do
+  gh attestation verify "$DIR/$c.wasm" --repo "$REPO" >/dev/null
+  # The wasm says where it was built from; refuse anything else.
+  stellar contract info meta --wasm "$DIR/$c.wasm" | grep -q "source_ref: $TAG" || { echo "$c.wasm is not from $TAG"; exit 1; }
+  echo "$c: $(shasum -a 256 "$DIR/$c.wasm" | cut -c1-64) (attested, $TAG)"
 done
 export WASM_DIR=$DIR
 DEPLOY_VERIFIER=1 bash scripts/deploy-testnet.sh
