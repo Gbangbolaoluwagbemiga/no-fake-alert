@@ -114,7 +114,7 @@ export const api = {
     return { pending: false as const, tx: j.tx!, usdc: j.usdc! };
   },
   faucet: (address: string) => call<{ tx: string; usdc: number }>("/faucet", { method: "POST", body: JSON.stringify({ address }) }),
-  alert: (b: { to: string; amountKobo: string; last4: string; senderName: string; narration: string; tamper: boolean }) =>
+  alert: (b: { to: string; amountKobo: string; last4: string; senderName: string; narration: string; tamper: boolean; kind?: "credit" | "debit"; recipientLast4?: string; recipientName?: string }) =>
     call<{ eml: string; amount: string }>("/testbank/alert", { method: "POST", body: JSON.stringify(b) }),
   debit: (dealId: string, payerInbox?: string) =>
     call<{ eml: string; sessionId: string; payerInbox: string }>("/testbank/debit", { method: "POST", body: JSON.stringify({ dealId, ...(payerInbox ? { payerInbox } : {}) }) }),
@@ -137,8 +137,11 @@ export const api = {
   demoPay: (p: "a" | "b", id: string, tamper = false) => call<{ jobId: string }>(`/demo/platforms/${p}/orders/${id}/pay`, { method: "POST", body: JSON.stringify({ tamper }) }),
   demoOrder: (p: "a" | "b", id: string) => call<DemoOrderState>(`/demo/platforms/${p}/orders/${id}`),
   demoReuse: (p: "a" | "b", id: string) => call<{ reuse: NonNullable<DemoOrderState["reuse"]> }>(`/demo/platforms/${p}/orders/${id}/reuse`, { method: "POST" }),
+  publishReceipt: (b: { circuit: string; proof: string; publicInputs: string }) =>
+    call<{ id: string; sameAlert: string[] }>("/receipts", { method: "POST", body: JSON.stringify(b) }),
+  receipt: (id: string) => call<{ id: string; circuit: string; proof: string; publicInputs: string; createdAt: string; sameAlert: string[] }>(`/receipts/${id}`),
   origin: () => call<{ ads: { ours: number; notOurs: number }; deals: { ours: number; notOurs: number; scanned: number }; platformOrders: { ours: number; notOurs: number }; platformProofs: number; ourAddresses: Record<string, string>; note: string }>("/stats/origin"),
-  offchain: () => call<{ forgedBlocked: number; released: number; held: number; proofs: number; avgProveMs: number | null; note: string }>("/stats/offchain"),
+  offchain: () => call<{ forgedBlocked: number; released: number; held: number; proofs: number; avgProveMs: number | null; receipts?: number; note: string }>("/stats/offchain"),
 };
 
 /** Indicative naira rate (CBN official). Display only; null when unavailable. */

@@ -24,6 +24,10 @@ Network: **Stellar testnet**. App: https://no-fake-alert.vercel.app. Source: htt
 
 `nfa_attest` holds no funds and has no admin.
 
+## Alert receipts for traders on any platform
+
+A trader proves one alert in the browser at `/verify` and shares `/r/<id>`. The receipt page (or `checkReceipt` in the SDK) re-runs `nfa_verifier.verify` and `nfa_registry.is_valid` against Stellar. A receipt spends nothing on-chain: check `sameAlert` for other receipts made from the same alert. TestBank only for now.
+
 ## The reference marketplace loop
 
 1. A merchant posts an ad with USDC locked in `nfa_escrow`.
@@ -76,7 +80,9 @@ Base: https://api-production-01a06e64.up.railway.app
 | `GET /v1/orders/:platform/:orderId` | One order's status and, once verified, the proven facts |
 | `POST /v1/webhooks` | Register a webhook: `{platform, url, timestamp, signature}`, signed by the platform's Stellar key. Returns a `whsec_…` secret once. Deliveries carry `nfa-signature: t=…,v1=<HMAC-SHA256>`; check them with `verifyWebhook` |
 | `GET /stats/origin` | Which on-chain activity came from our own test addresses and which didn't |
-| `POST /testbank/alert` | A DKIM-signed alert from **TestBank**, a fictional test bank, for demos and tests |
+| `POST /testbank/alert` | A DKIM-signed alert from **TestBank**, a fictional test bank, for demos and tests (`kind`: credit or debit) |
+| `POST /receipts` | Publish an alert receipt `{circuit, proof, publicInputs}` (base64); stored only if the verifier accepts it. Returns `{id}`; the page is `/r/<id>` |
+| `GET /receipts/:id` | The receipt's bytes. Re-check them yourself with the SDK's `checkReceipt`; never trust the stored copy |
 
 ## Contracts (testnet)
 

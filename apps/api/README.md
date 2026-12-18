@@ -23,7 +23,8 @@ Env is validated with zod at startup (`src/env.ts`; see `.env.example`).
 | Route | What |
 |---|---|
 | `GET /healthz`, `/desk`, `/sell`, `/fund`, `/rate` | Status, and what a taker needs to pay the desk. `/rate` is the CBN official rate, indicative only |
-| `POST /testbank/pay`, `/testbank/alert`, `/testbank/debit` | DKIM-signed TestBank alerts (a public test key, D-006). `tamper` edits one digit after signing |
+| `POST /testbank/pay`, `/testbank/alert`, `/testbank/debit` | DKIM-signed TestBank alerts (a public test key, D-006). `tamper` edits one digit after signing. `/testbank/alert` takes `kind: "credit" \| "debit"`; debit needs `recipientLast4` and `recipientName` |
+| `POST /receipts`, `GET /receipts/:id` | Alert receipts for traders (D-032). Body `{circuit, proof, publicInputs}` (base64). Stored only if `nfa_verifier` accepts it; the id is a content hash, so the same bytes give the same id. `GET` returns the bytes plus `sameAlert` (other receipts with the same nullifier) for the viewer to re-check on-chain. 20 new per IP per hour |
 | `GET /deals/:id/jobs`, `/jobs/:id`, `/sell/:id` | Teller and sell-desk progress for a deal |
 | `POST /faucet` | 25 testnet USDC; rate-limited per IP and address |
 | `POST /relayer` | Fee sponsorship for passkey accounts (T22): function allowlist, fee cap, per-IP, account and deal limits |

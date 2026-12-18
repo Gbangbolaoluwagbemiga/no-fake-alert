@@ -2,7 +2,7 @@
 
 **The problem.** Since the big exchanges left naira P2P, every platform, OTC desk and merchant that settles naira with strangers checks payment by looking at a screenshot or an SMS. The "fake alert" (a Photoshopped transfer, a spoofed bank SMS) robs them every day.
 **The fix.** Proof of naira payment as a public service on Stellar. A platform opens an order; the merchant's bank emails its usual DKIM-signed alert; a zero-knowledge proof (Noir, UltraHonk) of that alert is verified on-chain, and the order is marked paid. One alert can pay one order, across every platform. No screenshots, no SMS, no shared bank logins, and nothing to trust: the contract holds no funds and has no admin.
-**For** P2P platforms, OTC desks and wallets that settle naira (first buyer), and their merchants. NFA's own USDC marketplace is the reference app that runs the full design: escrow, both proofs, bonded disputes.
+**For** P2P platforms, OTC desks and wallets that settle naira (first buyer), and their merchants. Traders on any platform can also prove one alert themselves and send a receipt link (**Verify an alert**). NFA's own USDC marketplace is the reference app that runs the full design (escrow, both proofs, bonded disputes); it lives under *Reference app* in the footer, out of the main navigation.
 
 **The agent: Teller.** Teller runs on the merchant's machine and does what no person can do reliably. It watches the bank inbox around the clock, checks each alert's DKIM signature and turns a genuine one into a zero-knowledge proof in seconds, then submits it for the matching order on whichever platform opened it (any-platform mode). Forged alerts die at the DKIM check before anything reaches the chain. Its key can only prove, heartbeat and flag: it can't move funds, so a stolen Teller key steals nothing. The money path is fixed rules; the optional chat (Telegram, WhatsApp) only explains.
 
@@ -37,6 +37,7 @@
 |---|---|---|
 | Proof of payment for any platform (`nfa-attest`): open an order, Teller proves the alert, `payment_verified`; one alert per order across all platforms; one open amount per merchant across platforms | Live on testnet | contract tests ×12 (incl. a real proof), [tx 198eb569](https://stellar.expert/explorer/testnet/tx/198eb5692ee81f97114be77b7190d976fb924cf0af1e8131c96badb19c6f0142) (11 s from alert to verified), e2e `platforms.spec`, `e2e:attest` |
 | Platform API: `/v1` order reads from the chain, webhooks registered with the platform's key and HMAC-signed, sponsored fees; SDK `openOrder`, `orders().isVerified`, `verifyWebhook` | Live (API on Railway) | API 8 tests (incl. SSRF guard), SDK 8 tests, e2e `platforms.spec` |
+| **Verify an alert** for traders on any platform: load the bank email, the DKIM check runs in the browser, the proof is made in the browser, and a receipt link (`/r/<id>`) is published; whoever opens it re-checks the proof against Stellar's verifier and the key registry in their own browser. The email never leaves the device | Live (testnet, TestBank; real banks once their templates pass Gate 0) | API 4 tests, SDK 1 test, e2e `verify.spec` ×3 |
 | Forged alert (one digit edited) is stamped FORGED and never reaches the chain | Live on testnet | e2e `testbank.spec` (T1/T3), `deal.spec` |
 | Real alert → zero-knowledge proof on the merchant's machine → `release_with_proof` → USDC to the buyer, 9–15 s on the hosted desk | Live on testnet | [tx 63727d71](https://stellar.expert/explorer/testnet/tx/63727d71f8f17c738bbac2f87dafa77c1eaa53d7bfd05e54cbb050e30d610a3b), e2e `deal.spec` |
 | The same proof made in your browser and accepted by `nfa_verifier` | Live on testnet | e2e `testbank.spec` (T20), [/testbank](https://no-fake-alert.vercel.app/testbank) |
@@ -88,6 +89,8 @@
 ## Try it in two minutes (no install)
 
 **As a platform:** open **https://no-fake-alert.vercel.app/platforms**. On *Demo Platform A* (fictional) press **Open order**, then **Send a forged alert** (rejected before any proof), then **Buyer pays (TestBank)**. The merchant's Teller proves the genuine alert, the order turns *Payment proven* on-chain, and the platform gets a signed webhook. Then press **Reuse the alert on Demo Platform B**: the contract refuses it. No wallet needed.
+
+**As a trader on any platform:** open **https://no-fake-alert.vercel.app/verify**, press **Get a TestBank alert** (a debit alert, as the payer), then **Make the proof** (in your browser) and **Publish the receipt**. Open the link: the receipt page checks the proof against Stellar itself and shows the amount, the account it went to and the time. Turn on *Tamper* first to watch a forged alert stop at the DKIM check.
 
 **As a buyer, on the reference marketplace:**
 
@@ -207,8 +210,8 @@ More in [docs/EVIDENCE.md](docs/EVIDENCE.md).
 
 ## Threat model
 
-37 attacks, each with the tests that defend it, are listed in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
-- **All 37 are tested:** removing the defence fails a named test. T13's multisig is also shown on-chain (one signature refused, two accepted).
+46 attacks, each with the tests that defend it, are listed in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
+- **All 46 are tested:** removing the defence fails a named test. T13's multisig is also shown on-chain (one signature refused, two accepted).
 - **T20:** proving is local and the proofs are zero-knowledge (`UltraKeccakZKFlavor`, D-028), so the chain learns only the public outputs. The upstream ZK verifier code is unaudited (below).
 
 Highlights:

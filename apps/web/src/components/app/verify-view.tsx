@@ -1,0 +1,284 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { AnimatePresence, motion } from "motion/react";
+import { ArrowRight, BadgeCheck, Check, Copy, Cpu, EyeOff, FileUp, Loader2, Mail, MailWarning, Share2, ShieldCheck, ShieldX, Sparkles } from "lucide-react";
+import { toast } from "sonner";
+import { Buffer } from "buffer";
+import { formatNaira } from "@nofakealert/sdk";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+import { api } from "@/lib/api";
+import { verifyDkimInBrowser } from "@/lib/dkim";
+import { useProver } from "@/hooks/use-prover";
+import { NET, SITE_URL } from "@/lib/config";
+import { cn } from "@/lib/utils";
+
+/**
+ * Banks whose alerts can be proven today: the signing domain (DKIM d=), its public key and the
+ * registered circuits. Real Nigerian banks join once their alert format is checked (Gate 0) and
+ * their key is in nfa_registry.
+ */
+const BANKS: Record<string, { name: string; pem: string; circuits: { credit: string; debit: string } }> = {
+  "alerts.testbank.nfa": { name: "TestBank (fictional demo bank)", pem: "/circuits/testbank-nfa2026.pem", circuits: { credit: NET.circuits.testbankCredit, debit: NET.circuits.testbankDebit } },
+};
+
+const STAGES = [
+  { k: "loading", t: "Loading the circuit" },
+  { k: "parsing", t: "Reading the email" },
+  { k: "witness", t: "Solving the circuit" },
+  { k: "proving", t: "Making the proof" },
+] as const;
+
+const salt = () => BigInt("0x" + Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => x.toString(16).padStart(2, "0")).join(""));
+
+function inspect(eml: string) {
+  const unfolded = eml.replace(/\r?\n[ \t]+/g, " ");
+  const header = (n: string) => new RegExp(`^${n}:\\s*(.*)$`, "im").exec(unfolded)?.[1]?.trim() ?? "";
+  const dkim = header("DKIM-Signature");
+  const domain = /(?:^|;)\s*d=([^;\s]+)/.exec(dkim)?.[1]?.toLowerCase() ?? null;
+  const subject = header("Subject");
+  const kind: "credit" | "debit" | null = /\bdebit\b/i.test(subject) ? "debit" : /\bcredit\b/i.test(subject) ? "credit" : null;
+  return { domain, subject, kind, from: header("From"), date: header("Date") };
+}
+
+export function VerifyView() {
+  const [eml, setEml] = useState<string | null>(null);
+  const [paste, setPaste] = useState("");
+  const [dkim, setDkim] = useState<null | { ok: boolean; reason: string }>(null);
+  const [making, setMaking] = useState(false);
+  const [demo, setDemo] = useState({ kind: "debit" as "credit" | "debit", amount: "50013.00", mine: "1234", otherLast4: "3456", otherName: "ADA OKAFOR", tamper: false });
+  const prover = useProver();
+  const [publishing, setPublishing] = useState(false);
+  const [receipt, setReceipt] = useState<null | { id: string; sameAlert: string[] }>(null);
+
+  const info = useMemo(() => (eml ? inspect(eml) : null), [eml]);
+  const bank = info?.domain ? BANKS[info.domain] : undefined;
+
+  const load = async (text: string) => {
+    setEml(text); setDkim(null); setReceipt(null); prover.reset();
+    const i = inspect(text);
+    const b = i.domain ? BANKS[i.domain] : undefined;
+    if (!b) return;
+    const pem = await (await fetch(b.pem)).text();
+    setDkim(await verifyDkimInBrowser(text, pem));
+  };
+
+  const makeDemo = async () => {
+    setMaking(true);
+    try {
+      const kobo = BigInt(Math.round(Number(demo.amount.replace(/,/g, "")) * 100)).toString();
+      const r = await api.alert(
+        demo.kind === "debit"
+          ? { kind: "debit", to: "you@example.com", amountKobo: kobo, last4: demo.mine, senderName: "YOU", recipientLast4: demo.otherLast4, recipientName: demo.otherName.toUpperCase(), narration: "P2P order 8812", tamper: demo.tamper }
+          : { kind: "credit", to: "you@example.com", amountKobo: kobo, last4: demo.mine, senderName: demo.otherName.toUpperCase(), narration: "P2P order 8812", tamper: demo.tamper },
+      );
+      await load(r.eml);
+    } catch (e) { toast.error((e as Error).message); } finally { setMaking(false); }
+  };
+
+  const readFile = async (f: File | undefined) => {
+    if (!f) return;
+    if (f.size > 2_000_000) return toast.error("That file is too big to be a bank alert email.");
+    await load(await f.text());
+  };
+
+  const prove = async () => {
+    if (!eml || !info?.kind) return;
+    setReceipt(null);
+    try { await prover.prove(eml, { to: salt(), name: salt() }, info.kind); } catch { /* the state shows it */ }
+  };
+
+  const publish = async () => {
+    if (prover.state.status !== "done" || !bank || !info?.kind) return;
+    setPublishing(true);
+    try {
+      const { proof, publicInputs } = prover.state.result;
+      const r = await api.publishReceipt({ circuit: bank.circuits[info.kind], proof: Buffer.from(proof).toString("base64"), publicInputs: Buffer.from(publicInputs).toString("base64") });
+      setReceipt(r);
+    } catch (e) { toast.error((e as Error).message); } finally { setPublishing(false); }
+  };
+
+  const s = prover.state;
+  const link = receipt ? `${typeof window === "undefined" ? SITE_URL : window.location.origin}/r/${receipt.id}` : "";
+  const elapsed = useElapsed(s.status === "running" ? s.startedAt : null);
+  const unsupported = !!eml && !bank;
+  const canProve = !!eml && !!bank && dkim?.ok === true && !!info?.kind;
+
+  return (
+    <div className="relative">
+      <div className="absolute inset-x-0 top-0 -z-10 h-96" style={{ background: "radial-gradient(50% 60% at 30% 0%, color-mix(in oklch, var(--verified) 16%, transparent), transparent 70%)" }} />
+      <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
+        <div className="max-w-3xl">
+          <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-verified">For traders on any platform</p>
+          <h1 className="font-display text-4xl font-semibold sm:text-5xl">Prove your bank alert is real. <span className="text-gradient">Share one link.</span></h1>
+          <p className="mt-3 text-muted-foreground sm:text-lg">
+            Paid someone, or got paid, on any P2P platform? Load the bank&apos;s alert email. Your browser checks the bank&apos;s signature and turns it into a zero-knowledge proof. You share a receipt link, and the other side checks it against Stellar themselves. No screenshots.
+          </p>
+          <p className="mt-3 flex items-center gap-2 text-sm text-muted-foreground"><EyeOff className="size-4 text-verified" /> The email never leaves this device. Only the proof is published.</p>
+        </div>
+
+        <div className="mt-10 grid gap-6 lg:grid-cols-[0.95fr_1.05fr]">
+          {/* 1. The alert */}
+          <div className="h-fit rounded-3xl border bg-card/80 p-6">
+            <p className="mb-4 flex items-center gap-2 font-semibold"><Mail className="size-4 text-verified" /> 1 · Your bank alert</p>
+            <Tabs defaultValue="demo">
+              <TabsList className="w-full">
+                <TabsTrigger value="demo" className="flex-1">Try with TestBank</TabsTrigger>
+                <TabsTrigger value="upload" className="flex-1">Use my email</TabsTrigger>
+              </TabsList>
+              <TabsContent value="demo" className="mt-4 space-y-4">
+                <p className="text-xs text-muted-foreground">TestBank is a fictional bank with a real DKIM key in the on-chain registry: the full flow, without a Nigerian bank account.</p>
+                <div className="grid grid-cols-2 gap-2">
+                  {(["debit", "credit"] as const).map((k) => (
+                    <button key={k} type="button" onClick={() => setDemo({ ...demo, kind: k })}
+                      className={cn("rounded-2xl border p-3 text-left text-sm transition-colors", demo.kind === k ? "border-verified/50 bg-verified/10" : "hover:bg-muted/50")}>
+                      <p className="font-medium">{k === "debit" ? "I paid" : "I got paid"}</p>
+                      <p className="text-xs text-muted-foreground">{k === "debit" ? "prove a debit alert" : "prove a credit alert"}</p>
+                    </button>
+                  ))}
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="Amount (₦)" v={demo.amount} on={(v) => setDemo({ ...demo, amount: v })} />
+                  <Field label="My account, last 4" v={demo.mine} on={(v) => setDemo({ ...demo, mine: v.replace(/\D/g, "").slice(0, 4) })} />
+                  <Field label={demo.kind === "debit" ? "Paid to (name)" : "Paid by (name)"} v={demo.otherName} on={(v) => setDemo({ ...demo, otherName: v.toUpperCase() })} />
+                  {demo.kind === "debit" && <Field label="Their account, last 4" v={demo.otherLast4} on={(v) => setDemo({ ...demo, otherLast4: v.replace(/\D/g, "").slice(0, 4) })} />}
+                </div>
+                <label className="flex items-center justify-between rounded-2xl border border-forged/30 bg-forged/5 p-3 text-sm">
+                  <span className="flex items-center gap-2"><MailWarning className="size-4 text-forged" /> Fake it: edit one digit after signing</span>
+                  <Switch checked={demo.tamper} onCheckedChange={(v) => setDemo({ ...demo, tamper: v })} />
+                </label>
+                <Button className="w-full gap-2" onClick={makeDemo} disabled={making}>{making ? <Loader2 className="animate-spin" /> : <Mail />} Get a TestBank alert</Button>
+              </TabsContent>
+              <TabsContent value="upload" className="mt-4 space-y-3">
+                <label className="flex cursor-pointer flex-col items-center gap-2 rounded-2xl border border-dashed p-6 text-center text-sm text-muted-foreground hover:bg-muted/40">
+                  <FileUp className="size-6" /> Choose the alert as an .eml file
+                  <span className="text-xs">Gmail: open the alert, ⋮ → Download message</span>
+                  <input type="file" accept=".eml,message/rfc822" className="sr-only" onChange={(e) => void readFile(e.target.files?.[0])} />
+                </label>
+                <Textarea value={paste} onChange={(e) => setPaste(e.target.value)} rows={4} placeholder="…or paste it from Gmail: ⋮ → Show original → Copy to clipboard" className="font-mono text-xs" />
+                <Button variant="outline" className="w-full" disabled={!paste.trim()} onClick={() => void load(paste)}>Check pasted email</Button>
+                <p className="text-xs text-muted-foreground">Read in this browser only. Supported now: TestBank. Real Nigerian banks are added after their alert format is checked and their key is in the on-chain registry.</p>
+              </TabsContent>
+            </Tabs>
+          </div>
+
+          <div className="space-y-6">
+            {/* 2. Signature */}
+            <div className="rounded-3xl border bg-card/80 p-6">
+              <p className="flex items-center gap-2 font-semibold"><ShieldCheck className="size-4 text-verified" /> 2 · Is it really from the bank?</p>
+              {!eml && <p className="mt-3 text-sm text-muted-foreground">Load an alert and its bank signature (DKIM) is checked here, in your browser.</p>}
+              {eml && info && (
+                <div className="mt-4 space-y-3 text-sm">
+                  <div className="rounded-2xl border bg-background/50 p-4">
+                    <p className="font-medium">{info.subject || "(no subject)"}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">{info.from} · {info.date}</p>
+                    <p className="mt-1 font-mono text-xs text-muted-foreground">signed by {info.domain ?? "nobody (no DKIM signature)"}</p>
+                  </div>
+                  {unsupported && (
+                    <p className="rounded-2xl border border-naira/40 bg-naira/8 p-4 text-naira">
+                      {info.domain ? `Alerts signed by ${info.domain} can't be proven yet.` : "This email has no bank signature, so it proves nothing."} Supported now: TestBank.
+                    </p>
+                  )}
+                  <AnimatePresence>
+                    {dkim && (
+                      <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} data-testid="dkim-verdict"
+                        className={cn("flex items-start gap-3 rounded-2xl border p-4", dkim.ok ? "border-verified/30 bg-verified/8" : "border-forged/40 bg-forged/8")}>
+                        {dkim.ok ? <ShieldCheck className="mt-0.5 size-5 shrink-0 text-verified" /> : <ShieldX className="mt-0.5 size-5 shrink-0 text-forged" />}
+                        <div>
+                          <p className={cn("font-semibold", dkim.ok ? "text-verified" : "text-forged")}>{dkim.ok ? `Signed by ${bank?.name}` : "FORGED: the bank's signature is broken"}</p>
+                          <p className="text-muted-foreground">{dkim.ok ? "Nothing in the signed parts was changed." : "Something was edited after the bank signed it. Don't release anything for this alert."}</p>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              )}
+            </div>
+
+            {/* 3. Prove + publish */}
+            <div className="rounded-3xl border bg-card/80 p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="flex items-center gap-2 font-semibold"><Cpu className="size-4 text-verified" /> 3 · Prove it and share a receipt</p>
+                <Button className="gap-2" disabled={!canProve || s.status === "running"} onClick={prove}>
+                  {s.status === "running" ? <Loader2 className="animate-spin" /> : <Sparkles />} Make the proof
+                </Button>
+              </div>
+              <p className="mt-2 text-sm text-muted-foreground">Runs in this browser (tens of seconds on a laptop, longer on a phone).</p>
+
+              {s.status !== "idle" && (
+                <div className="mt-5 space-y-2">
+                  {STAGES.map((st, i) => {
+                    const idx = s.status === "running" ? STAGES.findIndex((x) => x.k === s.stage) : s.status === "done" ? 99 : -1;
+                    const p = i < idx ? "done" : i === idx ? "active" : "idle";
+                    return (
+                      <div key={st.k} className="flex items-center gap-3 text-sm">
+                        <span className={cn("flex size-6 items-center justify-center rounded-full border", p === "done" && "border-verified bg-verified text-primary-foreground", p === "active" && "border-verified text-verified")}>
+                          {p === "active" ? <Loader2 className="size-3.5 animate-spin" /> : p === "done" ? <Check className="size-3.5" /> : <span className="size-1.5 rounded-full bg-muted-foreground/50" />}
+                        </span>
+                        <span className={cn(p === "idle" && "text-muted-foreground")}>{st.t}</span>
+                        {p === "active" && <span className="ml-auto font-mono text-xs tabular text-muted-foreground">{(elapsed / 1000).toFixed(1)}s</span>}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+              {s.status === "error" && <p className="mt-4 rounded-2xl border border-forged/40 bg-forged/8 p-4 text-sm text-forged">{s.message}</p>}
+
+              {s.status === "done" && !receipt && (
+                <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="mt-5 space-y-3">
+                  <p className="text-sm">
+                    Proof ready in {(s.totalMs / 1000).toFixed(1)}s: {info?.kind === "debit" ? "a debit" : "a credit"} of{" "}
+                    <span className="font-semibold">{formatNaira(BigInt(s.result.outputs.amountKobo ?? 0))}</span>.
+                  </p>
+                  <Button className="w-full gap-2" onClick={publish} disabled={publishing}>{publishing ? <Loader2 className="animate-spin" /> : <Share2 />} Publish the receipt</Button>
+                  <p className="text-xs text-muted-foreground">Publishes the proof and its public outputs only. It is checked against Stellar before it is stored.</p>
+                </motion.div>
+              )}
+
+              {receipt && (
+                <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="mt-5 space-y-3 rounded-2xl border border-verified/30 bg-verified/8 p-4" data-testid="receipt-ready">
+                  <p className="flex items-center gap-2 font-semibold text-verified"><BadgeCheck className="size-4" /> Receipt published</p>
+                  <div className="flex items-center gap-2">
+                    <Input readOnly value={link} className="font-mono text-xs" aria-label="Receipt link" />
+                    <Button size="icon" variant="outline" aria-label="Copy link" onClick={() => { void navigator.clipboard.writeText(link); toast.success("Link copied"); }}><Copy /></Button>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button asChild className="gap-2"><Link href={`/r/${receipt.id}`}>Open the receipt <ArrowRight /></Link></Button>
+                    <Button asChild variant="outline"><a href={`https://wa.me/?text=${encodeURIComponent(`My bank alert, proven on Stellar: ${link}`)}`} target="_blank" rel="noreferrer">Share on WhatsApp</a></Button>
+                  </div>
+                  {receipt.sameAlert.length > 1 && <p className="text-xs text-naira">This alert now has {receipt.sameAlert.length} receipts. Everyone who opens one will see that.</p>}
+                </motion.div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function useElapsed(since: number | null) {
+  const [now, setNow] = useState(() => performance.now());
+  useEffect(() => {
+    if (since === null) return;
+    const t = setInterval(() => setNow(performance.now()), 100);
+    return () => clearInterval(t);
+  }, [since]);
+  return since === null ? 0 : now - since;
+}
+
+function Field({ label, v, on }: { label: string; v: string; on: (v: string) => void }) {
+  const id = `f-${label.replace(/\W+/g, "-").toLowerCase()}`;
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id} className="text-xs">{label}</Label>
+      <Input id={id} value={v} onChange={(e) => on(e.target.value)} />
+    </div>
+  );
+}

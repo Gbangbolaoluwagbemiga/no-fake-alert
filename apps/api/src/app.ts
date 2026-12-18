@@ -20,6 +20,7 @@ import { limiter } from "./ratelimit";
 import type { Store } from "./store";
 import type { PlatformService } from "./platforms";
 import { originStats } from "./origin";
+import { receipts } from "./receipts";
 import { UNIT, type StellarOps } from "./stellar";
 
 /** Re-exported: the API's forged-alert button and the TestBank CLI share one definition (T3). */
@@ -138,11 +139,20 @@ export function buildApp({ net, desk, sell, rate, push, fund, kyc, store, ops, c
       senderName: z.string().regex(/^[A-Z .'-]{2,40}$/),
       narration: z.string().max(40).regex(/^[^\r\n]*$/),
       tamper: z.boolean().default(false),
+      // Debit alerts (for a payer proving they paid): who was paid, as the bank prints it (T31).
+      kind: z.enum(["credit", "debit"]).default("credit"),
+      recipientLast4: z.string().regex(/^\d{4}$/).optional(),
+      recipientName: z.string().regex(/^[A-Z .'-]{2,40}$/).optional(),
     }).safeParse(await c.req.json().catch(() => ({})));
     if (!b.success) return c.json({ error: b.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") }, 400);
-    let eml = signCreditAlert({ ...b.data, to: b.data.to.toLowerCase() }, bankKey);
-    if (b.data.tamper) eml = tamperAmount(eml);
-    return c.json({ eml, amount: `NGN ${koboToNaira(b.data.amountKobo)}` });
+    const d = b.data;
+    if (d.kind === "debit" && (!d.recipientLast4 || !d.recipientName)) return c.json({ error: "A debit alert needs recipientLast4 and recipientName." }, 400);
+    let eml =
+      d.kind === "debit"
+        ? signDebitAlert({ to: d.to.toLowerCase(), amountKobo: d.amountKobo, last4: d.last4, recipientLast4: d.recipientLast4!, recipientName: d.recipientName!, narration: d.narration }, bankKey).eml
+        : signCreditAlert({ to: d.to.toLowerCase(), amountKobo: d.amountKobo, last4: d.last4, senderName: d.senderName, narration: d.narration }, bankKey);
+    if (d.tamper) eml = tamperAmount(eml);
+    return c.json({ eml, amount: `NGN ${koboToNaira(d.amountKobo)}` });
   });
 
   /** Live Teller progress for a deal: in-memory steps first, then stored history. */
@@ -409,6 +419,7 @@ export function buildApp({ net, desk, sell, rate, push, fund, kyc, store, ops, c
       proofs,
       avgProveMs: proofs ? Math.round((k["prove_ms_total"] ?? 0) / proofs) : null,
       faucetUsdc: k["faucet.usdc"] ?? 0,
+      receipts: k["receipts"] ?? 0,
       note: "Counted by the hosted Teller and API, not on-chain. Failed proofs never reach the chain.",
     });
   });
@@ -424,6 +435,7 @@ export function buildApp({ net, desk, sell, rate, push, fund, kyc, store, ops, c
   });
   app.get("/stats/origin", async (c) => c.json(await origin()));
 
+  app.route("/receipts", receipts({ net, store, ip }));
   if (platforms) app.route("/v1", platforms.routes());
   if (demoPlatforms) app.route("/demo/platforms", demoPlatforms.routes());
 

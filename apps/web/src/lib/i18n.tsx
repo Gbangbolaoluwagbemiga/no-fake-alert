@@ -20,6 +20,10 @@ const en = {
   "nav.banks": "Banks",
   "nav.fund": "Fund",
   "nav.developers": "Developers",
+  "nav.verify": "Verify an alert",
+  "nav.stats": "Stats",
+  "nav.reference": "Reference app",
+  "nav.arbiter": "Arbiter",
   "lang.label": "Language",
 
   "hero.badge": "Proof of naira payment for every P2P platform, on Stellar",
@@ -68,6 +72,8 @@ export type Key = keyof typeof en;
 
 const pcm: Partial<Record<Key, string>> = {
   "nav.proofs": "Proof dem",
+  "nav.verify": "Check alert",
+  "nav.stats": "Numbers",
   "nav.disputes": "Palava",
   "nav.banks": "Bank dem",
   "lang.label": "Language",

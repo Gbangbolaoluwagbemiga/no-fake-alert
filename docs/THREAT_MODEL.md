@@ -69,3 +69,9 @@ Test locations: `E` = `contracts/nfa-escrow/src/test.rs`, `EP` = `contracts/nfa-
 | T43 | An alert matches both an escrow deal and a platform order for the same merchant | Teller holds it for the merchant instead of guessing (each can be paid only once anyway, T38) | T `holds an alert that matches both an escrow deal and a platform order, instead of guessing` | tested |
 | T44 | A forged alert submitted for a platform order | The same DKIM check and proof as escrow deals; Teller rejects before proving | T `T3: a forged alert is rejected before any order is looked up or proven`; W `platforms: order → forged alert refused …` | tested |
 
+### Alert receipts for traders on any platform (`/verify`, `/r/<id>`; D-032)
+
+| # | Attack | Defence | Tests | Status |
+|---|---|---|---|---|
+| T45 | A receipt forged or altered by whoever stores it (our API included) | The API stores only proofs that `nfa_verifier` accepts. The receipt page re-runs `verifier.verify` and `registry.is_valid` in the viewer's own browser against Stellar, so a changed byte shows as invalid | API `stores only proofs Stellar's verifier accepts, and serves the raw bytes for re-checking`, `rejects malformed bodies and unknown ids without touching the chain`; SDK `refuses bad circuit ids and sizes before calling the chain`; W `verify: a payer proves a debit alert in the browser, publishes a receipt, and the receipt re-checks on Stellar` | tested |
+| T46 | One genuine alert shown to several counterparties as proof for each | Every receipt lists the other receipts made from the same alert (same nullifier), and the page warns when there is more than one. A receipt is evidence, not settlement: to make one alert pay only once, a platform uses `nfa_attest` (T38) | API `the same bytes give the same receipt; another proof of the same alert is listed on both`; W `verify: … This is the only receipt made from this alert` | tested |

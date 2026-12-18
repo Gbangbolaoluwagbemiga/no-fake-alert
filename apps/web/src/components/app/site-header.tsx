@@ -14,15 +14,25 @@ import { setLang, useLang, useT, type Key } from "@/lib/i18n";
 
 export const NAV: Array<{ href: string; key: Key }> = [
   { href: "/platforms", key: "nav.platforms" },
+  { href: "/verify", key: "nav.verify" },
+  { href: "/developers", key: "nav.developers" },
+  { href: "/stats", key: "nav.stats" },
+];
+
+/**
+ * NFA's own USDC marketplace: the reference app that runs the full design (escrow, both proofs,
+ * bonded disputes). Kept and tested, but out of the main navigation (D-032).
+ */
+export const REFERENCE_NAV: Array<{ href: string; key: Key }> = [
   { href: "/market", key: "nav.market" },
   { href: "/merchant", key: "nav.merchant" },
-  { href: "/testbank", key: "nav.testbank" },
   { href: "/proofs", key: "nav.proofs" },
   { href: "/disputes", key: "nav.disputes" },
-  { href: "/banks", key: "nav.banks" },
+  { href: "/arbiter", key: "nav.arbiter" },
   { href: "/fund", key: "nav.fund" },
-  { href: "/developers", key: "nav.developers" },
+  { href: "/testbank", key: "nav.testbank" },
 ];
+const REFERENCE_PATHS = [...REFERENCE_NAV.map((n) => n.href), "/deal", "/proof/"];
 
 /** English / Pidgin switch. */
 function LangToggle() {
@@ -39,6 +49,7 @@ export function SiteHeader() {
   const path = usePathname();
   const { resolvedTheme, setTheme } = useTheme();
   const t = useT();
+  const inReference = REFERENCE_PATHS.some((p) => path.startsWith(p));
   return (
     <header className="glass sticky top-0 z-50 border-b border-border/60">
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-6 px-4 sm:px-6">
@@ -62,7 +73,7 @@ export function SiteHeader() {
           <Button variant="ghost" size="icon" aria-label="Toggle theme" onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}>
             <Sun className="hidden dark:block" /><Moon className="dark:hidden" />
           </Button>
-          <ConnectButton />
+          {inReference && <ConnectButton />}
           <Sheet>
             <SheetTrigger asChild>
               <Button variant="ghost" size="icon" className="md:hidden" aria-label="Menu"><Menu /></Button>
@@ -73,11 +84,25 @@ export function SiteHeader() {
                 {NAV.map((n) => (
                   <Link key={n.href} href={n.href} className={cn("rounded-lg px-3 py-3 text-base", path.startsWith(n.href) ? "bg-secondary" : "text-muted-foreground")}>{t(n.key)}</Link>
                 ))}
+                <p className="mt-4 px-3 pb-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">{t("nav.reference")}</p>
+                {REFERENCE_NAV.map((n) => (
+                  <Link key={n.href} href={n.href} className={cn("rounded-lg px-3 py-2 text-sm", path.startsWith(n.href) ? "bg-secondary" : "text-muted-foreground")}>{t(n.key)}</Link>
+                ))}
               </nav>
             </SheetContent>
           </Sheet>
         </div>
       </div>
+      {inReference && (
+        <div className="border-t border-border/40">
+          <nav className="mx-auto flex h-10 max-w-7xl items-center gap-1 overflow-x-auto px-4 text-xs sm:px-6" aria-label={t("nav.reference")}>
+            <span className="mr-2 shrink-0 font-semibold uppercase tracking-[0.18em] text-muted-foreground">{t("nav.reference")}</span>
+            {REFERENCE_NAV.map((n) => (
+              <Link key={n.href} href={n.href} className={cn("shrink-0 rounded-full px-2.5 py-1", path.startsWith(n.href) ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground")}>{t(n.key)}</Link>
+            ))}
+          </nav>
+        </div>
+      )}
     </header>
   );
 }

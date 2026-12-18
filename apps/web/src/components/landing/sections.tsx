@@ -219,6 +219,39 @@ export function ForPlatforms() {
   );
 }
 
+/* ---------- For traders ---------- */
+
+export function ForTraders() {
+  const steps = [
+    { icon: MailCheck, t: "Load the bank's alert", d: "The email the bank sent you, opened in this browser. It never leaves your device." },
+    { icon: Cpu, t: "Your browser proves it", d: "The bank's signature is checked and turned into a zero-knowledge proof in seconds." },
+    { icon: ShieldCheck, t: "Share one link", d: "The other side opens it and checks the proof against Stellar themselves. A fake can't pass." },
+  ];
+  return (
+    <section id="traders" className="mx-auto max-w-7xl px-4 py-24 sm:px-6">
+      <SectionHeading eyebrow="For traders on any platform" title={<>Stop sending screenshots. <span className="text-gradient">Send proof.</span></>}>
+        Whatever platform you trade on, you can prove a payment is real: a debit alert if you paid, a credit alert if you got paid.
+      </SectionHeading>
+      <div className="grid gap-5 md:grid-cols-3">
+        {steps.map((x, i) => (
+          <motion.div key={x.t} {...fadeUp} transition={{ ...fadeUp.transition, delay: i * 0.1 }} className="rounded-3xl border border-border/70 bg-card/60 p-6">
+            <div className="flex items-center gap-3">
+              <div className="flex size-10 items-center justify-center rounded-xl bg-verified/12 text-verified"><x.icon className="size-5" /></div>
+              <span className="font-mono text-xs text-muted-foreground">0{i + 1}</span>
+            </div>
+            <p className="mt-5 font-display text-xl font-semibold">{x.t}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{x.d}</p>
+          </motion.div>
+        ))}
+      </div>
+      <div className="mt-8 flex flex-col items-center gap-3">
+        <Button asChild size="lg" className="gap-2"><Link href="/verify">Verify an alert <ArrowRight /></Link></Button>
+        <p className="text-xs text-muted-foreground">Works with TestBank today. Real Nigerian banks are added once their alert format is checked and their key is in the on-chain registry.</p>
+      </div>
+    </section>
+  );
+}
+
 /* ---------- Proven vs private ---------- */
 
 export function ProvenPrivate() {
@@ -270,7 +303,7 @@ export function BothProofs() {
   ] as const;
   return (
     <section className="mx-auto max-w-7xl px-4 py-24 sm:px-6">
-      <SectionHeading eyebrow="The reference app" title="No escrow of your own? Ours runs the full design.">
+      <SectionHeading eyebrow="How this reference app protects both sides" title="Every side has a reason to prove.">
         NFA&apos;s USDC market shows what a complete settlement looks like on these proofs: funds locked on-chain, a credit proof, a debit proof and a bonded dispute.
         A credit proof alone fails when the seller won&apos;t prove; a debit proof alone fails when the money never lands. So it uses both.
       </SectionHeading>
@@ -287,9 +320,6 @@ export function BothProofs() {
             <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{p.body}</p>
           </motion.div>
         ))}
-      </div>
-      <div className="mt-8 flex justify-center">
-        <Button asChild variant="outline" className="gap-2"><Link href="/market">Try the reference market <ArrowRight /></Link></Button>
       </div>
     </section>
   );
@@ -383,8 +413,8 @@ export function Developers() {
 export function Audience() {
   const a = [
     { icon: Smartphone, t: "P2P platforms and OTC desks", d: "Open an order with one call; get a signed webhook when the naira really arrived. No screenshot appeals, and an alert can't pay twice on any platform." },
-    { icon: Clock, t: "P2P merchants", d: "Teller watches your alerts and proves them in seconds. Stop staring at screenshots at 2am." },
-    { icon: Fingerprint, t: "Stellar apps", d: "Accept naira bank transfers with proof, contract to contract. Our own marketplace is the reference app." },
+    { icon: Fingerprint, t: "Traders on any platform", d: "Paid or got paid? Prove the bank's alert in your browser and send one receipt link instead of a screenshot." },
+    { icon: Clock, t: "Merchants", d: "Teller watches your alerts and proves them in seconds, for every platform you trade on. Stop staring at screenshots at 2am." },
   ];
   return (
     <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
@@ -417,8 +447,7 @@ export function FinalCta() {
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Button asChild size="lg" className="gap-2 px-6"><Link href="/platforms">See it on two platforms <ArrowRight /></Link></Button>
-            <Button asChild size="lg" variant="outline" className="px-6"><Link href="/market">Try the reference market</Link></Button>
-            <Button asChild size="lg" variant="ghost" className="px-6"><Link href="/testbank">Open TestBank</Link></Button>
+            <Button asChild size="lg" variant="outline" className="px-6"><Link href="/verify">Verify an alert</Link></Button>
           </div>
         </div>
       </motion.div>

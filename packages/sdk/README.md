@@ -35,6 +35,7 @@ A runnable version of the deal flow, against the hosted desk on testnet:
 |---|---|
 | `openDeal`, `releaseWithProof`, `claimPaid`, `flag`, `getDeal`, `watchDeal` | The deal lifecycle in one call each (`src/helpers.ts`) |
 | `orderIdFor`, `openOrder`, `submitOrderProof`, `cancelOrder`, `watchOrder`, `orders(net)` | Platform orders on `nfa_attest` (`src/attest.ts`) |
+| `checkReceipt({circuit, proof, publicInputs}, net)` | Re-check an alert receipt against Stellar: `verifier.verify`, `registry.is_valid`, `is_nullifier_used`. Never throws; returns the proven facts or a reason (`src/receipt.ts`) |
 | `webhookRegistration(keypair, url)`, `verifyWebhook(secret, body, header)`, `signWebhook` | Register a webhook with the platform's key; check `nfa-signature: t=…,v1=…` (HMAC-SHA256, 5-minute tolerance, constant-time compare) |
 | `resultOrThrow(tx)` | Turns a failed simulation into an error that `humanError` can read |
 | `proveAlert(eml, { circuit, bankKeyPem, toSalt })` (`/prove`) | Local proof with `bb` (bb.js fallback); the email never leaves the machine |

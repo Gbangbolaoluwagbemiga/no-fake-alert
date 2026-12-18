@@ -4,7 +4,7 @@ import { GithubIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { HeroAlerts } from "@/components/landing/hero-alerts";
 import { LiveStats } from "@/components/landing/live-stats";
-import { Audience, BothProofs, Developers, FinalCta, ForPlatforms, HowItWorks, Problem, ProvenPrivate, ThreatWall } from "@/components/landing/sections";
+import { Audience, Developers, FinalCta, ForPlatforms, ForTraders, HowItWorks, Problem, ProvenPrivate, ThreatWall } from "@/components/landing/sections";
 import { HeroCopy } from "@/components/landing/hero-copy";
 import { REPO_URL } from "@/lib/config";
 
@@ -22,7 +22,7 @@ export default function Home() {
                 <Link href="/platforms">For platforms: see it work <ArrowRight /></Link>
               </Button>
               <Button asChild size="lg" variant="outline" className="px-6 text-base">
-                <Link href="/market">Try the reference market</Link>
+                <Link href="/verify">Verify an alert</Link>
               </Button>
               <Button asChild size="lg" variant="ghost" className="gap-2">
                 <a href={REPO_URL} target="_blank" rel="noreferrer"><GithubIcon className="size-4" /> Source</a>
@@ -38,9 +38,9 @@ export default function Home() {
       <Problem />
       <HowItWorks />
       <ForPlatforms />
+      <ForTraders />
       <Audience />
       <ProvenPrivate />
-      <BothProofs />
       <ThreatWall />
       <Developers />
       <FinalCta />
