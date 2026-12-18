@@ -20,3 +20,14 @@ test("agent discovery: /skill.md and /llms.txt are served and cite the deployed 
   expect(llms.ok()).toBe(true);
   expect(await llms.text()).toContain("/skill.md");
 });
+
+test("developers: 'Use it from Claude' gives the MCP config and example asks @mobile", async ({ page }) => {
+  await page.goto("/developers");
+  const s = page.getByTestId("mcp-claude");
+  await expect(s.getByRole("heading", { name: "Use it from Claude" })).toBeVisible();
+  await expect(s).toContainText('"@nofakealert/mcp"');
+  for (const tool of ["order_status", "check_receipt", "list_ads"]) await expect(s).toContainText(tool);
+  await expect(s).toContainText("NFA_MCP_WRITE=1");
+  // Code samples scroll inside their own box; the page itself never scrolls sideways (mobile too).
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});

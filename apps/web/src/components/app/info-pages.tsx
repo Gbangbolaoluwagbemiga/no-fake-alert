@@ -228,6 +228,26 @@ let facts = verify_naira_payment(&env, &verifier, &registry, &circuit, &proof, &
                 not_before: milestone.created_at, recipient_email_hash: Some(hash),
                 recipient_last4: 3456, recipient_name_hash: None, reference })?;`;
 
+const MCP_SETUP = `git clone ${REPO_URL}.git
+cd no-fake-alert && pnpm install`;
+
+const MCP_CONFIG = `{
+  "mcpServers": {
+    "no-fake-alert": {
+      "command": "pnpm",
+      "args": ["--silent", "--dir", "/path/to/no-fake-alert",
+               "--filter", "@nofakealert/mcp", "start"]
+    }
+  }
+}`;
+
+/** A real testnet order a proof verified, so the example answer can be checked. */
+const MCP_ASKS = [
+  { q: "Has order 676511ba…18dd from platform GDUX…W4YP been paid?", tool: "order_status", a: "Payment proven: ₦18,597.00 to TESTBANK ****3456, verified on Stellar." },
+  { q: "Someone sent me no-fake-alert.vercel.app/r/… as proof. Is it real?", tool: "check_receipt", a: "Re-checks the proof on Stellar: bank, amount, account digits, time, and whether the same alert went to several people." },
+  { q: "Which merchants have the most proof-verified trades?", tool: "list_ads", a: "Reads the reference marketplace's ads and on-chain reputation." },
+];
+
 export function DevelopersView() {
   const items = [
     { icon: Code2, t: "Rust crate: nfa-interface", d: "One call verifies a naira payment proof against the verifier, registry and nullifier set.", href: `${REPO_URL}/tree/main/contracts/nfa-interface`, status: "available" },
@@ -263,8 +283,32 @@ export function DevelopersView() {
         <Code title="TypeScript" code={TS} />
         <Code title="Rust (Soroban)" code={RUST} />
       </div>
+      <section className="mt-6 rounded-3xl border bg-card/70 p-6 sm:p-8" aria-labelledby="mcp-claude" data-testid="mcp-claude">
+        <div className="flex items-center gap-2 text-stellar"><Bot className="size-5" /><h2 id="mcp-claude" className="font-display text-xl font-semibold text-foreground">Use it from Claude</h2></div>
+        <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
+          nfa-mcp runs on your machine and talks to Stellar testnet directly. It starts read-only: an agent can check orders and receipts but can&apos;t sign anything. Write tools appear only when you set <code className="font-mono text-xs">NFA_MCP_WRITE=1</code> with a testnet key, and no tool can release funds without a valid proof.
+        </p>
+        <div className="mt-6 grid gap-6 lg:grid-cols-2">
+          <div className="min-w-0 space-y-4">
+            <Code title="1. Get the code" code={MCP_SETUP} />
+            <Code title="2. claude_desktop_config.json" code={MCP_CONFIG} />
+          </div>
+          <div className="min-w-0">
+            <p className="font-mono text-xs text-muted-foreground">3. Ask</p>
+            <ul className="mt-3 space-y-3">
+              {MCP_ASKS.map((x) => (
+                <li key={x.tool} className="rounded-2xl border bg-background/50 p-4">
+                  <p className="text-sm font-medium">&ldquo;{x.q}&rdquo;</p>
+                  <p className="mt-2 text-xs text-muted-foreground"><span className="mr-2 rounded-full border border-stellar/40 px-2 py-0.5 font-mono text-[11px] text-stellar">{x.tool}</span>{x.a}</p>
+                </li>
+              ))}
+            </ul>
+            <a href={`${REPO_URL}/tree/main/apps/mcp`} target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-1 text-sm text-stellar hover:underline">All tools and tests <ArrowUpRight className="size-3.5" /></a>
+          </div>
+        </div>
+      </section>
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <div className="rounded-3xl border bg-card/70 p-6">
+        <div className="min-w-0 rounded-3xl border bg-card/70 p-6">
           <p className="mb-4 font-semibold">Contracts (testnet)</p>
           {(["attest", "verifier", "registry", "escrow", "arbitration", "usdc"] as const).map((k) => (
             <div key={k} className="flex items-center gap-3 border-b py-2.5 text-sm last:border-0">
@@ -274,13 +318,13 @@ export function DevelopersView() {
             </div>
           ))}
         </div>
-        <div className="rounded-3xl border bg-card/70 p-6">
+        <div className="min-w-0 rounded-3xl border bg-card/70 p-6">
           <p className="mb-1 font-semibold">HTTP API</p>
-          <p className="mb-4 font-mono text-xs text-muted-foreground">{API_URL}</p>
+          <p className="mb-4 break-all font-mono text-xs text-muted-foreground">{API_URL}</p>
           {endpoints.map(([m, p, d]) => (
             <div key={p} className="flex gap-3 border-b py-2.5 text-sm last:border-0">
               <span className={cn("w-12 shrink-0 font-mono text-xs", m === "GET" ? "text-verified" : "text-naira")}>{m}</span>
-              <div><p className="font-mono text-xs">{p}</p><p className="text-xs text-muted-foreground">{d}</p></div>
+              <div className="min-w-0"><p className="break-all font-mono text-xs">{p}</p><p className="text-xs text-muted-foreground">{d}</p></div>
             </div>
           ))}
         </div>
@@ -291,7 +335,7 @@ export function DevelopersView() {
 
 function Code({ title, code }: { title: string; code: string }) {
   return (
-    <div className="overflow-hidden rounded-3xl border bg-[oklch(0.11_0.01_170)]">
+    <div className="min-w-0 overflow-hidden rounded-3xl border bg-[oklch(0.11_0.01_170)]">
       <div className="flex items-center justify-between border-b border-white/5 px-5 py-3">
         <span className="font-mono text-xs text-white/50">{title}</span>
         <CopyButton value={code} label={`${title} snippet`} className="size-7 border-white/10 bg-transparent" />

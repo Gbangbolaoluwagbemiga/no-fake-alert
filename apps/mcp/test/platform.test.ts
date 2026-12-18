@@ -130,7 +130,7 @@ describe("live, against Stellar testnet", () => {
   it("order_status reads a real platform order that a proof verified", async () => {
     const c = await connect(liveReader());
     const out = JSON.parse((await call(c, "order_status", { platform: PLATFORM, order_id: "676511bafdcec8a6c3109950d588c1c4bb32c7521ded2f2e19510d2f57d318dd" })).text);
-    expect(out).toMatchObject({ payment_proven: true, status: "Payment proven", naira_to_send: "₦18,597.00", recipient_bank: "TESTBANK" });
+    expect(out).toMatchObject({ payment_proven: true, status: "Payment proven", naira_to_send: "₦18,597.00", recipient_bank: "TESTBANK", recipient_account: "****3456" }); // the example on /developers
   }, 60_000);
 
   it("check_receipt verifies a real proof on-chain, and rejects it with one public input changed", async () => {
