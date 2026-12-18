@@ -6,7 +6,7 @@
 
 **The agent: Teller.** Teller runs on the merchant's machine and does what no person can do reliably. It watches the bank inbox around the clock, checks each alert's DKIM signature and turns a genuine one into a zero-knowledge proof in seconds, then submits it for the matching order on whichever platform opened it (any-platform mode). Forged alerts die at the DKIM check before anything reaches the chain. Its key can only prove, heartbeat and flag: it can't move funds, so a stolen Teller key steals nothing. The money path is fixed rules; the optional chat (Telegram, WhatsApp) only explains.
 
-> Testnet only. TestBank is a fictional bank with a real DKIM key in the on-chain registry, so anyone can run the whole flow without a Nigerian bank account.
+> Testnet only. TestBank is a fictional bank with a real DKIM key in the on-chain registry, so anyone can run the whole flow without a Nigerian bank account. The site signs a TestBank alert for whatever you type, so the signature check and the proof are real but the payment isn't; TestBank receipts are labelled as demo. No real bank is in the registry yet (Gate 0 pending, [docs/BANKS.md](docs/BANKS.md)).
 
 **Live:** https://no-fake-alert.vercel.app · API: https://api-production-01a06e64.up.railway.app/healthz
 
@@ -210,8 +210,8 @@ More in [docs/EVIDENCE.md](docs/EVIDENCE.md).
 
 ## Threat model
 
-46 attacks, each with the tests that defend it, are listed in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
-- **All 46 are tested:** removing the defence fails a named test. T13's multisig is also shown on-chain (one signature refused, two accepted).
+47 attacks, each with the tests that defend it, are listed in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
+- **All 47 are tested:** removing the defence fails a named test. T13's multisig is also shown on-chain (one signature refused, two accepted).
 - **T20:** proving is local and the proofs are zero-knowledge (`UltraKeccakZKFlavor`, D-028), so the chain learns only the public outputs. The upstream ZK verifier code is unaudited (below).
 
 Highlights:

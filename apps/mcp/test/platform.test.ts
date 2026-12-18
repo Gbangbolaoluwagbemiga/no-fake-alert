@@ -25,7 +25,8 @@ const RID = "0123456789abcdef0123";
 const stored = (sameAlert = [RID]): StoredReceipt => ({ id: RID, circuit: "tb_debit", proof: Buffer.alloc(64, 7).toString("base64"), publicInputs: Buffer.alloc(64, 1).toString("base64"), createdAt: "2026-12-18T10:00:00Z", sameAlert });
 const genuine: ReceiptCheck = {
   ok: true, keyRegistered: true, alertSpent: false,
-  facts: { bankId: "TESTBANK", kind: "debit", amountKobo: 5_001_300n, accountLast4: "3456", timestamp: 1797500000, reference: null, nullifier: "aa" },
+  // A made-up registered bank id: the genuine path. TestBank receipts are always demo (below).
+  facts: { bankId: "SOMEBANK", kind: "debit", amountKobo: 5_001_300n, accountLast4: "3456", timestamp: 1797500000, reference: null, nullifier: "aa" },
 };
 
 function fakeReader(over: Partial<Reader> = {}): Reader {
@@ -79,6 +80,13 @@ describe("check_receipt (alert receipts traders share)", () => {
     expect(check).toHaveBeenCalledWith(expect.objectContaining({ circuit: "tb_debit", proof: Buffer.alloc(64, 7) }));
     expect(out).toMatchObject({ verdict: "Genuine bank alert, proven on Stellar", amount: "₦50,013.00", account: "****3456", account_role: "sent to", receipts_for_this_alert: 1 });
     expect(out.advice).toHaveLength(1);
+  });
+
+  it("never calls a TestBank receipt genuine: anyone can make a TestBank alert", async () => {
+    const c = await connect(fakeReader({ checkReceipt: async () => ({ ...genuine, facts: { ...genuine.facts, bankId: "TESTBANK" } }) as ReceiptCheck }));
+    const out = JSON.parse((await call(c, "check_receipt", { receipt: RID })).text);
+    expect(out.verdict).toBe("Demo receipt (TestBank): not proof of a real payment");
+    expect(out.advice.join(" ")).toMatch(/Never release real money/);
   });
 
   it("warns when the alert was shown to several people, already used, or signed by an unregistered key", async () => {
@@ -146,7 +154,8 @@ describe("live, against Stellar testnet", () => {
     let c = await connect({ ...real, receipt: async () => bytes(p.publicInputs) });
     const ok = JSON.parse((await call(c, "check_receipt", { receipt: RID })).text);
     expect(ok).toMatchObject({ bank: "TESTBANK", kind: "credit", amount: "₦50,013.00" });
-    expect(ok).toMatchObject({ verdict: "Genuine bank alert, proven on Stellar", bank_key_registered: true });
+    // Verified by the real chain and the key is registered, but it's TestBank, so: demo.
+    expect(ok).toMatchObject({ verdict: "Demo receipt (TestBank): not proof of a real payment", bank_key_registered: true });
 
     const forged = Uint8Array.from(p.publicInputs);
     forged[forged.length - 1]! ^= 1;

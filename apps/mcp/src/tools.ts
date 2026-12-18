@@ -205,8 +205,11 @@ function extraTools(r: Reader, w: Writer | null, appUrl: string) {
         if (!c.ok) return text(JSON.stringify({ receipt: id, verdict: "NOT a valid proof", reason: c.reason, advice: "Treat the payment as unproven." }, null, 2));
         const f = c.facts;
         const shown = stored.sameAlert.length;
-        const verdict = !c.keyRegistered ? "Proof checks out, but the bank key isn't registered for that date" : "Genuine bank alert, proven on Stellar";
+        const demoBank = f.bankId === "TESTBANK";
+        const verdict = demoBank ? "Demo receipt (TestBank): not proof of a real payment"
+          : !c.keyRegistered ? "Proof checks out, but the bank key isn't registered for that date" : "Genuine bank alert, proven on Stellar";
         const advice = [
+          demoBank && "TestBank is a fictional bank: the NFA site signs TestBank alerts for anyone, for any amount. Never release real money against it.",
           !c.keyRegistered && "Don't rely on it: the signing key isn't one Stellar's registry accepts for this bank at that time.",
           shown > 1 && `This alert has ${shown} receipts. If more than one person was shown it, one alert may be covering several trades.`,
           c.alertSpent && "This alert has already paid an order or deal on NFA's contracts.",

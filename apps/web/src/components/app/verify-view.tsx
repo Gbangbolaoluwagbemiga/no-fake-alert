@@ -133,7 +133,7 @@ export function VerifyView() {
                 <TabsTrigger value="upload" className="flex-1">Use my email</TabsTrigger>
               </TabsList>
               <TabsContent value="demo" className="mt-4 space-y-4">
-                <p className="text-xs text-muted-foreground">TestBank is a fictional bank with a real DKIM key in the on-chain registry: the full flow, without a Nigerian bank account.</p>
+                <p className="rounded-2xl border border-naira/30 bg-naira/8 p-3 text-xs text-muted-foreground" data-testid="testbank-explainer"><span className="font-semibold text-naira">Demo bank.</span> TestBank is fictional and run by this site: it signs an alert for whatever amount and name you type, with a real DKIM key that&apos;s in the on-chain registry. So the signature check and the proof are real, but the payment isn&apos;t. Its receipts are marked as demo. Real Nigerian banks are added only after their alerts pass our checks; none has yet.</p>
                 <div className="grid grid-cols-2 gap-2">
                   {(["debit", "credit"] as const).map((k) => (
                     <button key={k} type="button" onClick={() => setDemo({ ...demo, kind: k })}

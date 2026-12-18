@@ -29,7 +29,10 @@ test.describe("Verify an alert (traders on any platform)", () => {
     await page.getByRole("link", { name: "Open the receipt" }).click();
     await page.waitForURL(/\/r\/[0-9a-f]{20}$/);
     const verdict = page.getByTestId("receipt-verdict");
-    await expect(verdict).toContainText("Genuine bank alert, proven on Stellar", { timeout: 60_000 });
+    // A TestBank receipt must never read as a real payment: anyone can make a TestBank alert.
+    await expect(verdict).toContainText("Demo receipt (TestBank): not proof of a real payment", { timeout: 60_000 });
+    await expect(verdict).not.toContainText("Genuine bank alert");
+    await expect(page.getByTestId("demo-bank-note")).toContainText("Never release real money");
     await expect(verdict).toContainText("₦50,013.00");
     await expect(verdict).toContainText("sent to");
     await expect(verdict).toContainText("****3456");

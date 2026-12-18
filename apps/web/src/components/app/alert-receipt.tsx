@@ -55,7 +55,10 @@ export function AlertReceipt({ id }: { id: string }) {
   const f = check.facts;
   const debit = f.kind === "debit";
   const reused = r.sameAlert.length > 1;
-  const genuine = check.keyRegistered;
+  // TestBank is our own fictional bank: this site signs its alerts for anyone, for any amount.
+  // Its receipts show the proof system working; they say nothing about real money.
+  const demoBank = f.bankId === "TESTBANK";
+  const genuine = check.keyRegistered && !demoBank;
   const when = new Date(f.timestamp * 1000);
   return (
     <Wrap>
@@ -63,8 +66,15 @@ export function AlertReceipt({ id }: { id: string }) {
         className={cn("rounded-3xl border p-6 sm:p-8", genuine ? "ring-glow border-verified/30 bg-card/80" : "border-naira/40 bg-naira/8")} data-testid="receipt-verdict">
         <p className={cn("flex items-center gap-2 text-sm font-semibold", genuine ? "text-verified" : "text-naira")}>
           {genuine ? <BadgeCheck className="size-4" /> : <AlertTriangle className="size-4" />}
-          {genuine ? "Genuine bank alert, proven on Stellar" : "Proof checks out, but the bank key isn't registered for that date"}
+          {demoBank
+            ? "Demo receipt (TestBank): not proof of a real payment"
+            : genuine ? "Genuine bank alert, proven on Stellar" : "Proof checks out, but the bank key isn't registered for that date"}
         </p>
+        {demoBank && (
+          <p className="mt-2 text-sm text-muted-foreground" data-testid="demo-bank-note">
+            TestBank is a fictional bank run by this site, which signs TestBank alerts for anyone, for any amount and name. The proof is real and Stellar checked it, but all it shows is that TestBank signed this email. Never release real money against a TestBank receipt.
+          </p>
+        )}
         <p className="mt-4 font-display text-4xl font-semibold tabular sm:text-5xl">{formatNaira(f.amountKobo)}</p>
         <p className="mt-1 text-muted-foreground">{debit ? "sent to" : "received into"} account <span className="font-mono text-foreground">****{f.accountLast4}</span></p>
         <dl className="mt-6 grid gap-3 text-sm sm:grid-cols-2">
@@ -80,7 +90,7 @@ export function AlertReceipt({ id }: { id: string }) {
           <p className="mb-4 font-semibold">Checked in your browser just now</p>
           <ul className="space-y-3 text-sm">
             <Item ok text={<>The zero-knowledge proof was accepted by <a className="underline" href={contractUrl(NET, NET.contracts.verifier)} target="_blank" rel="noreferrer">nfa_verifier</a> on Stellar testnet</>} />
-            <Item ok={check.keyRegistered} text={check.keyRegistered ? "The key that signed it is the bank's, in the on-chain registry" : "The signing key is not in the registry for this date"} />
+            <Item ok={check.keyRegistered && !demoBank} warn={demoBank} text={demoBank ? "Signed by TestBank's key (in the registry, but TestBank is a demo bank anyone can use)" : check.keyRegistered ? "The key that signed it is the bank's, in the on-chain registry" : "The signing key is not in the registry for this date"} />
             <Item ok={!reused} warn={reused} text={reused ? `${r.sameAlert.length} receipts were made from this same alert. Someone may be showing it to more than one person.` : "This is the only receipt made from this alert"} />
             <Item ok={!check.alertSpent} warn={check.alertSpent} text={check.alertSpent ? "This alert already paid an order or deal on No Fake Alert" : "This alert hasn't paid any order or deal on No Fake Alert"} />
           </ul>
@@ -106,7 +116,7 @@ export function AlertReceipt({ id }: { id: string }) {
         <Button asChild><Link href="/verify">Prove your own alert</Link></Button>
         <Button asChild variant="outline"><Link href="/platforms">For platforms</Link></Button>
       </div>
-      <p className="mt-6 text-xs text-muted-foreground">Stellar testnet. TestBank is a fictional bank with a real DKIM key in the on-chain registry.</p>
+      <p className="mt-6 text-xs text-muted-foreground">Stellar testnet. TestBank is a fictional bank with a real DKIM key in the on-chain registry, so anyone can try the full flow. Real Nigerian banks are added only after their alerts pass the checks in the bank matrix; none has yet.</p>
     </Wrap>
   );
 }
