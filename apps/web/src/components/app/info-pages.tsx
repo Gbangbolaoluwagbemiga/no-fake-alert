@@ -232,7 +232,7 @@ export function DevelopersView() {
   const items = [
     { icon: Code2, t: "Rust crate: nfa-interface", d: "One call verifies a naira payment proof against the verifier, registry and nullifier set.", href: `${REPO_URL}/tree/main/contracts/nfa-interface`, status: "available" },
     { icon: Sparkles, t: "TypeScript SDK: @nofakealert/sdk", d: "Platform orders (openOrder, orders().isVerified, verifyWebhook), typed clients for every contract, formatting and human error messages.", href: `${REPO_URL}/tree/main/packages/sdk`, status: "available" },
-    { icon: Bot, t: "MCP server: nfa-mcp", d: "list_ads, deal_status, merchant_summary, and with write enabled open_deal, submit_proof, raise_dispute. Read-only by default; emails are proven locally.", href: `${REPO_URL}/tree/main/apps/mcp`, status: "available" },
+    { icon: Bot, t: "MCP server: nfa-mcp", d: "order_status (has this platform order's payment been proven?) and check_receipt (is this alert receipt real?), plus the reference marketplace tools. With write enabled: open_order, open_deal, submit_proof, raise_dispute. Read-only by default; emails are proven locally.", href: `${REPO_URL}/tree/main/apps/mcp`, status: "available" },
     { icon: FileText, t: "skill.md for agents", d: "One page an agent can read to use No Fake Alert: tools, SDK, crate, API, contract IDs and the rules it must keep. Also /llms.txt.", href: "/skill.md", status: "available" },
   ];
   const endpoints = [

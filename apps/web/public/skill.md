@@ -43,7 +43,10 @@ A trader proves one alert in the browser at `/verify` and shares `/r/<id>`. The 
 
 | Tool | Writes? | What it does |
 |---|---|---|
-| `list_ads` | no | Live buy ads: rate (₦ per USDC), limits, available USDC, bank, proof-verified trades, auto-release or manual |
+| `order_status` | no | A platform order on `nfa_attest`: `payment_proven` (true only after Stellar verified a proof), the unique amount, reference, recipient (masked), expiry. Takes the platform address and the order id or the platform's own order ref |
+| `check_receipt` | no | A trader's alert receipt link (`/r/<id>`): re-verifies the proof on Stellar (the receipt store isn't trusted) and reports bank, amount, account digits, time, and whether the same alert was shown to several people |
+| `open_order` | yes | Opens an order as the configured key's platform; returns the unique amount to tell the buyer |
+| `list_ads` | no | Reference marketplace. Live buy ads: rate (₦ per USDC), limits, available USDC, bank, proof-verified trades, auto-release or manual |
 | `deal_status` | no | State, the unique naira amount, reference, deadlines |
 | `merchant_summary` | no | Reputation: verified trades, volume, disputes, release times |
 | `open_deal` | yes | Takes an ad as a buyer |

@@ -17,6 +17,9 @@ const reader: Reader = {
   reputation: async () => ({ verified_trades: 12, manual_releases: 0, volume: 1_000_000_000n, disputes: 1, disputes_lost: 0, release_secs_total: 120n }),
   tellerLastSeen: async () => BigInt(Math.floor(Date.now() / 1000) - 60),
   recentDeals: async () => [{ ...deal, payer: "GWRITER" } as DealView],
+  order: async () => { throw new Error("not used here"); },
+  receipt: async () => { throw new Error("not used here"); },
+  checkReceipt: async () => ({ ok: false, reason: "not used here" }),
 };
 const files = { creditCircuit: "", debitCircuit: "", bankKeyPem: "" };
 
@@ -30,10 +33,10 @@ async function connect(writer: Writer | null) {
 const textOf = (r: unknown) => ((r as { content: Array<{ text: string }> }).content[0]!.text);
 
 describe("nfa-mcp", () => {
-  it("is read-only by default: only list_ads, deal_status and merchant_summary", async () => {
+  it("is read-only by default: no tool that writes is registered", async () => {
     const c = await connect(null);
     const names = (await c.listTools()).tools.map((t) => t.name).sort();
-    expect(names).toEqual(["deal_status", "list_ads", "merchant_summary"]);
+    expect(names).toEqual(["check_receipt", "deal_status", "list_ads", "merchant_summary", "order_status"]);
     expect((await c.listTools()).tools.every((t) => t.annotations?.readOnlyHint === true)).toBe(true);
   });
 
@@ -58,9 +61,9 @@ describe("nfa-mcp", () => {
 
   it("registers write tools only with a writer, and open_deal takes the ad for the configured account", async () => {
     const takeAd = vi.fn(async () => "abc123");
-    const writer: Writer = { address: "GWRITER", takeAd, releaseWithProof: vi.fn(), claimPaid: vi.fn(), flagNotReceived: vi.fn(), escalate: vi.fn() };
+    const writer: Writer = { address: "GWRITER", takeAd, releaseWithProof: vi.fn(), claimPaid: vi.fn(), flagNotReceived: vi.fn(), escalate: vi.fn(), openOrder: vi.fn() };
     const c = await connect(writer);
-    expect((await c.listTools()).tools.map((t) => t.name)).toEqual(expect.arrayContaining(["open_deal", "submit_proof", "raise_dispute"]));
+    expect((await c.listTools()).tools.map((t) => t.name)).toEqual(expect.arrayContaining(["open_deal", "submit_proof", "raise_dispute", "open_order"]));
     const out = JSON.parse(textOf(await c.callTool({ name: "open_deal", arguments: { ad_id: 2, amount_usdc: "3" } })));
     expect(takeAd).toHaveBeenCalledWith(2, 30_000_000n);
     expect(out).toMatchObject({ tx: "abc123", next: "Send exactly ₦48,013.00 with narration NFA-KKMMZG." });
@@ -72,10 +75,11 @@ describe("nfa-mcp", () => {
     expect(r.isError).toBe(true);
   });
 
-  it("live: the stdio server lists the real testnet ads", async () => {
+  it("live: the stdio server offers the platform tools and lists the real testnet ads", async () => {
     const transport = new StdioClientTransport({ command: "npx", args: ["tsx", join(import.meta.dirname, "../src/main.ts")], env: { ...process.env, NFA_MCP_WRITE: "0" } as Record<string, string> });
     const c = new Client({ name: "live", version: "1" });
     await c.connect(transport);
+    expect((await c.listTools()).tools.map((t) => t.name)).toEqual(expect.arrayContaining(["order_status", "check_receipt"]));
     const out = JSON.parse(textOf(await c.callTool({ name: "list_ads", arguments: {} })));
     expect(Array.isArray(out)).toBe(true);
     expect(out.some((a: { bank: string }) => a.bank === "TESTBANK")).toBe(true);

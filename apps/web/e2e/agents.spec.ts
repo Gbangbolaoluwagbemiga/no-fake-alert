@@ -14,7 +14,7 @@ test("agent discovery: /skill.md and /llms.txt are served and cite the deployed 
   const cited = text.match(/\bC[A-Z2-7]{55}\b/g) ?? [];
   expect(cited.length).toBeGreaterThan(0);
   for (const id of cited) expect(Object.values(deployed)).toContain(id);
-  for (const tool of ["list_ads", "deal_status", "merchant_summary", "open_deal", "submit_proof", "raise_dispute"]) expect(text).toContain(tool);
+  for (const tool of ["order_status", "check_receipt", "open_order", "list_ads", "deal_status", "merchant_summary", "open_deal", "submit_proof", "raise_dispute"]) expect(text).toContain(tool);
 
   const llms = await request.get("/llms.txt");
   expect(llms.ok()).toBe(true);

@@ -64,7 +64,7 @@
 | Naira Match Fund, a second app on the same proof, with the Pay-with-Naira widget | Live on testnet | e2e `fund.spec`, checkout 7 tests |
 | PDF proof receipt; installable PWA with per-deal push; Pidgin English | Live | e2e `receipt`, `pwa`, `i18n`. The Pidgin strings await a native speaker's review |
 | Indicative naira rate (CBN official, display only) | Live | API `rate` tests |
-| MCP server; `skill.md` and `llms.txt` for agents | Built and tested; the files are live | MCP 7 tests, e2e `agents.spec` |
+| MCP server (platform orders, alert receipts, reference marketplace); `skill.md` and `llms.txt` for agents | Built and tested; the files are live | MCP 18 tests (3 live on testnet), e2e `agents.spec` |
 | Bank template kit (`nfa template test`) | Built and tested; runs locally | 8 tests, [ADD_A_BANK](docs/ADD_A_BANK.md) |
 | KYC-backed name match | **Mock provider (labelled MOCK)**; Didit needs an API key | API tests |
 
@@ -303,7 +303,7 @@ Progress is tracked in [PROGRESS.md](PROGRESS.md).
 | **TypeScript** | [`@nofakealert/sdk`](packages/sdk): `openDeal`, `watchDeal`, `releaseWithProof`, `claimPaid`, `flag`, `getDeal`, and `proveAlert` (Node), plus generated clients and `humanError()` |
 | **Platforms** | `openOrder`, `orders().isVerified`, `watchOrder` and `verifyWebhook` in the SDK; the `/v1` API (`GET /v1/orders/:platform/:orderId`, `POST /v1/webhooks`); [contracts/nfa-attest](contracts/nfa-attest/README.md). Walkthrough: [/platforms](https://no-fake-alert.vercel.app/platforms) |
 | **Checkout** | [`@nofakealert/checkout`](packages/checkout), "Pay with Naira": a React component any dApp can embed |
-| **MCP** | [`apps/mcp`](apps/mcp) is a stdio server: read-only by default, write tools only with an explicit testnet key. Includes a Claude Desktop config |
+| **MCP** | [`apps/mcp`](apps/mcp) is a stdio server. Read-only by default: `order_status` (is a platform order's payment proven?), `check_receipt` (re-verifies an alert receipt on Stellar) and the reference marketplace tools. Write tools (`open_order`, `open_deal`, `submit_proof`, `raise_dispute`) only with an explicit testnet key. Includes a Claude Desktop config |
 | **Bank template kit** | `nfa template test` (see [docs/ADD_A_BANK.md](docs/ADD_A_BANK.md)) |
 
 Every package has its own README.

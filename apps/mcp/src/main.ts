@@ -7,9 +7,10 @@ import { join, resolve } from "node:path";
 import { Keypair } from "@stellar/stellar-sdk";
 import { basicNodeSigner } from "@stellar/stellar-sdk/contract";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { clients, reader, TESTNET } from "@nofakealert/sdk";
+import { clients, openOrder, TESTNET } from "@nofakealert/sdk";
 import { Buffer } from "node:buffer";
 import { buildServer } from "./server";
+import { DEFAULT_API_URL, liveReader } from "./live";
 import type { Writer } from "./tools";
 
 const root = resolve(import.meta.dirname, "../../..");
@@ -29,10 +30,11 @@ if (process.env.NFA_MCP_WRITE === "1") {
     claimPaid: async (deal_id, circuit_id, proof, pi) => sent(await (await escrow.claim_paid({ deal_id, circuit_id, proof: Buffer.from(proof), public_inputs: chunks(pi) })).signAndSend()),
     flagNotReceived: async (deal_id) => sent(await (await escrow.flag_not_received({ deal_id, caller: kp.publicKey() })).signAndSend()),
     escalate: async (deal_id) => sent(await (await escrow.escalate_to_arbiter({ deal_id })).signAndSend()),
+    openOrder: (r) => openOrder({ net: TESTNET, signer: { publicKey: kp.publicKey(), ...basicNodeSigner(kp, TESTNET.networkPassphrase) } }, r),
   };
 }
 
-const server = buildServer(reader(TESTNET), writer, {
+const server = buildServer(liveReader(process.env.NFA_API_URL ?? DEFAULT_API_URL), writer, {
   creditCircuit: process.env.NFA_CREDIT_CIRCUIT ?? join(root, "apps/web/public/circuits/testbank_credit.json"),
   debitCircuit: process.env.NFA_DEBIT_CIRCUIT ?? join(root, "apps/web/public/circuits/testbank_debit.json"),
   bankKeyPem: join(root, "fixtures/testbank/keys/nfa2026.public.pem"),
