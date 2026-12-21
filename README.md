@@ -1,6 +1,8 @@
 # No Fake Alert
 
-**The problem.** Since the big exchanges left naira P2P, every platform, OTC desk and merchant that settles naira with strangers checks payment by looking at a screenshot or an SMS. The "fake alert" (a Photoshopped transfer, a spoofed bank SMS) robs them every day.
+**Open. Pay. Prove. Paid. Never twice.**
+
+**The problem.** Binance ended naira services in March 2024 ([TechCrunch](https://techcrunch.com/2024/03/05/binance-to-halt-naira-services-amid-ongoing-regulatory-probe-in-nigeria)). Since then, every platform, OTC desk and merchant that settles naira with strangers checks payment by looking at a screenshot or an SMS. The "fake alert" (a Photoshopped transfer, a spoofed bank SMS) robs them every day. In a test-trading study by Breet, "over 45 percent" of traders were sent a fake screenshot ([BusinessDay](https://businessday.ng/bd-weekender/article/the-common-problems-with-p2p-inside-breets-new-report-on-nigerias-crypto-cashout-reality/), 2025-12-13). Breet sells a competing service and gives no sample size, so treat that figure as indicative ([docs/BUSINESS.md](docs/BUSINESS.md)).
 **The fix.** Proof of naira payment as a public service on Stellar. A platform opens an order; the merchant's bank emails its usual DKIM-signed alert; a zero-knowledge proof (Noir, UltraHonk) of that alert is verified on-chain, and the order is marked paid. One alert can pay one order, across every platform. No screenshots, no SMS, no shared bank logins, and nothing to trust: the contract holds no funds and has no admin.
 **For** P2P platforms, OTC desks and wallets that settle naira (first buyer), and their merchants. Traders on any platform can also prove one alert themselves and send a receipt link (**Verify an alert**). NFA's own USDC marketplace is the reference app that runs the full design (escrow, both proofs, bonded disputes); it lives under *Reference app* in the footer, out of the main navigation.
 
@@ -9,6 +11,37 @@
 > Testnet only. TestBank is a fictional bank with a real DKIM key in the on-chain registry, so anyone can run the whole flow without a Nigerian bank account. The site signs a TestBank alert for whatever you type, so the signature check and the proof are real but the payment isn't; TestBank receipts are labelled as demo. No real bank is in the registry yet (Gate 0 pending, [docs/BANKS.md](docs/BANKS.md)).
 
 **Live:** https://no-fake-alert.vercel.app · API: https://api-production-01a06e64.up.railway.app/healthz
+
+### The loop in five beats (one real run on testnet)
+
+| Beat | What happens | Evidence | Fee (measured) |
+|---|---|---|---|
+| **Open** | Platform A opens an order for ₦50,000. The contract picks the unique amount ₦50,326 and the reference NFA-DEYW9Z | [tx 85fdb05d](https://stellar.expert/explorer/testnet/tx/85fdb05d9e425e2ecd5c8dd82920661e6aa97d3d85ff0e8fa1da604594b9fd04) | 0.828 XLM, mostly storage rent (≈ ₦129) |
+| **Pay** | The buyer makes an ordinary bank transfer, and the bank emails its usual DKIM-signed alert. A forged alert dies here, at the DKIM check on the merchant's machine, and never reaches the chain | e2e `platforms.spec`, `testbank.spec` (T1/T3) | none |
+| **Prove** | Teller turns the alert into a zero-knowledge proof locally (1.8 s) and submits it | [tx 198eb569](https://stellar.expert/explorer/testnet/tx/198eb5692ee81f97114be77b7190d976fb924cf0af1e8131c96badb19c6f0142) | 0.575 XLM (≈ ₦90) |
+| **Paid** | The order turns Verified, 11 s after the alert arrived. The platform gets a signed webhook, checks the result with one on-chain read, and releases | the same tx; `is_verified` | none (a read) |
+| **Never twice** | The same alert is refused for Platform B's order (`AlreadyUsed`, #110). A look-alike ₦50,326 order for the same merchant is refused while A's is open (`AmountInUse`, #7) | [EVIDENCE.md](docs/EVIDENCE.md#proof-of-payment-for-any-platform-nfa-attest-2026-12-17-d-030) (`e2e:attest`) | none (refused in simulation) |
+
+**About ₦219 (≈ $0.16) in network fees per verified order.** That's 1.403 XLM, valued at CoinGecko's XLM price on 2026-12-21 13:07 UTC ($0.11197, ₦156.2). It's an estimate: the fees were measured on testnet, and mainnet resource fees follow the same model but move with network load and the XLM price. The platform's relayer pays them, so the buyer and merchant need no XLM.
+
+"Never twice" is the property no single platform can build. An alert's nullifier (a hash of the bank's DKIM signature) is spent in one set shared by every platform. So a forged alert has nothing to fake against, and a real one can be cashed only once, anywhere.
+
+### Why Stellar, why now
+
+SDF's Protocol 25 (X-Ray) added BN254 and Poseidon host functions that "enable efficient on-chain verification of zk-SNARK proofs" ([SDF](https://stellar.org/blog/developers/announcing-stellar-x-ray-protocol-25)). SDF calls the model "[Open by Default, Private When Needed](https://stellar.org/blog/ecosystem/blockchain-compliance)". NFA applies that model to a Nigerian bank payment:
+- **Public, on the ledger:** order X was paid exactly ₦50,326, to the merchant's own alert inbox and account (its last 4 digits), after the order opened.
+- **Private, never sent or published:** the email, the sender's name, the balance and everything else in the inbox.
+
+The pinned verifier (Nethermind's `rs-soroban-ultrahonk` at `1b40928`) checks the Noir UltraHonk proof with those host functions: `bn254().pairing_check`, `g1_msm` and field arithmetic, plus `keccak256` for the transcript. A whole `release_with_proof` (proof, registry, nullifier and USDC transfer) costs about 82M CPU instructions, 21% of a transaction's limit ([docs/BENCHMARKS.md](docs/BENCHMARKS.md)).
+
+### Judges' guide (by criterion)
+
+| Criterion | Check it in about 3 minutes | Honest gap |
+|---|---|---|
+| **Working product (30)** | [/platforms](https://no-fake-alert.vercel.app/platforms): run the five beats yourself, with no wallet and no bank account. [/verify](https://no-fake-alert.vercel.app/verify): prove an alert in your own browser and open the receipt link. `verify-claims` re-checks every tx hash, contract and URL in these docs (it runs in CI) | **No real bank yet.** Every proof so far is of a TestBank alert. The circuit, verifier and registry are real; a real GTBank or Opay alert waits on Gate 0 ([docs/BANKS.md](docs/BANKS.md)) |
+| **Innovation (25)** | A ZK proof of a DKIM-signed bank email, verified on Soroban through Protocol 25's BN254 host functions. One nullifier set shared across platforms ("never twice"). Teller, the agent that proves alerts while the merchant sleeps and whose key can't move funds | The upstream ZK verifier is unaudited |
+| **Market fit (25)** | The first buyer is named: naira P2P platforms and OTC desks ([docs/BUSINESS.md](docs/BUSINESS.md)). About ₦219 per verified order in network fees. Integration is one API call plus a webhook ([/developers](https://no-fake-alert.vercel.app/developers)). Traders on platforms that haven't integrated use [/verify](https://no-fake-alert.vercel.app/verify) | No platform has agreed to integrate, there are no outside users yet, and the pricing is proposed |
+| **Code quality (20)** | 47 threat-model rows, all tested (five with a stated qualification) and each naming its test ([docs/THREAT_MODEL.md](docs/THREAT_MODEL.md)). CI runs fmt, clippy, the contract, circuit and TypeScript tests, `verify-claims`, and a Playwright test against the live site; the other Playwright specs run against production by hand ([PROGRESS.md](PROGRESS.md)). All six deployed contracts pass `gh attestation verify`. SDK, Rust crate and MCP server, each documented and tested | Pidgin strings await a native speaker's review |
 
 ### Check every claim yourself
 
@@ -64,7 +97,7 @@
 | Naira Match Fund, a second app on the same proof, with the Pay-with-Naira widget | Live on testnet | e2e `fund.spec`, checkout 7 tests |
 | PDF proof receipt; installable PWA with per-deal push; Pidgin English | Live | e2e `receipt`, `pwa`, `i18n`. The Pidgin strings await a native speaker's review |
 | Indicative naira rate (CBN official, display only) | Live | API `rate` tests |
-| MCP server (platform orders, alert receipts, reference marketplace); `skill.md` and `llms.txt` for agents | Built and tested; the files are live | MCP 18 tests (3 live on testnet), e2e `agents.spec` |
+| MCP server (platform orders, alert receipts, reference marketplace); `skill.md` and `llms.txt` for agents | Built and tested; the files are live | MCP 19 tests (3 live on testnet), e2e `agents.spec` |
 | Bank template kit (`nfa template test`) | Built and tested; runs locally | 8 tests, [ADD_A_BANK](docs/ADD_A_BANK.md) |
 | KYC-backed name match | **Mock provider (labelled MOCK)**; Didit needs an API key | API tests |
 

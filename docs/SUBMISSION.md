@@ -4,9 +4,17 @@
 
 Proof of naira payment for every P2P platform: a zero-knowledge proof of the bank's own DKIM-signed alert, verified on Stellar, marks an order paid. One alert pays one order, on every platform. A screenshot or a spoofed SMS can't produce one.
 
+## In five beats
+
+**Open. Pay. Prove. Paid. Never twice.** A platform opens an order; the buyer pays by ordinary bank transfer; the merchant's Teller proves the bank's DKIM-signed alert in zero knowledge; the order is verified on Stellar, 11 s after the alert in our recorded run; and that alert can never pay another order, on any platform. About ₦219 (≈ $0.16) in network fees per verified order, measured on testnet and priced at CoinGecko's XLM rate on 2026-12-21 (an estimate).
+
+## Why Stellar, why now
+
+Protocol 25 (X-Ray) added BN254 and Poseidon host functions that "enable efficient on-chain verification of zk-SNARK proofs" ([SDF](https://stellar.org/blog/developers/announcing-stellar-x-ray-protocol-25)), under SDF's model of "[Open by Default, Private When Needed](https://stellar.org/blog/ecosystem/blockchain-compliance)". NFA is that model applied to a Nigerian bank payment. The ledger shows that an order was paid an exact amount, to the right merchant, after it opened. The email, the sender and the balance never leave the merchant's machine. Our pinned verifier checks the Noir proof with those BN254 host functions.
+
 ## The problem
 
-Since Binance ended naira services in 2024, naira↔USDC trades settle between strangers on smaller P2P platforms, OTC desks, Telegram and WhatsApp. On all of them a merchant checks a screenshot or an SMS, under pressure, and releases. The "fake alert" (a forged transfer screenshot, a spoofed bank SMS) is the everyday scam that follows. Each platform fights it alone, with support agents and appeals.
+Since Binance ended naira services in 2024, naira↔USDC trades settle between strangers on smaller P2P platforms, OTC desks, Telegram and WhatsApp. On all of them a merchant checks a screenshot or an SMS, under pressure, and releases. The "fake alert" (a forged transfer screenshot, a spoofed bank SMS) is the everyday scam that follows: in a test-trading study by Breet, "over 45 percent" of traders were sent a fake screenshot ([BusinessDay](https://businessday.ng/bd-weekender/article/the-common-problems-with-p2p-inside-breets-new-report-on-nigerias-crypto-cashout-reality/), 2025-12-13; indicative, since Breet sells a competing service and gives no sample size). Each platform fights it alone, with support agents and appeals.
 
 ## What's new
 
@@ -58,10 +66,9 @@ All transactions are listed in [EVIDENCE.md](EVIDENCE.md).
 - **Testnet only.**
 - **No outside users yet.** Every order, deal and proof so far came from our own demo desk, demo platforms and test scripts. /stats shows them apart.
 - **No platform has integrated.** The two on /platforms are fictional, run by our API.
-- **TestBank is fictional,** so anyone can run the flow. A real-bank template (GTBank, Opay) waits on checking a real alert's DKIM headers. Until then, the real-bank proof is not done.
+- **TestBank is fictional,** so anyone can run the flow. The site signs a TestBank alert for whatever you type: the signature check and the proof are real, the payment isn't, and TestBank receipts are labelled demo. A real-bank template (GTBank, Opay) waits on checking a real alert's DKIM headers. Until then, the real-bank proof is not done.
 - **KYC is a labelled mock.**
 - **The ZK verifier code is unaudited.** It's newer than the upstream audit; each circuit records its proof system, so it can be swapped through the timelock.
-- **nfa-attest is not yet in the CI-built, attested release** (the other five contracts are).
 - **No merchant or platform feedback yet.** We quote none.
 
 ## Team
