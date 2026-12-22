@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { DealView } from "@nofakealert/sdk";
-import { contextSnapshot, handleMessage, jobNotification, type Assistant, type ChatConfig, type ChatReadModel } from "../src/chat";
+import { contextSnapshot, handleMessage, jobNotification, plainReason, type Assistant, type ChatConfig, type ChatReadModel } from "../src/chat";
 import type { Job, Metrics } from "../src/teller";
 
 const ref = (s: string) => { const b = new Uint8Array(32); b.set(new TextEncoder().encode(s), 1); return b; };
@@ -79,5 +79,25 @@ describe("T21: the LLM chat can't move money", () => {
     const broken: Assistant = { answer: async () => { throw new Error("529 overloaded"); } };
     expect(await handleMessage("how far?", MERCHANT_CHAT, model(), cfg, broken)).toMatch(/couldn't answer/);
     expect(await handleMessage("how far?", MERCHANT_CHAT, model(), cfg, null)).toMatch(/only understand commands/);
+  });
+});
+
+describe("jobNotification wording", () => {
+  const base = { id: "j", receivedAt: 0, steps: [] } as unknown as Parameters<typeof jobNotification>[0];
+  it("names the matched platform order on failure, not 'no matching deal'", () => {
+    const job = { ...base, outcome: "failed", order: { platform: "GCRQL2XYZ", orderId: "672b9c6b00ff" },
+      steps: [{ step: "failed", reason: "Total fee (baseFee * operations + resourceFee) exceeds the maximum uint32 value (4294967295). Got 4837129525" }] } as never;
+    const text = jobNotification(job, (h) => h);
+    expect(text).toMatch(/order 672b9c6b… on platform GCRQL2…/);
+    expect(text).not.toMatch(/no matching deal:/);
+    expect(text).toMatch(/fee-bump/);
+    expect(text).not.toMatch(/uint32/);
+  });
+  it("says plainly when nothing matched", () => {
+    const job = { ...base, outcome: "failed", steps: [{ step: "failed", reason: "x" }] } as never;
+    expect(jobNotification(job, (h) => h)).toMatch(/no matching deal or order/);
+  });
+  it("passes unknown reasons through unchanged", () => {
+    expect(plainReason("something new")).toBe("something new");
   });
 });

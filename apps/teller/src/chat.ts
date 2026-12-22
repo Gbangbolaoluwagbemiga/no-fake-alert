@@ -53,26 +53,35 @@ export function dealLine(d: DealView): string {
 
 /** The message sent to the merchant when Teller finishes an alert. Never contains email text. */
 export function jobNotification(job: Job, explorerTx: (h: string) => string): string {
-  const deal = job.dealId ? `deal #${job.dealId}` : "no matching deal";
+  const order = job.order ? `order ${job.order.orderId.slice(0, 8)}… on platform ${job.order.platform.slice(0, 6)}…` : undefined;
+  const subject = job.dealId ? `deal #${job.dealId}` : order ?? "this alert (no matching deal or order)";
   const last = job.steps[job.steps.length - 1];
-  const reason = last && "reason" in last ? last.reason : "";
+  const reason = plainReason((last && "reason" in last ? last.reason : "") ?? "");
   switch (job.outcome) {
     case "released": {
       const proved = job.steps.find((s) => s.step === "proved");
       const secs = proved && proved.step === "proved" ? ` (proof ${((proved.proveMs + proved.witnessMs) / 1000).toFixed(1)}s)` : "";
-      return `✅ Payment proven and released: ${deal}${secs}\n${job.tx ? explorerTx(job.tx) : ""}`.trim();
+      return `✅ Payment proven and released: ${subject}${secs}\n${job.tx ? explorerTx(job.tx) : ""}`.trim();
     }
-    case "verified": {
-      const o = job.order ? `order ${job.order.orderId.slice(0, 8)}… on platform ${job.order.platform.slice(0, 6)}…` : "a platform order";
-      return `✅ Payment proven for ${o}. The platform can release now.\n${job.tx ? explorerTx(job.tx) : ""}`.trim();
-    }
+    case "verified":
+      return `✅ Payment proven for ${order ?? "a platform order"}. The platform can release now.\n${job.tx ? explorerTx(job.tx) : ""}`.trim();
     case "rejected":
-      return `🚫 Alert rejected for ${deal}: ${reason}\nNothing was released. If someone sent you this alert, it is not genuine.`;
+      return `🚫 Alert rejected for ${subject}: ${reason}\nNothing was released. If someone sent you this alert, it is not genuine.`;
     case "held":
-      return `⏸ Alert held for your review (${deal}): ${reason}\nOpen your dashboard to decide.`;
+      return `⏸ Alert held for your review (${subject}): ${reason}\nOpen your dashboard to decide.`;
     default:
-      return `⚠️ Teller couldn't finish ${deal}: ${reason}\nIt will not retry this alert by itself.`;
+      return `⚠️ Teller couldn't finish ${subject}: ${reason}\nIt will not retry this alert by itself.`;
   }
+}
+
+/**
+ * Merchants read these on a phone: raw RPC and toolchain errors become a sentence they can act on.
+ * Unknown reasons pass through unchanged, so nothing is hidden.
+ */
+export function plainReason(reason: string): string {
+  if (/exceeds the maximum uint32 value/i.test(reason)) return "the network fee was above what one transaction can carry (testnet storage rent spike). Update Teller; newer versions pay it with a fee-bump.";
+  if (/bb prove failed \(exit ENOENT\)|spawn .*bb ENOENT/i.test(reason)) return "the prover (bb) wasn't found on this machine. Set BB_PATH in Teller's .env.";
+  return reason;
 }
 
 /** A compact, email-free context for the assistant: numbers and deal states only. */
