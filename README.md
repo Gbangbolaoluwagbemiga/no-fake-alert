@@ -328,7 +328,7 @@ Anyone can check their own bank locally with `nfa template test` ([docs/ADD_A_BA
 - **More real banks.** GTBank credit alerts are done and proven with a real transfer; GTBank debit alerts and the other banks in the matrix still need a real alert checked.
 - **Telegram AI replies.** The shared bot is live with fixed commands; free-form Claude replies run only in a merchant's own-bot Teller with an Anthropic key, and haven't been run live.
 - **USDT0:** Tether has no testnet deployment on Stellar, so it isn't offered (we don't fake one).
-- **stellar.expert verified-source badge:** not shown yet. The wasm the contracts run is attested by GitHub ([run](https://github.com/Gbangbolaoluwagbemiga/no-fake-alert/actions/runs/50071756674)) and reproducible (`scripts/verify-wasm.sh`), but stellar.expert hasn't picked up a validation for these contracts.
+- **stellar.expert verified-source badge:** not shown yet. The wasm the contracts run is attested by GitHub ([run](https://github.com/Gbangbolaoluwagbemiga/no-fake-alert/actions/runs/50071756674)) and reproducible (`scripts/verify-wasm.sh`), and the release workflow now sends every deployed wasm to StellarExpert's contract-validation endpoint (accepted, HTTP 200, 2026-12-22), but the badge hasn't appeared on stellar.expert yet.
 - **Live runs needing owner credentials:** WhatsApp (Meta Cloud API), Gmail (OAuth client), a CCTP burn (a Sepolia key with test USDC), and testnet EURC for the desk's EURC ad (Circle faucet).
 - **Pidgin strings** are written but await review by a native speaker (the owner).
 
