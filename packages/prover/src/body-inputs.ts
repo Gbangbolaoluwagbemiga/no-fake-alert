@@ -3,7 +3,7 @@ import { base64ToBytes, bytesToBase64 } from "./bytes";
 import { relaxedBody } from "./email/canonical";
 import { dkimSignatures, signedHeaderString } from "./email/dkim";
 import { parseMessage } from "./email/parse";
-import { addressSeq, at, lineSeq, pickBankSignature, tagSeq, type AlertFacts, type Seq } from "./inputs";
+import { addressSeq, at, buildCreditInputs, lineSeq, pickBankSignature, tagSeq, type AlertFacts, type CreditCircuitInputs, type Seq } from "./inputs";
 import { bytesToBigint, hex, toLimbs } from "./limbs";
 import { keyLimbs } from "./pubkey";
 import { SHA256_IV, sha256FromState, sha256Midstate } from "./sha256-state";
@@ -149,4 +149,19 @@ export function bodyHeaderInputs(text: string, lines: string[], template: BankTe
       date_day_len: dm[1]!.length,
     },
   };
+}
+
+/**
+ * Inputs for any supported template: header-only templates (TestBank, credit and debit) or
+ * body-proof templates (GTBank). Callers pass the result to the template's circuit.
+ */
+export function buildAlertInputs(
+  eml: string,
+  template: BankTemplate,
+  modulus: bigint,
+  salts: { to: bigint; name: bigint },
+): { inputs: CreditCircuitInputs | BodyCreditCircuitInputs; facts: AlertFacts } {
+  return template.proof === "body"
+    ? buildBodyCreditInputs(eml, template, modulus, { to: salts.to })
+    : buildCreditInputs(eml, template, modulus, salts);
 }

@@ -13,7 +13,7 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { z } from "zod";
 import type { CompiledCircuit } from "@noir-lang/noir_js";
-import { TESTBANK_CREDIT } from "@nofakealert/bank-templates";
+import { GTBANK_CREDIT, TESTBANK_CREDIT } from "@nofakealert/bank-templates";
 import { commitments, initHasher } from "@nofakealert/prover";
 import { reader, TESTNET, txUrl } from "@nofakealert/sdk";
 import { rpcChain } from "./chain";
@@ -40,8 +40,13 @@ const Env = z.object({
    */
   ACCOUNT_LAST4: z.coerce.number().int().min(0).max(9999).optional(),
   INBOX_DIR: z.string().default(join(root, "teller-inbox")),
-  CIRCUIT_PATH: z.string().default(join(root, "circuits/target/testbank_credit.json")),
-  BANK_KEY_PEM: z.string().default(join(root, "fixtures/testbank/keys/nfa2026.public.pem")),
+  /**
+   * Which bank's alerts this merchant receives. TESTBANK (default) is the fictional demo bank;
+   * GTBANK proves real GTBank alerts (body proof, docs/BANKS.md) with GTBank's public DKIM key.
+   */
+  BANK: z.enum(["TESTBANK", "GTBANK"]).default("TESTBANK"),
+  CIRCUIT_PATH: z.string().optional(),
+  BANK_KEY_PEM: z.string().optional(),
   BB_PATH: z.string().optional(),
   PORT: z.coerce.number().default(8788),
   HEARTBEAT_SECS: z.coerce.number().default(600),
@@ -83,20 +88,25 @@ if (!parsed.success) {
   process.exit(1);
 }
 const env = parsed.data;
+const BANKS = {
+  TESTBANK: { template: TESTBANK_CREDIT, circuitId: TESTNET.circuits.testbankCredit, circuit: "circuits/target/testbank_credit.json", key: "fixtures/testbank/keys/nfa2026.public.pem" },
+  GTBANK: { template: GTBANK_CREDIT, circuitId: TESTNET.circuits.gtbankCredit, circuit: "circuits/target/gtbank_credit.json", key: "fixtures/banks/gtbank.com-mail4.public.pem" },
+} as const;
+const bank = BANKS[env.BANK];
 const log = (msg: string, data: Record<string, unknown> = {}) => console.log(JSON.stringify({ t: new Date().toISOString(), msg, ...data }));
 
 await initHasher();
 const chain = rpcChain(TESTNET, env.MERCHANT_ADDRESS, env.TELLER_SECRET, env.ACCOUNT_LAST4 === undefined ? undefined : {
-  bankId: TESTBANK_CREDIT.bankId,
+  bankId: bank.template.bankId,
   emailHash: Buffer.from(commitments.toAddress(env.ALERT_ADDRESS, env.TO_SALT).toString(16).padStart(64, "0"), "hex"),
   last4: env.ACCOUNT_LAST4,
 });
 const teller = new Teller(
   {
-    template: TESTBANK_CREDIT,
-    circuitId: TESTNET.circuits.testbankCredit,
-    circuit: JSON.parse(readFileSync(env.CIRCUIT_PATH, "utf8")) as CompiledCircuit,
-    bankPublicKeyPem: readFileSync(env.BANK_KEY_PEM, "utf8"),
+    template: bank.template,
+    circuitId: bank.circuitId,
+    circuit: JSON.parse(readFileSync(env.CIRCUIT_PATH ?? join(root, bank.circuit), "utf8")) as CompiledCircuit,
+    bankPublicKeyPem: readFileSync(env.BANK_KEY_PEM ?? join(root, bank.key), "utf8"),
     alertAddress: env.ALERT_ADDRESS,
     salts: { to: env.TO_SALT, name: env.NAME_SALT },
   },

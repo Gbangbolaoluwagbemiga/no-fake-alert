@@ -183,5 +183,4 @@ export function buildCreditInputs(
   return { inputs, facts };
 }
 
-/** Same inputs for every TESTBANK-style header-only template (credit and debit). */
-export const buildAlertInputs = buildCreditInputs;
+

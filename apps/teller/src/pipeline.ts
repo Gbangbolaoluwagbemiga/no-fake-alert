@@ -1,6 +1,6 @@
 import type { CompiledCircuit, InputMap } from "@noir-lang/noir_js";
 import { compareNames, koboToNaira, nairaToKobo, type BankTemplate, type NameMatch } from "@nofakealert/bank-templates";
-import { buildCreditInputs, dkimSignatures, modulusFromKey, parseMessage, pickBankSignature } from "@nofakealert/prover";
+import { buildAlertInputs, dkimSignatures, modulusFromKey, parseMessage, pickBankSignature } from "@nofakealert/prover";
 import { checkDkim } from "./dkim-check";
 
 /**
@@ -144,7 +144,7 @@ export async function processAlert(
 
   let built;
   try {
-    built = buildCreditInputs(eml, cfg.template, modulusFromKey(cfg.bankPublicKeyPem), cfg.salts);
+    built = buildAlertInputs(eml, cfg.template, modulusFromKey(cfg.bankPublicKeyPem), cfg.salts);
   } catch (e) {
     push({ step: "rejected", at: Date.now(), reason: `not a ${cfg.template.bankId} credit alert: ${(e as Error).message}` });
     return done("rejected");

@@ -8,6 +8,9 @@
  *   pnpm --filter @nofakealert/scripts multisig transfer   # admin of registry, verifier, escrow, arbitration -> governance
  *   pnpm --filter @nofakealert/scripts multisig demo       # one signature is refused, two are accepted (on-chain)
  *   pnpm --filter @nofakealert/scripts multisig call <contract> <fn> '<json args>' [signer indexes, e.g. 0,2]
+ *   pnpm --filter @nofakealert/scripts multisig propose-circuit <circuit_id> <bank_id> <package> <kind 0|1> <binding 0|1>
+ *   pnpm --filter @nofakealert/scripts multisig propose-key <bank_id> '<KeyEntry json from registry-entry>'
+ *   pnpm --filter @nofakealert/scripts multisig execute <registry|verifier> <proposal_id>   # after the timelock; anyone may call
  *
  * Testnet stand-in: the three signer keys are kept together in ~/nfa-private/governance.json
  * (mode 600, outside the repo, never printed). On mainnet each signer is a different person
@@ -15,11 +18,12 @@
  * script builds transactions and `stellar tx sign --sign-with-key nfa-deployer` signs them.
  */
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { createHash } from "node:crypto";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  Address, BASE_FEE, Contract, Horizon, Keypair, Networks, Operation, TransactionBuilder, authorizeEntry, contract, nativeToScVal, rpc, xdr,
+  Address, BASE_FEE, Contract, Horizon, Keypair, Networks, Operation, TransactionBuilder, authorizeEntry, contract, nativeToScVal, rpc, scValToNative, xdr,
 } from "@stellar/stellar-sdk";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -85,6 +89,8 @@ async function signGovAuth(entries: xdr.SorobanAuthorizationEntry[], gov: Gov, u
   }));
 }
 
+let lastReturn: xdr.ScVal | null = null;
+
 /** Builds, governance-signs and submits one contract call. `source` pays: "deployer" (signed by the CLI) or a fresh account. */
 async function invoke(contractId: string, fn: string, args: xdr.ScVal[], use: number[], source: "deployer" | "fresh") {
   const gov = loadGov();
@@ -114,7 +120,7 @@ async function invoke(contractId: string, fn: string, args: xdr.ScVal[], use: nu
   if (sent.status === "ERROR") throw new Error(`send failed: ${JSON.stringify(sent.errorResult).slice(0, 200)}`);
   for (let i = 0; i < 30; i++) {
     const r = await server.getTransaction(sent.hash);
-    if (r.status === "SUCCESS") return sent.hash;
+    if (r.status === "SUCCESS") { lastReturn = r.returnValue ?? null; return sent.hash; }
     if (r.status === "FAILED") throw new Error(`failed on-chain: ${sent.hash}`);
     await new Promise((res) => setTimeout(res, 2000));
   }
@@ -162,9 +168,46 @@ async function call(id: string, fn: string, json: string, use: string) {
   console.log(explorer(h));
 }
 
+/**
+ * Proposes a circuit to nfa-verifier. The verification key is derived here from the circuit
+ * compiled from source (`cd circuits && nargo compile`), never copied in (same rule as
+ * deploy-testnet.sh). Proof system 1 = UltraHonk Keccak ZK (bb -t evm, D-028).
+ */
+async function proposeCircuit(circuitId: string, bankId: string, pkg: string, kind: number, binding: number) {
+  const dir = mkdtempSync(join(tmpdir(), "nfa-vk-"));
+  try {
+    execFileSync("bb", ["write_vk", "-t", "evm", "-b", join(ROOT, "circuits/target", `${pkg}.json`), "-o", dir], { stdio: "ignore" });
+    const vk = readFileSync(join(dir, "vk"));
+    const args = [xdr.ScVal.scvSymbol(circuitId), xdr.ScVal.scvSymbol(bankId), xdr.ScVal.scvU32(kind), xdr.ScVal.scvU32(binding), xdr.ScVal.scvU32(1), xdr.ScVal.scvBytes(vk)];
+    const h = await invoke(DEP.verifier!, "propose_circuit", args, [0, 1], "fresh");
+    console.log(`propose_circuit ${circuitId} (${bankId}, vk sha256 ${createHash("sha256").update(vk).digest("hex").slice(0, 16)}…): proposal ${scValToNative(lastReturn!)} ${explorer(h)}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/** Proposes a bank DKIM key to nfa-registry (entry from `registry-entry`; hashes are hex). */
+async function proposeKey(bankId: string, json: string) {
+  const e = JSON.parse(json) as Record<string, unknown>;
+  for (const k of ["dkim_domain_hash", "from_domain_hash", "key_hash"]) e[k] = Buffer.from(String(e[k]), "hex");
+  const c = await contract.Client.from({ contractId: DEP.registry!, rpcUrl: RPC, networkPassphrase: PASS });
+  const h = await invoke(DEP.registry!, "propose_key", c.spec.funcArgsToScVals("propose_key", { bank_id: bankId, entry: e }), [0, 1], "fresh");
+  console.log(`propose_key ${bankId}: proposal ${scValToNative(lastReturn!)} ${explorer(h)}`);
+}
+
+async function execute(which: string, id: string) {
+  const [contractId, fn] = which === "registry" ? [DEP.registry!, "execute_key"] : which === "verifier" ? [DEP.verifier!, "execute_circuit"] : ["", ""];
+  if (!contractId) throw new Error("execute <registry|verifier> <proposal_id>");
+  const h = await invoke(contractId, fn, [xdr.ScVal.scvU32(Number(id))], [], "fresh");
+  console.log(`${fn} ${id}: ${explorer(h)}`);
+}
+
 const [cmd, ...rest] = process.argv.slice(2);
 if (cmd === "setup") await setup();
 else if (cmd === "transfer") await transfer();
 else if (cmd === "demo") await demo();
 else if (cmd === "call") await call(rest[0]!, rest[1]!, rest[2] ?? "{}", rest[3] ?? "0,1");
+else if (cmd === "propose-circuit") await proposeCircuit(rest[0]!, rest[1]!, rest[2]!, Number(rest[3]), Number(rest[4]));
+else if (cmd === "propose-key") await proposeKey(rest[0]!, rest[1]!);
+else if (cmd === "execute") await execute(rest[0]!, rest[1]!);
 else console.log("usage: multisig setup | transfer | demo | call <contract> <fn> '<json args>' [signers]");
