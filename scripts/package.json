@@ -22,6 +22,7 @@
     "multisig": "tsx multisig-admin.ts",
     "prove-alert": "tsx prove-alert.ts",
     "layout-fixture": "tsx layout-fixture.ts",
-    "real-order": "tsx real-order.ts"
+    "real-order": "tsx real-order.ts",
+    "real-deal": "tsx real-deal.ts"
   }
 }
