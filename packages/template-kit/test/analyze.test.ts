@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { keyPaths, loadOrCreateKey, signCreditAlert, signDebitAlert, tamperAmount } from "@nofakealert/testbank";
-import { analyzeEml } from "../src/analyze";
+import { analyzeEml, bodyTextForDetection } from "../src/analyze";
 
 const key = loadOrCreateKey();
 const keys = { "nfa2026._domainkey.alerts.testbank.nfa": readFileSync(keyPaths().publicKey, "utf8") };
@@ -54,5 +54,21 @@ describe("nfa template test", () => {
     expect(r.chosen?.keyBits).toBeNull();
     expect(r.chosen?.headerSignature).toBe("no key");
     expect(r.findings.find((f) => f.check === "key size")?.level).toBe("warn");
+  });
+  it("finds whole-naira amounts in a quoted-printable HTML table body (a common Nigerian bank layout)", () => {
+    // Fictional values. Soft line breaks, =3D and &nbsp; are how such bodies arrive.
+    const body = '<td class=3D"x">Amount</td><td>:</td><td colspan=3D"2">\r\n NGN&nbsp;1=\r\n2345</td><td>******1234</td>';
+    const text = bodyTextForDetection(body, "quoted-printable");
+    expect(text).toContain("NGN 12345");
+    const r = analyzeEml(credit.replace(/\r\n\r\n[\s\S]*$/, "\r\n\r\n" + body).replace(/\r\nSubject:/, "\r\nContent-Transfer-Encoding: quoted-printable\r\nSubject:"), keys);
+    expect(r.bodyHas.amount).toBe(true);
+    expect(r.bodyHas.maskedAccount).toBe(true);
+    // The edited body no longer matches bh=, so it is never offered a body proof.
+    expect(r.proofPath).not.toBe("body");
+  });
+  it("doesn't count a bare 'N' followed by digits in body prose as an amount", () => {
+    expect(bodyTextForDetection("Plot N 5 Ikoyi", null)).toBe("Plot N 5 Ikoyi");
+    const r = analyzeEml(credit.replace(/\r\n\r\n[\s\S]*$/, "\r\n\r\nPlot N 5 Ikoyi"), keys);
+    expect(r.bodyHas.amount).toBe(false);
   });
 });

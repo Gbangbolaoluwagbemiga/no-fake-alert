@@ -52,6 +52,17 @@ const AMOUNT = /(?:NGN|₦|N)\s?[0-9][0-9,]*\.[0-9]{2}/i;
 const MASKED = /(?:\*{2,}|X{3,})\s?[0-9]{3,4}\b/i;
 const KIND = /\b(credit|debit|cr|dr)\b/i;
 const SESSION = /\b[0-9]{30}\b/;
+/** Bodies often show whole naira with no kobo ("NGN 50013"); a bare "N" is too common in prose to count there. */
+const BODY_AMOUNT = /(?:NGN|₦)\s?[0-9][0-9,]*(?:\.[0-9]{2})?\b/i;
+
+/** Readable text of a body for field detection only (never for hashing): undo quoted-printable, drop tags, decode &nbsp;. */
+export function bodyTextForDetection(body: string, transferEncoding: string | null): string {
+  let t = body;
+  if (transferEncoding?.trim().toLowerCase() === "quoted-printable") {
+    t = t.replace(/=\r?\n/g, "").replace(/=([0-9A-F]{2})/gi, (_, h: string) => String.fromCharCode(parseInt(h, 16)));
+  }
+  return t.replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/&#160;/g, " ").replace(/\s+/g, " ");
+}
 
 const one = (msg: ParsedMessage, name: string) => {
   const h = msg.headers.filter((x) => x.name === name);
@@ -152,8 +163,8 @@ export function analyzeEml(eml: string, keys: Record<string, string> = {}): Temp
     maskedAccount: MASKED.test(subject),
     reference: /NFA-[A-Z0-9]{6}/.test(subject),
   };
-  const bodyText = msg.body.replace(/<[^>]+>/g, " ");
-  const bodyHas = { amount: AMOUNT.test(bodyText), maskedAccount: MASKED.test(bodyText), sessionId: SESSION.test(bodyText) };
+  const bodyText = bodyTextForDetection(msg.body, one(msg, "content-transfer-encoding"));
+  const bodyHas = { amount: BODY_AMOUNT.test(bodyText), maskedAccount: MASKED.test(bodyText), sessionId: SESSION.test(bodyText) };
 
   const toCovered = !!chosen?.covers.to && !!to;
   const bodyBound = !!chosen && !chosen.bodyLengthTag && chosen.bodyHash === "valid" && bodyHas.maskedAccount;

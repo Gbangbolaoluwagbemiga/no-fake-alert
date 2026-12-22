@@ -6,7 +6,7 @@ template plus circuit exist for it. Nothing here is assumed from a bank's reputa
 | Bank | Status | DKIM `d=` | Key | Binding | Proof | Notes |
 |---|---|---|---|---|---|---|
 | TestBank (fictional) | **Supported** (testnet) | `alerts.testbank.nfa` | RSA-2048, `s=nfa2026`, in the on-chain registry | `ToAddress` | header-only | Lets anyone run the full flow. Its private key is a public test key (D-006). |
-| GTBank | Not verified yet | – | – | – | – | Gate 0 header check pending (owner). |
+| GTBank | **Gate 0 passed** (2026-12-22); template and circuit in progress | `gtbank.com` (bank-owned; `s=mail4`) | **RSA-1024** (weaker than 2048; see below) | `ToAddress` (`to` is in `h=`) | body (amount and credit/debit are only in the signed HTML body) | One real credit alert checked locally with `nfa template test`: signature verifies with the public DNS key, body hash `bh=` verifies, no `l=` tag, no duplicate headers. |
 | Opay | Not verified yet | – | – | – | – | Gate 0 header check pending (owner). |
 | Kuda | Not verified yet | – | – | – | – | |
 | Moniepoint | Not verified yet | – | – | – | – | |
@@ -20,3 +20,30 @@ What a bank needs (from the Gate 0 checklist): a `DKIM-Signature` whose `d=` is 
 domain (never a shared provider such as amazonses.com, T27), `h=` covering from, subject, date
 and to, no `l=` tag, and either the signed `To:` address or the account digits in the signed
 body to bind the recipient (T30). Banks that fail any of these are listed here with the reason.
+
+## GTBank: Gate 0 result (2026-12-22)
+
+Checked on the owner's machine with `nfa template test --dns`; the email stays in `~/nfa-private/`
+and nothing from it is in this repo. Only structure is recorded here.
+
+- **Signature:** one `DKIM-Signature`, `d=gtbank.com`, `s=mail4`, `a=rsa-sha256`,
+  `c=relaxed/relaxed`, no `l=`. `h=` covers `from`, `to`, `subject`, `date` (plus
+  `content-type`, `content-transfer-encoding`, `message-id` and others). The key at
+  `mail4._domainkey.gtbank.com` is public DNS.
+- **Key size: 1024-bit RSA.** Supported (CLAUDE.md 4.1 hardening 7) but weaker than 2048; the
+  registry stores the key size and this page flags it.
+- **Subject:** a fixed "Transaction Notification" for every alert: no amount, no type. So a
+  header-only proof isn't possible and GTBank needs a **body proof**.
+- **Body:** a single `text/html` part, quoted-printable, about 8.8 KB, in a fixed table layout.
+  The credit/debit sentence, the masked account, the amount (`NGN` then whole naira, no kobo),
+  the value date and the time are in the signed body. The amount sits about 4.6 KB before the
+  end of the body; the credit/debit sentence about 6.5 KB before it. That tail is what the
+  circuit must hash (partial SHA-256, the prefix precomputed outside the circuit).
+- **Free text inside the body:** the Description and Remarks cells carry narration chosen by the
+  sender. The circuit must read the amount and type only from the bank's fixed table cells, and
+  must refuse a value cell that contains `<` or `>`, so a sender can't write a fake
+  "Amount" row into the narration.
+- **Amount format:** whole naira. NFA's unique amounts are whole naira too (offset ₦1–₦999 on a
+  whole-naira base), so they fit.
+- **Recipient binding:** `To:` is signed, so `ToAddress` binding (T30) works; the masked account
+  digits in the body are a second check.
