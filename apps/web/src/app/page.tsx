@@ -6,6 +6,7 @@ import { HeroAlerts } from "@/components/landing/hero-alerts";
 import { LiveStats } from "@/components/landing/live-stats";
 import { Audience, Developers, FinalCta, ForPlatforms, ForTraders, HowItWorks, Problem, ProvenPrivate, ThreatWall } from "@/components/landing/sections";
 import { HeroCopy } from "@/components/landing/hero-copy";
+import { RealBankProof } from "@/components/landing/real-bank-proof";
 import { REPO_URL } from "@/lib/config";
 
 export default function Home() {
@@ -37,6 +38,7 @@ export default function Home() {
       </section>
       <Problem />
       <HowItWorks />
+      <RealBankProof />
       <ForPlatforms />
       <ForTraders />
       <Audience />

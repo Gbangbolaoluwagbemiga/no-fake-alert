@@ -44,3 +44,10 @@ test.describe("Verify an alert (traders on any platform)", () => {
     await expect(page.getByText("No such receipt.")).toBeVisible({ timeout: 30_000 });
   });
 });
+
+test("landing shows the real GTBank transfer with a link to its verify tx", async ({ page }) => {
+  await page.goto("/");
+  const s = page.locator("#real-bank");
+  await expect(s.getByRole("heading", { name: /real GTBank transfer/ })).toBeVisible();
+  await expect(s.locator('a[href$="f48f8dceb49974b2ac54f1904038528e7096034f9030f343bdd76f5c430b4b83"]')).toBeVisible();
+});

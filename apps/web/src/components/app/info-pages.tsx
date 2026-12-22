@@ -10,6 +10,7 @@ import { CopyButton } from "@/components/app/copy";
 import { AnimatedNumber } from "@/components/app/animated-number";
 import { chain, useRecentDeals, useStats } from "@/lib/chain";
 import { api } from "@/lib/api";
+import { RealBankProof } from "@/components/landing/real-bank-proof";
 import { API_URL, NET, REPO_URL } from "@/lib/config";
 import { cn } from "@/lib/utils";
 
@@ -123,7 +124,7 @@ export function BanksView() {
             {MATRIX.map((m) => (
               <div key={m.bank} className="flex items-start gap-3 border-b px-5 py-3.5 last:border-0">
                 {m.status === "supported" ? <BadgeCheck className="mt-0.5 size-4 shrink-0 text-verified" /> : <Clock className="mt-0.5 size-4 shrink-0 text-muted-foreground" />}
-                <div className="text-sm"><p className="font-medium">{m.bank}</p><p className="text-xs text-muted-foreground">{m.note}</p></div>
+                <div className="text-sm"><p className="font-medium">{m.bank}</p><p className="text-xs text-muted-foreground">{m.note}</p>{m.bank === "GTBank" && <a href="#real-bank" className="text-xs text-verified underline-offset-4 hover:underline">A real transfer, proven on testnet ↓</a>}</div>
               </div>
             ))}
           </div>
@@ -132,6 +133,7 @@ export function BanksView() {
           </p>
         </div>
       </div>
+      <div className="-mx-4 sm:-mx-6"><RealBankProof /></div>
     </Shell>
   );
 }
