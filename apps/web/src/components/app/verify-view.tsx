@@ -16,6 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
 import { verifyDkimInBrowser } from "@/lib/dkim";
 import { useProver } from "@/hooks/use-prover";
+import type { ProverBank } from "@/workers/prove.worker";
 import { NET, SITE_URL } from "@/lib/config";
 import { cn } from "@/lib/utils";
 
@@ -24,8 +25,11 @@ import { cn } from "@/lib/utils";
  * registered circuits. Real Nigerian banks join once their alert format is checked (Gate 0) and
  * their key is in nfa_registry.
  */
-const BANKS: Record<string, { name: string; pem: string; circuits: { credit: string; debit: string } }> = {
-  "alerts.testbank.nfa": { name: "TestBank (fictional demo bank)", pem: "/circuits/testbank-nfa2026.pem", circuits: { credit: NET.circuits.testbankCredit, debit: NET.circuits.testbankDebit } },
+const BANKS: Record<string, { id: ProverBank; name: string; pem: string; circuits: { credit: string; debit?: string }; note?: string }> = {
+  "alerts.testbank.nfa": { id: "TESTBANK", name: "TestBank (fictional demo bank)", pem: "/circuits/testbank-nfa2026.pem", circuits: { credit: NET.circuits.testbankCredit, debit: NET.circuits.testbankDebit } },
+  // Real bank. Its key is GTBank's own (public DNS, RSA-1024) and is in nfa_registry. Credit alerts
+  // only; the proof covers the signed HTML body, so it takes longer than TestBank's header proof.
+  "gtbank.com": { id: "GTBANK", name: "GTBank", pem: "/circuits/gtbank-mail4.pem", circuits: { credit: NET.circuits.gtbankCredit }, note: "GTBank proofs cover the email body, so they take longer: about 15–40 s on a laptop, longer on a phone." },
 };
 
 const STAGES = [
@@ -43,7 +47,9 @@ function inspect(eml: string) {
   const dkim = header("DKIM-Signature");
   const domain = /(?:^|;)\s*d=([^;\s]+)/.exec(dkim)?.[1]?.toLowerCase() ?? null;
   const subject = header("Subject");
-  const kind: "credit" | "debit" | null = /\bdebit\b/i.test(subject) ? "debit" : /\bcredit\b/i.test(subject) ? "credit" : null;
+  // TestBank names the kind in the Subject; GTBank's Subject is generic, so its body sentence decides.
+  const bodyKind = /\bDEBIT\s+transaction\b/i.test(eml) ? "debit" : /\bCREDIT\s+transaction\b/i.test(eml) ? "credit" : null;
+  const kind: "credit" | "debit" | null = /\bdebit\b/i.test(subject) ? "debit" : /\bcredit\b/i.test(subject) ? "credit" : bodyKind;
   return { domain, subject, kind, from: header("From"), date: header("Date") };
 }
 
@@ -66,7 +72,7 @@ export function VerifyView() {
     const b = i.domain ? BANKS[i.domain] : undefined;
     if (!b) return;
     const pem = await (await fetch(b.pem)).text();
-    setDkim(await verifyDkimInBrowser(text, pem));
+    setDkim(await verifyDkimInBrowser(text, pem, i.domain!));
   };
 
   const makeDemo = async () => {
@@ -91,7 +97,7 @@ export function VerifyView() {
   const prove = async () => {
     if (!eml || !info?.kind) return;
     setReceipt(null);
-    try { await prover.prove(eml, { to: salt(), name: salt() }, info.kind); } catch { /* the state shows it */ }
+    try { await prover.prove(eml, { to: salt(), name: salt() }, info.kind, bank?.id ?? "TESTBANK"); } catch { /* the state shows it */ }
   };
 
   const publish = async () => {
@@ -99,7 +105,9 @@ export function VerifyView() {
     setPublishing(true);
     try {
       const { proof, publicInputs } = prover.state.result;
-      const r = await api.publishReceipt({ circuit: bank.circuits[info.kind], proof: Buffer.from(proof).toString("base64"), publicInputs: Buffer.from(publicInputs).toString("base64") });
+      const circuit = bank.circuits[info.kind];
+      if (!circuit) return;
+      const r = await api.publishReceipt({ circuit, proof: Buffer.from(proof).toString("base64"), publicInputs: Buffer.from(publicInputs).toString("base64") });
       setReceipt(r);
     } catch (e) { toast.error((e as Error).message); } finally { setPublishing(false); }
   };
@@ -108,7 +116,8 @@ export function VerifyView() {
   const link = receipt ? `${typeof window === "undefined" ? SITE_URL : window.location.origin}/r/${receipt.id}` : "";
   const elapsed = useElapsed(s.status === "running" ? s.startedAt : null);
   const unsupported = !!eml && !bank;
-  const canProve = !!eml && !!bank && dkim?.ok === true && !!info?.kind;
+  const kindUnsupported = !!bank && !!info?.kind && !bank.circuits[info.kind];
+  const canProve = !!eml && !!bank && dkim?.ok === true && !!info?.kind && !kindUnsupported;
 
   return (
     <div className="relative">
@@ -133,7 +142,7 @@ export function VerifyView() {
                 <TabsTrigger value="upload" className="flex-1">Use my email</TabsTrigger>
               </TabsList>
               <TabsContent value="demo" className="mt-4 space-y-4">
-                <p className="rounded-2xl border border-naira/30 bg-naira/8 p-3 text-xs text-muted-foreground" data-testid="testbank-explainer"><span className="font-semibold text-naira">Demo bank.</span> TestBank is fictional and run by this site: it signs an alert for whatever amount and name you type, with a real DKIM key that&apos;s in the on-chain registry. So the signature check and the proof are real, but the payment isn&apos;t. Its receipts are marked as demo. Real Nigerian banks are added only after their alerts pass our checks; none has yet.</p>
+                <p className="rounded-2xl border border-naira/30 bg-naira/8 p-3 text-xs text-muted-foreground" data-testid="testbank-explainer"><span className="font-semibold text-naira">Demo bank.</span> TestBank is fictional and run by this site: it signs an alert for whatever amount and name you type, with a real DKIM key that&apos;s in the on-chain registry. So the signature check and the proof are real, but the payment isn&apos;t. Its receipts are marked as demo. Real banks are added only after their alerts pass our checks: GTBank credit alerts are supported (load your own GTBank alert email below).</p>
                 <div className="grid grid-cols-2 gap-2">
                   {(["debit", "credit"] as const).map((k) => (
                     <button key={k} type="button" onClick={() => setDemo({ ...demo, kind: k })}
@@ -163,7 +172,7 @@ export function VerifyView() {
                 </label>
                 <Textarea value={paste} onChange={(e) => setPaste(e.target.value)} rows={4} placeholder="…or paste it from Gmail: ⋮ → Show original → Copy to clipboard" className="font-mono text-xs" />
                 <Button variant="outline" className="w-full" disabled={!paste.trim()} onClick={() => void load(paste)}>Check pasted email</Button>
-                <p className="text-xs text-muted-foreground">Read in this browser only. Supported now: TestBank. Real Nigerian banks are added after their alert format is checked and their key is in the on-chain registry.</p>
+                <p className="text-xs text-muted-foreground">Read in this browser only. Supported now: TestBank, and GTBank credit alerts. Real Nigerian banks are added after their alert format is checked and their key is in the on-chain registry.</p>
               </TabsContent>
             </Tabs>
           </div>
@@ -182,7 +191,7 @@ export function VerifyView() {
                   </div>
                   {unsupported && (
                     <p className="rounded-2xl border border-naira/40 bg-naira/8 p-4 text-naira">
-                      {info.domain ? `Alerts signed by ${info.domain} can't be proven yet.` : "This email has no bank signature, so it proves nothing."} Supported now: TestBank.
+                      {info.domain ? `Alerts signed by ${info.domain} can't be proven yet.` : "This email has no bank signature, so it proves nothing."} Supported now: TestBank, and GTBank credit alerts.
                     </p>
                   )}
                   <AnimatePresence>
@@ -209,7 +218,8 @@ export function VerifyView() {
                   {s.status === "running" ? <Loader2 className="animate-spin" /> : <Sparkles />} Make the proof
                 </Button>
               </div>
-              <p className="mt-2 text-sm text-muted-foreground">Runs in this browser (tens of seconds on a laptop, longer on a phone).</p>
+              <p className="mt-2 text-sm text-muted-foreground">Runs in this browser (tens of seconds on a laptop, longer on a phone).{bank?.note ? ` ${bank.note}` : ""}</p>
+              {kindUnsupported && <p className="mt-2 text-sm text-naira" data-testid="kind-unsupported">{bank?.name} {info?.kind} alerts can&apos;t be proven yet: only {bank?.name} credit alerts are supported so far.</p>}
 
               {s.status !== "idle" && (
                 <div className="mt-5 space-y-2">

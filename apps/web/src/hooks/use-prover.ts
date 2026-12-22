@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ProveMessage } from "@/workers/prove.worker";
+import type { ProveMessage, ProverBank } from "@/workers/prove.worker";
 
 export type ProverState =
   | { status: "idle" }
@@ -24,7 +24,7 @@ export function useProver() {
 
   useEffect(() => () => cancel.current?.("The page closed before the proof finished."), []);
 
-  const prove = useCallback((eml: string, salts: { to: bigint; name: bigint }, kind: "credit" | "debit" = "credit") => {
+  const prove = useCallback((eml: string, salts: { to: bigint; name: bigint }, kind: "credit" | "debit" = "credit", bank: ProverBank = "TESTBANK") => {
     cancel.current?.("A newer proof replaced this one.");
     const w = new Worker(new URL("../workers/prove.worker.ts", import.meta.url), { type: "module" });
     worker.current = w;
@@ -53,7 +53,7 @@ export function useProver() {
       };
       w.onerror = (e) => finish(e.message || "The prover crashed. Try a desktop browser.");
       w.onmessageerror = () => finish("The prover sent back a message this browser couldn't read.");
-      w.postMessage({ eml, kind, salts: { to: salts.to.toString(), name: salts.name.toString() } });
+      w.postMessage({ eml, kind, bank, salts: { to: salts.to.toString(), name: salts.name.toString() } });
     });
   }, []);
 

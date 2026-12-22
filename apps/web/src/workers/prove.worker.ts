@@ -4,7 +4,7 @@
  * flavour, which the on-chain verifier is registered for; D-028) off the main thread.
  *
  * Privacy: the email arrives by postMessage and is only ever parsed and hashed here. This
- * worker fetches exactly two static files (the compiled circuit and TestBank's public key)
+ * worker fetches exactly two static files (the compiled circuit and the bank's public key)
  * and bb.js's public proving parameters (CRS); no request carries email bytes. The e2e
  * test checks every request made while proving.
  *
@@ -15,10 +15,11 @@
  */
 import { Noir, type CompiledCircuit, type InputMap } from "@noir-lang/noir_js";
 import { Barretenberg, UltraHonkBackend } from "@aztec-foundation/bb.js";
-import { TESTBANK_CREDIT, TESTBANK_DEBIT } from "@nofakealert/bank-templates";
-import { buildCreditInputs, decodePublicOutputs, decodeReference, hexToBytes, initHasher, modulusFromKey } from "@nofakealert/prover/browser";
+import { GTBANK_CREDIT, TESTBANK_CREDIT, TESTBANK_DEBIT, type BankTemplate } from "@nofakealert/bank-templates";
+import { buildAlertInputs, decodePublicOutputs, decodeReference, hexToBytes, initHasher, modulusFromKey } from "@nofakealert/prover/browser";
 
-export type ProveRequest = { eml: string; salts: { to: string; name: string }; kind?: "credit" | "debit" };
+export type ProverBank = "TESTBANK" | "GTBANK";
+export type ProveRequest = { eml: string; salts: { to: string; name: string }; kind?: "credit" | "debit"; bank?: ProverBank };
 export type ProveMessage =
   | { type: "stage"; stage: "loading" | "parsing" | "witness" | "proving"; at: number }
   | { type: "facts"; amountKobo: string; reference: string | null; last4: string; to: string; date: string }
@@ -49,8 +50,17 @@ self.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   return networkFetch(input, init);
 };
 
-const circuits: Partial<Record<"credit" | "debit", CompiledCircuit>> = {};
-let pem: string | null = null;
+/** What each bank needs here: its circuit file, its public DKIM key and its template. */
+const SETUP: Record<ProverBank, Partial<Record<"credit" | "debit", { circuit: string; pem: string; template: BankTemplate; srsSize?: number }>>> = {
+  TESTBANK: {
+    credit: { circuit: "/circuits/testbank_credit.json", pem: "/circuits/testbank-nfa2026.pem", template: TESTBANK_CREDIT },
+    debit: { circuit: "/circuits/testbank_debit.json", pem: "/circuits/testbank-nfa2026.pem", template: TESTBANK_DEBIT },
+  },
+  // GTBank: credit alerts only, a body proof (the amount is only in the signed HTML body).
+  GTBANK: { credit: { circuit: "/circuits/gtbank_credit.json", pem: "/circuits/gtbank-mail4.pem", template: GTBANK_CREDIT, srsSize: 2 ** 20 } },
+};
+const circuits = new Map<string, CompiledCircuit>();
+const pems = new Map<string, string>();
 
 const post = (m: ProveMessage, transfer: Transferable[] = []) => (self as unknown as DedicatedWorkerGlobalScope).postMessage(m, transfer);
 
@@ -58,13 +68,18 @@ self.onmessage = async (ev: MessageEvent<ProveRequest>) => {
   try {
     post({ type: "stage", stage: "loading", at: performance.now() });
     const kind = ev.data.kind ?? "credit";
-    const circuit = (circuits[kind] ??= (await (await fetch(`/circuits/testbank_${kind}.json`)).json()) as CompiledCircuit);
-    const template = kind === "debit" ? TESTBANK_DEBIT : TESTBANK_CREDIT;
-    pem ??= await (await fetch("/circuits/testbank-nfa2026.pem")).text();
+    const bank = ev.data.bank ?? "TESTBANK";
+    const setup = SETUP[bank][kind];
+    if (!setup) throw new Error(`${bank === "GTBANK" ? "GTBank" : bank} ${kind} alerts can't be proven yet.`);
+    if (!circuits.has(setup.circuit)) circuits.set(setup.circuit, (await (await fetch(setup.circuit)).json()) as CompiledCircuit);
+    if (!pems.has(setup.pem)) pems.set(setup.pem, await (await fetch(setup.pem)).text());
+    const circuit = circuits.get(setup.circuit)!;
+    const pem = pems.get(setup.pem)!;
+    const template = setup.template;
     await initHasher();
 
     post({ type: "stage", stage: "parsing", at: performance.now() });
-    const { inputs, facts } = buildCreditInputs(ev.data.eml, template, modulusFromKey(pem), {
+    const { inputs, facts } = buildAlertInputs(ev.data.eml, template, modulusFromKey(pem), {
       to: BigInt(ev.data.salts.to),
       name: BigInt(ev.data.salts.name),
     });
@@ -84,7 +99,9 @@ self.onmessage = async (ev: MessageEvent<ProveRequest>) => {
 
     post({ type: "stage", stage: "proving", at: performance.now() });
     const threads = self.crossOriginIsolated ? Math.min(navigator.hardwareConcurrency || 4, 8) : 1;
-    const api = await Barretenberg.new({ threads });
+    // bb.js loads 2^19 CRS points by default; GTBank's body circuit (797k gates) needs 2^20, which
+    // /crs serves (scripts/fetch-crs.mjs). TestBank keeps the smaller download.
+    const api = await Barretenberg.new({ threads, ...(setup.srsSize ? { srsSize: setup.srsSize } : {}) });
     let p: Awaited<ReturnType<UltraHonkBackend["generateProof"]>>;
     try {
       p = await new UltraHonkBackend(circuit.bytecode, api).generateProof(witness, { verifierTarget: "evm" });
@@ -101,6 +118,6 @@ self.onmessage = async (ev: MessageEvent<ProveRequest>) => {
     post({ type: "done", proof: p.proof, publicInputs, outputs, witnessMs: t1 - t0, proveMs: t2 - t1, threads }, [p.proof.buffer, publicInputs.buffer]);
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
-    post({ type: "error", message: /Cannot satisfy constraint|assert/i.test(msg) ? "The circuit rejected this email: it isn't a valid, unedited TestBank alert of the expected kind." : msg });
+    post({ type: "error", message: /Cannot satisfy constraint|assert/i.test(msg) ? "The circuit rejected this email: it isn't a valid, unedited alert of the expected kind from this bank." : msg });
   }
 };

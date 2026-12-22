@@ -6,7 +6,7 @@ template plus circuit exist for it. Nothing here is assumed from a bank's reputa
 | Bank | Status | DKIM `d=` | Key | Binding | Proof | Notes |
 |---|---|---|---|---|---|---|
 | TestBank (fictional) | **Supported** (testnet) | `alerts.testbank.nfa` | RSA-2048, `s=nfa2026`, in the on-chain registry | `ToAddress` | header-only | Lets anyone run the full flow. Its private key is a public test key (D-006). |
-| GTBank | **Supported on testnet (credit alerts)**: Gate 0 passed 2026-12-22; circuit `gtbank_credit` and key registered (docs/EVIDENCE.md) | `gtbank.com` (bank-owned; `s=mail4`) | **RSA-1024** (weaker than 2048; see below) | `ToAddress` (`to` is in `h=`) | body (amount and credit/debit are only in the signed HTML body) | One real credit alert checked locally with `nfa template test`: signature verifies with the public DNS key, body hash `bh=` verifies, no `l=` tag, no duplicate headers. |
+| GTBank | **Supported on testnet (credit alerts)**: Gate 0 passed 2026-12-22; circuit `gtbank_credit` and key registered (docs/EVIDENCE.md); proves natively in Teller and in the browser on /verify (BENCHMARKS.md) | `gtbank.com` (bank-owned; `s=mail4`) | **RSA-1024** (weaker than 2048; see below) | `ToAddress` (`to` is in `h=`) | body (amount and credit/debit are only in the signed HTML body) | One real credit alert checked locally with `nfa template test`: signature verifies with the public DNS key, body hash `bh=` verifies, no `l=` tag, no duplicate headers. |
 | Opay | Not verified yet | – | – | – | – | Gate 0 header check pending (owner). |
 | Kuda | Not verified yet | – | – | – | – | |
 | Moniepoint | Not verified yet | – | – | – | – | |

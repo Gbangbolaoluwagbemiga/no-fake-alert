@@ -49,7 +49,7 @@ export function TestBankView() {
       setEml(r.eml);
       const key = pem ?? (await (await fetch("/circuits/testbank-nfa2026.pem")).text());
       if (!pem) setPem(key);
-      setDkim(await verifyDkimInBrowser(r.eml, key));
+      setDkim(await verifyDkimInBrowser(r.eml, key, "alerts.testbank.nfa"));
     } catch (e) { toast.error((e as Error).message); } finally { setSending(false); }
   };
 

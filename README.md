@@ -70,7 +70,7 @@ The pinned verifier (Nethermind's `rs-soroban-ultrahonk` at `1b40928`) checks th
 |---|---|---|
 | Proof of payment for any platform (`nfa-attest`): open an order, Teller proves the alert, `payment_verified`; one alert per order across all platforms; one open amount per merchant across platforms | Live on testnet | contract tests ×12 (incl. a real proof), [tx 198eb569](https://stellar.expert/explorer/testnet/tx/198eb5692ee81f97114be77b7190d976fb924cf0af1e8131c96badb19c6f0142) (11 s from alert to verified), e2e `platforms.spec`, `e2e:attest` |
 | Platform API: `/v1` order reads from the chain, webhooks registered with the platform's key and HMAC-signed, sponsored fees; SDK `openOrder`, `orders().isVerified`, `verifyWebhook` | Live (API on Railway) | API 8 tests (incl. SSRF guard), SDK 8 tests, e2e `platforms.spec` |
-| **Verify an alert** for traders on any platform: load the bank email, the DKIM check runs in the browser, the proof is made in the browser, and a receipt link (`/r/<id>`) is published; whoever opens it re-checks the proof against Stellar's verifier and the key registry in their own browser. The email never leaves the device | Live (testnet, TestBank in the browser; GTBank proving runs in Teller, verified with a real transfer) | API 4 tests, SDK 1 test, e2e `verify.spec` ×3 |
+| **Verify an alert** for traders on any platform: load the bank email, the DKIM check runs in the browser, the proof is made in the browser, and a receipt link (`/r/<id>`) is published; whoever opens it re-checks the proof against Stellar's verifier and the key registry in their own browser. The email never leaves the device | Live (testnet). TestBank and GTBank credit alerts prove in the browser (GTBank: 17.5 s on a laptop, measured with the real ₦639 alert locally; the browser GTBank path has no automated test, since that needs a real alert); Teller proves GTBank natively, verified with a real transfer | API 4 tests, SDK 1 test, e2e `verify.spec` ×3 |
 | Forged alert (one digit edited) is stamped FORGED and never reaches the chain | Live on testnet | e2e `testbank.spec` (T1/T3), `deal.spec` |
 | Real alert → zero-knowledge proof on the merchant's machine → `release_with_proof` → USDC to the buyer, 9–15 s on the hosted desk | Live on testnet | [tx 63727d71](https://stellar.expert/explorer/testnet/tx/63727d71f8f17c738bbac2f87dafa77c1eaa53d7bfd05e54cbb050e30d610a3b), e2e `deal.spec` |
 | The same proof made in your browser and accepted by `nfa_verifier` | Live on testnet | e2e `testbank.spec` (T20), [/testbank](https://no-fake-alert.vercel.app/testbank) |
@@ -107,7 +107,8 @@ The pinned verifier (Nethermind's `rs-soroban-ultrahonk` at `1b40928`) checks th
 |---|---|---|
 | EURC ads (Circle testnet EURC), alongside USDC | Contracts live; the desk's EURC ad **waits for testnet EURC** (no testnet DEX sells it; Circle's faucet is a web form, owner item) | contract test `a_second_asset_trades_on_its_own_ledger` |
 | Deposit from any chain: USDC burned on Ethereum or Base Sepolia arrives in the merchant's Stellar wallet (Circle CCTP V2, Stellar forwarder) | Built; the claim path is live (`POST /cctp/claim`). Not run end to end: needs a Sepolia key with test USDC (owner) | SDK 6 tests on a real Sepolia→Stellar message; live probes: a replayed message is refused (`#6908`) and a corrupted attestation too (`#6002`) |
-| Teller's Telegram and WhatsApp chat (rule-based commands; the LLM only talks) | Built and tested; **needs the owner's bot token / Meta WhatsApp credentials** to run live | Teller tests (WhatsApp: signature check, webhook, commands) |
+| Telegram: one shared bot, [@noFakeAlertBot](https://t.me/noFakeAlertBot), for every user | **Live** on the hosted API. Any wallet links from the wallet menu → *Get Telegram updates* (one-time code, D-037) and gets its deal, dispute and receipt events; a Teller links its private alerts with a signature from its scoped key | API tests (telegram, 14), Teller tests (shared bot) |
+| Teller's own-bot chat and WhatsApp (rule-based commands; the LLM only talks) | Built and tested; the free-form Claude replies need an Anthropic key, WhatsApp needs Meta credentials | Teller tests (WhatsApp: signature check, webhook, commands) |
 
 **Not done:** GTBank debit alerts and banks other than GTBank; USDT0 (Tether has no testnet deployment on Stellar); the stellar.expert verified-source badge (the contracts carry `source_repo` meta and a GitHub attestation, but stellar.expert doesn't show a validation for them yet); live runs of WhatsApp, Gmail and a CCTP burn (owner credentials).
 
@@ -210,6 +211,7 @@ Toolchain (pinned, see [docs/VERSIONS.md](docs/VERSIONS.md)):
 | Scripted testnet flows | `pnpm --filter @nofakealert/scripts e2e:testnet` (buy), `pnpm --filter @nofakealert/api e2e:sell` (sell) |
 | Check whether your bank can be supported | `pnpm --filter @nofakealert/template-kit nfa template test alert.eml --dns`. Runs locally; see [docs/ADD_A_BANK.md](docs/ADD_A_BANK.md) |
 | Your own Teller | [apps/teller](apps/teller) (folder or IMAP inbox, Telegram optional). It needs only the scoped teller key |
+| Telegram updates (judges too) | Connect a wallet on the site, open the wallet menu → *Get Telegram updates*, tap **Start** in Telegram. Deals you take on the TestBank desk then message you as they move |
 | Deploy the contracts | `scripts/deploy-testnet.sh` (uses the `nfa-deployer` identity by alias) |
 
 ## Contracts and evidence (Stellar testnet)
@@ -324,7 +326,7 @@ Anyone can check their own bank locally with `nfa template test` ([docs/ADD_A_BA
 
 **Not done yet:**
 - **More real banks.** GTBank credit alerts are done and proven with a real transfer; GTBank debit alerts and the other banks in the matrix still need a real alert checked.
-- **Telegram live run.** The chat is unit-tested; the live bot needs the owner's bot token, and its Claude replies need an Anthropic key.
+- **Telegram AI replies.** The shared bot is live with fixed commands; free-form Claude replies run only in a merchant's own-bot Teller with an Anthropic key, and haven't been run live.
 - **USDT0:** Tether has no testnet deployment on Stellar, so it isn't offered (we don't fake one).
 - **stellar.expert verified-source badge:** not shown yet. The wasm the contracts run is attested by GitHub ([run](https://github.com/Gbangbolaoluwagbemiga/no-fake-alert/actions/runs/50071756674)) and reproducible (`scripts/verify-wasm.sh`), but stellar.expert hasn't picked up a validation for these contracts.
 - **Live runs needing owner credentials:** WhatsApp (Meta Cloud API), Gmail (OAuth client), a CCTP burn (a Sepolia key with test USDC), and testnet EURC for the desk's EURC ad (Circle faucet).

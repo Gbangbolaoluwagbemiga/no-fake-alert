@@ -2,22 +2,22 @@
 
 > Honest status only. Nothing is "done" unless it runs and has a test. See CLAUDE.md §11–12.
 
-## Self-check score (interim, 2026-12-16; final pass before submission)
+## Self-check score (pre-freeze pass, 2026-12-22; final pass before submission)
 | Criterion | Score | Evidence / what's missing |
 |---|---|---|
-| Working product (30) | 7/10 | Fresh clone → `docker compose up` → buy, fund and TestBank specs pass locally. Production passes all 20 browser tests on testnet (buy, sell, disputes, passkeys, onboarding, receipt, PWA, agents; 2026-12-17). **Missing: the real-bank proof (Gate 0).** |
-| Innovation (25) | 8/10 | zero-knowledge proofs of DKIM-signed bank emails verified on Soroban (UltraKeccakZK, D-028; the upstream ZK verifier code is unaudited); both-proofs incentive design; Teller auto-release; the proof as a building block (second contract `nfa_match_fund`, checkout widget, SDK, MCP) |
-| Market fit (25) | 5/10 | Mobile-first passkey flow, both directions, the CBN indicative rate. Pidgin UI (awaiting the owner's review), PWA with push, merchant onboarding wizard. **Missing: any real bank template, real merchant feedback (owner-led).** |
-| Code quality (20) | 8/10 | CI green; 47/47 threat rows tested; property tests (2,000-case run); Scout + audits triaged; a README per package. Reproducible CI-built contracts (local rebuild = on-chain hashes, v0.4.2); 2-of-3 multisig admin live. GitHub build-provenance attestations verify against the on-chain wasm of all six contracts (nfa-attest from v0.5.0). **Missing: the stellar.expert verified-source badge (not shown yet).** |
+| Working product (30) | 8/10 | Fresh clone → `docker compose up` → buy, fund and TestBank specs pass locally. Production browser suite passes on testnet (buy, sell, disputes, passkeys, onboarding, receipt, PWA, agents). **Real bank, twice:** a real GTBank transfer verified on `nfa_attest` (Run A) and a real GTBank transfer released escrowed USDC through Teller in 19 s (Run B, deal 30), txs in `docs/EVIDENCE.md`. Missing: a second real bank; Didit live keys (owner). |
+| Innovation (25) | 8/10 | Zero-knowledge proofs of DKIM-signed bank emails verified on Soroban (UltraKeccakZK, D-028; the upstream verifier code is unaudited); both-proofs incentive design; Teller auto-release; the proof as a building block (`nfa_attest` for any P2P platform, `nfa_match_fund`, checkout widget, SDK, MCP). |
+| Market fit (25) | 6/10 | Mobile-first passkey flow, both directions, the CBN indicative rate, Pidgin UI, PWA with push, one shared Telegram bot any user links from the wallet menu. One real bank (GTBank credit) of the nine targeted. **Missing: real merchant feedback (owner-led); the owner's review of the Pidgin strings.** |
+| Code quality (20) | 8/10 | CI green; every threat row tested (`docs/THREAT_MODEL.md`); property tests (2,000-case run); Scout + audits triaged; a README per package. Reproducible CI-built contracts with GitHub build-provenance attestations matching the on-chain wasm of all six contracts; each wasm submitted to StellarExpert contract validation (accepted, HTTP 200). **Missing: the badge itself is not shown on stellar.expert yet.** |
 
 ## Phases
 | # | Phase | Status | How to verify | Tests | Gaps |
 |---|---|---|---|---|---|
-| 0 | Gate 0: bank email check | **blocked on owner** | `docs/research/gate0-bank-check.md`; or run `nfa template test` on a real alert ([docs/ADD_A_BANK.md](docs/ADD_A_BANK.md)) | n/a | Owner must check real GTBank/Opay headers |
+| 0 | Gate 0: bank email check | done (GTBank) | `docs/BANKS.md`; `nfa template test` on a real alert ([docs/ADD_A_BANK.md](docs/ADD_A_BANK.md)) | template kit tests | Opay and the other banks: owner to check their alerts |
 | 1 | Repo scaffold | done | `.github/workflows/ci.yml`; `docs/VERSIONS.md` | CI: fmt, clippy, contract, circuit and TS tests; web lint and build; e2e on main | – |
-| 2 | Gate 1 spike | done | tx [`91fce226…2500`](https://stellar.expert/explorer/testnet/tx/91fce226a713ac61bda6a5ab0ba913cbf909830f0c259c43ed370a2522332500) (`docs/EVIDENCE.md`) | verifier tests incl. real proof + budget | Real-bank proof waits on Gate 0 |
+| 2 | Gate 1 spike | done | tx [`91fce226…2500`](https://stellar.expert/explorer/testnet/tx/91fce226a713ac61bda6a5ab0ba913cbf909830f0c259c43ed370a2522332500) (`docs/EVIDENCE.md`) | verifier tests incl. real proof + budget | – (real-bank proofs: Runs A and B, `docs/EVIDENCE.md`) |
 | 3 | Contracts core | done | `cd contracts && cargo test --workspace` | 108 (escrow 56, arbitration 13, attest 12, registry 8, verifier 10, match fund 9) | – (2-of-3 multisig admin live since release v4, D-029) |
-| 4 | Circuits complete | done (TestBank) | `cd circuits && nargo test --workspace`; prover tests run both circuits | 37 circuit + 14 prover tests (credit, debit, T27 selection) | Real bank template (Gate 0) |
+| 4 | Circuits complete | done (TestBank + GTBank credit) | `cd circuits && nargo test --workspace`; prover tests | circuit + prover tests (credit, debit, T27 selection, GTBank body proof) | GTBank debit; more banks |
 | 5 | Provers + benchmarks | done | `docs/BENCHMARKS.md`; `/testbank` proves in the browser | prover 14; e2e T20 | – (peak browser memory measured, BENCHMARKS) |
 | 6 | Web happy path | done | https://no-fake-alert.vercel.app | 20 Playwright tests on testnet, all passing against production (2026-12-17) | – |
 | 7 | Teller agent | done | `apps/teller` (folder + IMAP, heartbeat, auto-flag, anomalies, Telegram) | Teller 40 + 4 IMAP (real mail server) | Telegram, WhatsApp and Gmail API built and tested; not run live (owner credentials) |

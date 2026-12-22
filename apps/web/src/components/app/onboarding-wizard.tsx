@@ -56,7 +56,7 @@ export function OnboardingWizard({ profile, save }: { profile: MerchantProfile; 
       if (!push(precheck(eml, profile))) return;
       at("signed");
       const pem = await (await fetch("/circuits/testbank-nfa2026.pem")).text();
-      const sig = await verifyDkimInBrowser(eml, pem);
+      const sig = await verifyDkimInBrowser(eml, pem, "alerts.testbank.nfa");
       if (!push([{ id: "signed", ok: sig.ok, label: "Bank signature intact", detail: sig.reason }])) return;
 
       at("proof");

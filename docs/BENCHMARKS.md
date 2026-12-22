@@ -22,6 +22,7 @@ The "non-ZK" column is the previous toolchain (bb 0.87.0, nargo 1.0.0-beta.9, D-
 | bb.js 6.1 (WebAssembly) in Node, 8 threads | 2.4 s | 8.4 s | `proveWasm` (fallback path for Teller) |
 | bb.js 6.1 in a browser Web Worker, 8 threads, cross-origin isolated | **15.1 s** first proof (includes downloading the circuit, wasm and proving parameters); **6.0 s** the next | 13.8 s (first) | headless Chromium on the owner's Mac against https://no-fake-alert.vercel.app/testbank, click "Generate proof" to "Public outputs" |
 | Native `bb prove`, `gtbank_credit` (a real GTBank alert, 2026-12-22) | 7.2 s; witness ~3 s; peak RSS 1.4 GB. The first run on a machine took 102 s, downloading the larger proving parameters | – | `scripts/prove-alert.ts --template gtbank_credit` |
+| bb.js 6.1 in a browser Web Worker, `gtbank_credit` (the real ₦639 GTBank alert, 2026-12-22) | **17.5 s** from "Make the proof" to "Proof ready" (proving 14.1 s, 8 threads); needs 2^20 proving-parameter points (a 32 MiB download, cached after the first proof) | – | headless Chromium (Apple M1 Pro, 8 cores) on a local `next dev` build of /verify, loading the alert under "Use my email". A phone will be slower and needs more free memory than for TestBank |
 | Proof size | 9,536 bytes (`gtbank_credit`: 10,304) | 14,592 bytes | |
 | Verification key | 1,888 bytes | 1,760 bytes | |
 
