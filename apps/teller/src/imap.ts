@@ -12,8 +12,10 @@ import { ImapFlow } from "imapflow";
  * Either way the email stays on this machine and only the proof leaves it. imapflow's logger
  * is off, so no message content reaches the logs.
  *
- * Each matching unseen message is handed to `submit` once, then marked \Seen so a restart
- * doesn't resubmit it (Teller and the chain would reject a resubmission anyway, T7).
+ * Teller looks at every matching message from the last day, read or not: a merchant who opens
+ * the alert on their phone before Teller polls must not lose the auto-release. Each message is
+ * handed to `submit` once per run (and marked \Seen). After a restart the day's alerts are seen
+ * again; they match no open order any more, and the chain refuses a reused alert anyway (T7).
  */
 export interface ImapConfig {
   host: string;
@@ -37,6 +39,9 @@ export interface ImapWatcher {
 }
 
 type Log = (msg: string, data?: Record<string, unknown>) => void;
+
+/** IMAP SINCE has day granularity; a day back covers alerts that arrived just before midnight. */
+const LOOKBACK_MS = 24 * 60 * 60_000;
 
 export async function watchImap(cfg: ImapConfig, submit: (eml: string, id: string) => void, log: Log = () => {}): Promise<ImapWatcher> {
   if (cfg.from.length === 0) throw new Error("IMAP_FROM is required: Teller only fetches the bank's alerts, never all mail.");
@@ -82,7 +87,8 @@ export async function watchImap(cfg: ImapConfig, submit: (eml: string, id: strin
   const fetchNew = async (): Promise<number> => {
     const c = client;
     if (!c || !c.usable) return 0;
-    const query = cfg.from.length === 1 ? { seen: false, from: cfg.from[0]! } : { seen: false, or: cfg.from.map((f) => ({ from: f })) };
+    const since = new Date(Date.now() - LOOKBACK_MS);
+    const query = cfg.from.length === 1 ? { since, from: cfg.from[0]! } : { since, or: cfg.from.map((f) => ({ from: f })) };
     const uids = (await c.search(query, { uid: true })) || [];
     let n = 0;
     for (const uid of uids) {

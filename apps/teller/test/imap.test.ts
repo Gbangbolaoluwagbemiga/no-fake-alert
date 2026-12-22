@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createTransport } from "nodemailer";
+import { ImapFlow } from "imapflow";
 import { TESTBANK_CREDIT } from "@nofakealert/bank-templates";
 import { initHasher } from "@nofakealert/prover";
 import { loadOrCreateKey, signCreditAlert } from "@nofakealert/testbank";
@@ -65,8 +66,26 @@ describe.skipIf(!HOST)("IMAP inbox source (GreenMail)", () => {
     expect(releases).toEqual([3n]);
   });
 
-  it("marks the alert seen, so it is never submitted twice", async () => {
+  it("never submits the same alert twice", async () => {
     expect(await watcher.check()).toBe(0);
     expect(got).toHaveLength(1);
+  });
+
+  it("still picks up an alert the merchant already opened on their phone", async () => {
+    const second = signCreditAlert({ to: INBOX, amountKobo: 5_020_000n, last4: "3456", senderName: "TEST BUYER", narration: "NFA-OPENED" }, loadOrCreateKey());
+    const smtp = createTransport({ host: HOST, port: 3025, secure: false, ignoreTLS: true });
+    await smtp.sendMail({ envelope: { from: "alerts@testbank.nfa", to: INBOX }, raw: second });
+    const phone = new ImapFlow({ host: HOST!, port: 3143, secure: false, auth: { user: INBOX, pass: "app-password" }, logger: false });
+    await phone.connect();
+    await phone.mailboxOpen("INBOX");
+    for (let i = 0; i < 20; i++) {
+      const uids = (await phone.search({ seen: false, from: "alerts@testbank.nfa" }, { uid: true })) || [];
+      if (uids.length) { await phone.messageFlagsAdd(uids.map(String).join(","), ["\\Seen"], { uid: true }); break; }
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    await phone.logout();
+    for (let i = 0; i < 20 && got.length < 2; i++) { await watcher.check(); await new Promise((r) => setTimeout(r, 250)); }
+    expect(got).toHaveLength(2);
+    expect(got[1]).toContain("NFA-OPENED");
   });
 });
