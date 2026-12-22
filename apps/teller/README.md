@@ -49,6 +49,7 @@ No LLM is anywhere on this path, and email text is never an instruction (T21,
 | IMAP (`src/imap.ts`) | `IMAP_HOST`, `IMAP_USER`, `IMAP_PASS` (app password), `IMAP_FROM` | IMAP can't be scoped, so prefer a mailbox that only receives forwarded bank alerts. Teller searches only for `IMAP_FROM` senders. Tested against a real IMAP server in CI (GreenMail): DKIM survives delivery and fetch. |
 | Forwarding rule | a forwarding rule into either of the above | DKIM signs the original `To:`, so forwarding keeps it; check per bank. |
 | Gmail API (`src/gmail.ts`) | `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `GMAIL_FROM` | The narrowest option: the `gmail.readonly` scope can't send, delete or change mail, the query is fixed to `from:(<bank>) newer_than:2d`, and the merchant can revoke access in their Google account. Messages are fetched raw so DKIM still verifies. Tested with a mocked API (3 tests); not run against a live Google account here. |
+| Telegram upload, opt-in (`src/telegram-eml.ts`) | `TELEGRAM_ACCEPT_EML=true` plus the Telegram settings | **Off by default.** The merchant forwards the alert to the bot as an `.eml` file (Gmail: ⋮ → Download message). The email passes through Telegram's servers on the way, which no other source does; proving still happens on this machine, and the email is handed straight to the pipeline, never written to disk or logged. Only the merchant's own chat is accepted; a screenshot gets a reply explaining why it can't be proven. 6 tests. |
 
 ## Chat (optional)
 

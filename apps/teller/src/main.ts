@@ -56,6 +56,8 @@ const Env = z.object({
   /** Optional Telegram: the bot token and the merchant's own chat id (the only chat allowed merchant commands). */
   TELEGRAM_BOT_TOKEN: z.string().optional(),
   TELEGRAM_CHAT_ID: z.string().optional(),
+  /** Opt-in: the email passes through Telegram's servers. Off unless exactly "true". */
+  TELEGRAM_ACCEPT_EML: z.string().default("false").transform((v) => v === "true"),
   // WhatsApp Cloud API (Meta). All five, or none.
   WHATSAPP_TOKEN: z.string().optional(),
   WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
@@ -152,6 +154,7 @@ if (env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID) {
     teller,
     log,
     assistant: llm,
+    acceptEml: env.TELEGRAM_ACCEPT_EML,
     cfg: { merchantChatId: env.TELEGRAM_CHAT_ID, dashboardUrl: env.DASHBOARD_URL, explorerTx: (h) => txUrl(TESTNET, h) },
     read: readModel,
   });

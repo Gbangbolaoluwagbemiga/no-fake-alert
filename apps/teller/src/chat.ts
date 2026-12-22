@@ -41,6 +41,7 @@ const HELP = [
   "/status - Teller health: alerts, proofs, heartbeat",
   "/earnings - reputation and volume",
   "/pause, /resume, /approve <id> - opens your dashboard to sign with your passkey",
+  "Send an alert: forward the bank's .eml file (opt-in: TELEGRAM_ACCEPT_EML). Screenshots can't be proven.",
   "Or just ask a question.",
 ].join("\n");
 

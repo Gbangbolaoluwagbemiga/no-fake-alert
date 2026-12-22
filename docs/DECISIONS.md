@@ -247,3 +247,10 @@ Every non-obvious choice, with the date, the options considered and why. Newest 
 - **Funding.** The API tops up every account it pays from (desk, Teller, arbiter, fund, relayer channels, demo platforms) every 5 minutes on testnet: a fresh friendbot account (10,000 XLM) merged into any that falls below 4,000 XLM. Only the fresh account signs the merge.
 - **Relayer cap (T22).** 2 XLM stays the cap everywhere except testnet, where it's 1,500 XLM while rent is like this. Testnet XLM is free, and the per-IP, per-account and per-deal limits still bound spend.
 - **Not changed:** the contracts. Their 120-day TTL extension (`TTL_EXTEND`) is a large part of the rent; lowering it would cut testnet cost but means redeploying and re-attesting every contract days before the freeze. Recorded for mainnet planning (docs/MAINNET.md).
+
+## D-036 Alerts forwarded to the Telegram bot, opt-in (2026-12-22)
+- **Context:** merchants asked how to verify a payment "on Telegram". Screenshots can't be proven (T1), but the signed `.eml` can.
+- **Options:** (a) accept `.eml` uploads by default; (b) accept them only when the merchant turns it on; (c) don't offer it.
+- **Choice:** (b). Uploading means the email passes through Telegram's servers, which breaks "the email never leaves your machine" (T20) for merchants who use it. Off unless `TELEGRAM_ACCEPT_EML=true`; when off, the bot explains the trade-off. Only the merchant's chat is accepted; proving stays local; the email is not written to disk or logged. Screenshots and photos get a reply saying why they can't be proven.
+- **Tests:** `apps/teller/test/telegram-eml.test.ts` (6).
+
