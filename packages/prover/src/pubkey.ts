@@ -33,3 +33,12 @@ export function keyHash(modulus: bigint): bigint {
 }
 
 export { hex };
+
+/**
+ * The alert's nullifier exactly as the circuit outputs it: a Poseidon hash of the DKIM
+ * signature limbs (CLAUDE.md 4.1 hardening #8). Lets Teller ask the verifier whether an
+ * email was already used before spending time proving it.
+ */
+export function nullifierFromSignatureLimbs(signature: Array<string | bigint>): bigint {
+  return hashFields(TAG.NULLIFIER, signature.map((l) => BigInt(l)));
+}

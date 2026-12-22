@@ -120,4 +120,24 @@ describe("Teller pipeline", () => {
       expect(releases).toEqual([7n]);
     });
   });
+
+  it("T7: an alert whose nullifier is already spent on-chain is answered 'already used', with no proof and no release", async () => {
+    const { chain, releases } = chainWith({ "5019000": { id: 4n, reference: "NFA-KKMMZG" } });
+    const asked: string[] = [];
+    chain.nullifierUsed = async (n) => { asked.push(n); return true; };
+    const before = (prover.prove as ReturnType<typeof vi.fn>).mock.calls.length;
+    const r = await processAlert(alert(), cfg, chain, prover);
+    expect(r.outcome).toBe("rejected");
+    expect(r.steps.at(-1)).toMatchObject({ reason: expect.stringMatching(/^already used/) });
+    expect(asked[0]).toMatch(/^[0-9a-f]{64}$/);
+    expect(releases).toEqual([]);
+    expect((prover.prove as ReturnType<typeof vi.fn>).mock.calls.length).toBe(before);
+  });
+
+  it("an unspent nullifier changes nothing", async () => {
+    const { chain, releases } = chainWith({ "5019000": { id: 4n, reference: "NFA-KKMMZG" } });
+    chain.nullifierUsed = async () => false;
+    expect((await processAlert(alert(), cfg, chain, prover)).outcome).toBe("released");
+    expect(releases).toEqual([4n]);
+  });
 });

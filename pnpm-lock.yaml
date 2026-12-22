@@ -47,6 +47,9 @@ importers:
       '@stellar/stellar-sdk':
         specifier: ^17.5.0
         version: 17.5.0
+      grammy:
+        specifier: ^1.48.0
+        version: 1.48.0
       hono:
         specifier: ^5.0.3
         version: 5.0.3

@@ -16,3 +16,4 @@ export * from "./attest";
 export * from "./cctp";
 export * from "./receipt";
 export * from "./feebump";
+export * from "./teller-message";

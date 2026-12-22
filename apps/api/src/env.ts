@@ -38,6 +38,9 @@ const Env = z.object({
   DIDIT_CALLBACK_URL: z.string().url().optional(),
   /** This API's public base URL, for the demo platforms' webhooks. On Railway it defaults to the service domain. */
   PUBLIC_URL: z.string().url().optional(),
+  /** The shared Telegram bot (telegram.ts). Unset: no bot, /telegram answers 503. */
+  TELEGRAM_BOT_TOKEN: z.string().regex(/^\d+:[A-Za-z0-9_-]{30,}$/, "TELEGRAM_BOT_TOKEN must be a BotFather token").optional(),
+  WEB_URL: z.string().url().default("https://no-fake-alert.vercel.app"),
   /**
    * "1" lets webhooks use http and private addresses: only for a local run (docker compose).
    * Never on a public server, where it would let anyone make this server call its own network.

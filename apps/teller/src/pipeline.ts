@@ -1,6 +1,6 @@
 import type { CompiledCircuit, InputMap } from "@noir-lang/noir_js";
 import { compareNames, koboToNaira, nairaToKobo, type BankTemplate, type NameMatch } from "@nofakealert/bank-templates";
-import { buildAlertInputs, dkimSignatures, modulusFromKey, parseMessage, pickBankSignature } from "@nofakealert/prover";
+import { buildAlertInputs, dkimSignatures, modulusFromKey, nullifierFromSignatureLimbs, parseMessage, pickBankSignature } from "@nofakealert/prover";
 import { checkDkim } from "./dkim-check";
 
 /**
@@ -78,7 +78,15 @@ export interface TellerChain {
    */
   openOrderForAmount?(nairaKobo: bigint): Promise<OpenOrder | null>;
   submitOrderProof?(platform: string, orderId: string, circuitId: string, proof: Uint8Array, publicInputs: Uint8Array): Promise<string>;
+  /**
+   * Whether this alert's nullifier is already spent on-chain (optional). The chain refuses a
+   * reused alert anyway (T7); asking first gives the merchant a clear answer and skips proving.
+   */
+  nullifierUsed?(nullifierHex: string): Promise<boolean>;
 }
+
+/** The reason text for an alert whose nullifier is already spent; chat.ts words it as information, not fraud. */
+export const ALREADY_USED = "already used: this exact bank alert already proved a payment on-chain. Each email works once (T7), so nothing new happened.";
 
 const naira = (kobo: bigint) => `₦${koboToNaira(kobo < 0n ? -kobo : kobo)}`;
 
@@ -151,6 +159,11 @@ export async function processAlert(
   }
   const { facts, inputs } = built;
   const signature = pickBankSignature(dkimSignatures(parseMessage(eml)), cfg.template).tags.get("b")?.replace(/\s+/g, "") ?? "";
+  const nullifier = nullifierFromSignatureLimbs((inputs as unknown as { signature: string[] }).signature).toString(16).padStart(64, "0");
+  if (chain.nullifierUsed && (await chain.nullifierUsed(nullifier).catch(() => false))) {
+    push({ step: "rejected", at: Date.now(), reason: ALREADY_USED });
+    return done("rejected");
+  }
   if (cfg.seen?.has(signature)) {
     push({ step: "rejected", at: Date.now(), reason: "duplicate: this exact alert already released a deal. Each bank email can be used once (T7)." });
     return done("rejected");

@@ -51,7 +51,7 @@ export function oneAtATime(attempts = 3, waitMs = 2000) {
 export function rpcChain(net: NfaNetwork, merchant: string, tellerSecret: string, attestRecipient?: AttestRecipient): TellerChain & { heartbeat(adId: number): Promise<string>; flagNotReceived(dealId: bigint): Promise<string>; tellerAddress: string } {
   const kp = Keypair.fromSecret(tellerSecret);
   const signer = basicNodeSigner(kp, net.networkPassphrase);
-  const { escrow, attest } = clients(net, { publicKey: kp.publicKey(), ...signer });
+  const { escrow, attest, verifier } = clients(net, { publicKey: kp.publicKey(), ...signer });
   const read = reader(net);
   const send = oneAtATime();
   /**
@@ -74,6 +74,9 @@ export function rpcChain(net: NfaNetwork, merchant: string, tellerSecret: string
       const d = await read.deal(id);
       if (d.state > 2) return null;
       return { id: d.id, state: d.state, nairaKobo: d.naira_kobo, reference: decodeReference(d.reference), createdAt: d.created_at, payer: d.payer, payBy: d.pay_by };
+    },
+    async nullifierUsed(nullifierHex: string) {
+      return (await verifier.is_nullifier_used({ nullifier: Buffer.from(nullifierHex, "hex") })).result === true;
     },
     async dealByReference(reference: string): Promise<OpenDeal | null> {
       const d = (await read.recentDeals(100)).find((x) => x.recipient_owner === merchant && decodeReference(x.reference) === reference);

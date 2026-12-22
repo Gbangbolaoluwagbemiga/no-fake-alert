@@ -23,6 +23,9 @@ import { watchInbox } from "./inbox";
 import { watchImap } from "./imap";
 import { watchGmail } from "./gmail";
 import { startTelegram } from "./telegram";
+import { sharedBot } from "./shared-bot";
+import { jobNotification } from "./chat";
+import { Keypair } from "@stellar/stellar-sdk";
 import { startWhatsApp } from "./whatsapp";
 import { claudeAssistant } from "./assistant";
 import { parseAdIds } from "./ad-ids";
@@ -56,6 +59,8 @@ const Env = z.object({
   /** Optional Telegram: the bot token and the merchant's own chat id (the only chat allowed merchant commands). */
   TELEGRAM_BOT_TOKEN: z.string().optional(),
   TELEGRAM_CHAT_ID: z.string().optional(),
+  /** Shared-bot mode: NFA's API (its shared Telegram bot) instead of a bot of your own. Needs AD_IDS. */
+  NFA_API_URL: z.string().url().optional(),
   /** Opt-in: the email passes through Telegram's servers. Off unless exactly "true". */
   TELEGRAM_ACCEPT_EML: z.string().default("false").transform((v) => v === "true"),
   // WhatsApp Cloud API (Meta). All five, or none.
@@ -159,6 +164,21 @@ if (env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID) {
     read: readModel,
   });
 }
+// Shared-bot mode: no bot of our own. Teller's own alerts (held, rejected, failed, verified
+// orders) go to the merchant's private chat through the API, signed with the Teller key.
+// Releases aren't sent from here: the shared bot announces them from the chain itself.
+const shared = !env.TELEGRAM_BOT_TOKEN && env.NFA_API_URL && env.AD_IDS.length > 0
+  ? sharedBot({ apiUrl: env.NFA_API_URL, merchant: env.MERCHANT_ADDRESS, adId: env.AD_IDS[0]!, key: Keypair.fromSecret(env.TELLER_SECRET) })
+  : null;
+if (shared) {
+  teller.on("done", (_id: string, job) => {
+    if (job.outcome === "released") return;
+    shared.notify(jobNotification(job, (h) => txUrl(TESTNET, h))).catch((e) => log("shared bot notify failed", { error: String(e).slice(0, 200) }));
+  });
+  shared.link()
+    .then((url) => log("open this once to make it your private Telegram chat (one use, 10 min; GET /telegram-link for a new one)", { url }))
+    .catch((e) => log("shared bot link failed", { error: String(e).slice(0, 200) }));
+}
 const whatsapp = env.WHATSAPP_TOKEN && env.WHATSAPP_PHONE_NUMBER_ID && env.WHATSAPP_MERCHANT_NUMBER && env.WHATSAPP_VERIFY_TOKEN && env.WHATSAPP_APP_SECRET
   ? startWhatsApp({
     cfg: { token: env.WHATSAPP_TOKEN, phoneNumberId: env.WHATSAPP_PHONE_NUMBER_ID, merchantNumber: env.WHATSAPP_MERCHANT_NUMBER, verifyToken: env.WHATSAPP_VERIFY_TOKEN, appSecret: env.WHATSAPP_APP_SECRET },
@@ -173,6 +193,10 @@ const whatsapp = env.WHATSAPP_TOKEN && env.WHATSAPP_PHONE_NUMBER_ID && env.WHATS
 createServer((req, res) => {
   if (whatsapp && req.url?.startsWith("/whatsapp")) {
     void whatsapp.handle(req, res);
+  } else if (req.url === "/telegram-link" && shared && /^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(req.socket.remoteAddress ?? "")) {
+    // Local only: a fresh private-chat link for the merchant on this machine.
+    shared.link().then((url) => { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify({ url })); },
+      (e) => { res.writeHead(502, { "content-type": "application/json" }); res.end(JSON.stringify({ error: String(e) })); });
   } else if (req.url === "/healthz") {
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify({ ok: true, teller: chain.tellerAddress, merchant: env.MERCHANT_ADDRESS, metrics: teller.metrics }));

@@ -23,6 +23,7 @@ import type { PlatformService } from "./platforms";
 import { originStats } from "./origin";
 import { receipts } from "./receipts";
 import { UNIT, type StellarOps } from "./stellar";
+import { telegramRoutes, type TelegramService } from "./telegram";
 
 /** Re-exported: the API's forged-alert button and the TestBank CLI share one definition (T3). */
 export { tamperAmount };
@@ -53,9 +54,11 @@ export interface Deps {
   platforms?: PlatformService;
   /** Two fictional demo platforms (/demo/platforms). */
   demoPlatforms?: { routes(): Hono; state: { ready: boolean; webhooks: boolean }; keys: Record<"a" | "b", { publicKey(): string }> };
+  /** The shared Telegram bot (telegram.ts); `bot()` is its username once it is up. */
+  telegram?: { service: TelegramService; bot(): string | null };
 }
 
-export function buildApp({ net, desk, sell, rate, push, fund, kyc, diditWebhookSecret, store, ops, corsOrigins, faucetUsdc, relayer, indexer, platforms, demoPlatforms }: Deps) {
+export function buildApp({ net, desk, sell, rate, push, fund, kyc, diditWebhookSecret, store, ops, corsOrigins, faucetUsdc, relayer, indexer, platforms, demoPlatforms, telegram }: Deps) {
   const app = new Hono();
   const read = reader(net);
   const bankKey = loadOrCreateKey();
@@ -422,6 +425,7 @@ export function buildApp({ net, desk, sell, rate, push, fund, kyc, diditWebhookS
   app.route("/receipts", receipts({ net, store, ip }));
   if (platforms) app.route("/v1", platforms.routes());
   if (demoPlatforms) app.route("/demo/platforms", demoPlatforms.routes());
+  if (telegram) app.route("/telegram", telegramRoutes(telegram.service, telegram.bot, limiter(30, 60 * 60_000), ip));
 
   return app;
 }

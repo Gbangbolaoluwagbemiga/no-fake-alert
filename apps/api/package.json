@@ -21,6 +21,7 @@
     "@nofakealert/testbank": "workspace:*",
     "@noir-lang/noir_js": "1.0.0",
     "@stellar/stellar-sdk": "^17.5.0",
+    "grammy": "^1.48.0",
     "hono": "^5.0.3",
     "postgres": "^4.3.0",
     "tsx": "^4.23.16",

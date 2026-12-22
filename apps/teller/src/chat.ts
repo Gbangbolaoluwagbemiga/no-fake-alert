@@ -67,6 +67,7 @@ export function jobNotification(job: Job, explorerTx: (h: string) => string): st
     case "verified":
       return `✅ Payment proven for ${order ?? "a platform order"}. The platform can release now.\n${job.tx ? explorerTx(job.tx) : ""}`.trim();
     case "rejected":
+      if (reason.startsWith("already used")) return `ℹ️ ${subject === "this alert (no matching deal or order)" ? "This alert" : subject} was already used to prove a payment on-chain. Each bank email works once, so nothing new happened.`;
       return `🚫 Alert rejected for ${subject}: ${reason}\nNothing was released. If someone sent you this alert, it is not genuine.`;
     case "held":
       return `⏸ Alert held for your review (${subject}): ${reason}\nOpen your dashboard to decide.`;

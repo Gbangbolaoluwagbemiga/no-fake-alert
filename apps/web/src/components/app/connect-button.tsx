@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Fingerprint, Loader2, LogOut, Copy, ExternalLink, Wallet } from "lucide-react";
+import { Fingerprint, Loader2, LogOut, Copy, ExternalLink, Send, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { accountUrl, shortAddress } from "@nofakealert/sdk";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,24 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useWallet } from "@/lib/wallet";
 import { NET } from "@/lib/config";
+import { api } from "@/lib/api";
+
+/**
+ * Opens the shared bot with a one-time link for this address. The tab is opened before the
+ * request so popup blockers allow it; if one blocks it anyway, the toast carries the link.
+ */
+async function openTelegram(address: string) {
+  const tab = window.open("", "_blank");
+  try {
+    const { url } = await api.telegramLink(address);
+    if (tab) tab.location.href = url;
+    else toast("Open Telegram to finish", { action: { label: "Open", onClick: () => window.open(url, "_blank") } });
+    toast.success("Tap Start in Telegram. This chat will get your deal updates.", { description: "Only public on-chain facts: amounts, states and links. Never bank details." });
+  } catch (e) {
+    tab?.close();
+    toast.error((e as Error).message);
+  }
+}
 
 export function ConnectButton({ size = "sm" }: { size?: "sm" | "default" | "lg" }) {
   const w = useWallet();
@@ -36,6 +54,9 @@ export function ConnectButton({ size = "sm" }: { size?: "sm" | "default" | "lg" 
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
             <a href={accountUrl(NET, w.address)} target="_blank" rel="noreferrer"><ExternalLink /> View on stellar.expert</a>
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => void openTelegram(w.address!)} data-testid="telegram-link">
+            <Send /> Get Telegram updates
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onClick={() => w.disconnect()}>

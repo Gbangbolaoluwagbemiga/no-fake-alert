@@ -254,3 +254,10 @@ Every non-obvious choice, with the date, the options considered and why. Newest 
 - **Choice:** (b). Uploading means the email passes through Telegram's servers, which breaks "the email never leaves your machine" (T20) for merchants who use it. Off unless `TELEGRAM_ACCEPT_EML=true`; when off, the bot explains the trade-off. Only the merchant's chat is accepted; proving stays local; the email is not written to disk or logged. Screenshots and photos get a reply saying why they can't be proven.
 - **Tests:** `apps/teller/test/telegram-eml.test.ts` (6).
 
+## D-037 One shared Telegram bot for everyone, run by the API (2026-12-22)
+- **Context:** Teller's bot served exactly one merchant (one chat id in its env) and only while that merchant's machine ran. Buyers, other merchants, arbiters and platforms had no way to get updates.
+- **Choice:** the API runs one bot (long polling, one instance). A chat follows Stellar addresses through one-time 10-minute codes; the indexer's on-chain events decide who hears what (locker, payer, assigned arbiter, platform). Teller moves to "shared-bot mode": it signs its own alerts with the scoped `teller_signer` key and the API checks that key against the ad on-chain before delivering to the merchant's private chat.
+- **Why public links need no wallet signature:** a public link only ever carries facts that are already public on-chain (amounts, states, references, links); following an address reveals nothing stellar.expert doesn't. Passkey smart accounts can't sign a plain message without extra on-chain machinery, so asking for one would add friction and no privacy. Anything from a bank email (Teller's held or failed alerts) goes only to a chat the Teller key vouched for.
+- **The `.eml` upload (D-036) stays in own-bot mode only:** through the shared bot the email would pass through NFA's server.
+- **Tests:** API `test/telegram.test.ts` (14), Teller `test/shared-bot.test.ts` (2).
+

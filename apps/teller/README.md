@@ -51,6 +51,22 @@ No LLM is anywhere on this path, and email text is never an instruction (T21,
 | Gmail API (`src/gmail.ts`) | `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `GMAIL_FROM` | The narrowest option: the `gmail.readonly` scope can't send, delete or change mail, the query is fixed to `from:(<bank>) newer_than:2d`, and the merchant can revoke access in their Google account. Messages are fetched raw so DKIM still verifies. Tested with a mocked API (3 tests); not run against a live Google account here. |
 | Telegram upload, opt-in (`src/telegram-eml.ts`) | `TELEGRAM_ACCEPT_EML=true` plus the Telegram settings | **Off by default.** The merchant forwards the alert to the bot as an `.eml` file (Gmail: ⋮ → Download message). The email passes through Telegram's servers on the way, which no other source does; proving still happens on this machine, and the email is handed straight to the pipeline, never written to disk or logged. Only the merchant's own chat is accepted; a screenshot gets a reply explaining why it can't be proven. 6 tests. |
 
+## Telegram: the shared bot (recommended) or your own
+
+**Shared bot (`NFA_API_URL`, needs `AD_IDS`; no bot token).** NFA's API runs one Telegram bot for
+everyone (`apps/api/src/telegram.ts`). Deal updates come from the chain, so they arrive even when
+this machine is off. Teller adds only its own alerts (held, rejected or failed alerts, proven
+platform orders), sent to your **private** chat and signed with the scoped Teller key; the API
+checks the signature against your ad's `teller_signer` on-chain, so nobody else can post as your
+Teller. On start Teller logs a one-time link (10 minutes): open it in Telegram and tap Start to
+make that chat your private chat. For a new link, `curl http://127.0.0.1:8788/telegram-link`
+(answers only to this machine). The shared bot never accepts bank emails: they would pass
+through NFA's server. 2 tests (`test/shared-bot.test.ts`), plus 14 on the API side.
+
+**Your own bot (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`).** The original mode, below: Teller
+runs a bot from your token, only while this machine runs. It is the only mode that can accept an
+alert uploaded as an `.eml` (`TELEGRAM_ACCEPT_EML`).
+
 ## Chat (optional)
 
 Telegram (grammY) and WhatsApp (Meta's WhatsApp Cloud API, `src/whatsapp.ts`) answer the

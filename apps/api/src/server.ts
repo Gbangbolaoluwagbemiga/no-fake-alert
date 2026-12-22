@@ -16,6 +16,7 @@ import { createRelayer } from "./relayer";
 import { startIndexer } from "./indexer";
 import { platformService } from "./platforms";
 import { startDemoPlatforms } from "./demo-platforms";
+import { startTelegram } from "./telegram-bot";
 
 const env = loadEnv();
 const log = (msg: string, data: Record<string, unknown> = {}) => console.log(JSON.stringify({ t: new Date().toISOString(), msg, ...data }));
@@ -71,13 +72,15 @@ const topUpAll = async () => {
 void topUpAll();
 setInterval(() => void topUpAll(), 5 * 60_000).unref();
 
-const indexer = startIndexer(TESTNET, store, log, 6_000, (events) => Promise.allSettled([push.notify(events), platforms.onEvents(events)]));
+const telegram = env.TELEGRAM_BOT_TOKEN ? startTelegram({ token: env.TELEGRAM_BOT_TOKEN, net: TESTNET, store, webUrl: env.WEB_URL, log }) : undefined;
+const indexer = startIndexer(TESTNET, store, log, 6_000, (events) => Promise.allSettled([push.notify(events), platforms.onEvents(events), ...(telegram ? [telegram.service.notify(events)] : [])]));
 const app = buildApp({
   indexer: indexer.state,
   relayer,
   platforms,
   ...(demoPlatforms ? { demoPlatforms } : {}),
   net: TESTNET,
+  ...(telegram ? { telegram } : {}),
   desk,
   sell,
   rate: startRate(log),

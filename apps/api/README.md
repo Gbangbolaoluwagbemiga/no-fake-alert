@@ -29,6 +29,9 @@ Env is validated with zod at startup (`src/env.ts`; see `.env.example`).
 | `POST /faucet` | 25 testnet USDC; rate-limited per IP and address |
 | `POST /relayer` | Fee sponsorship for passkey accounts (T22): function allowlist, fee cap, per-IP, account and deal limits |
 | `POST /evidence`, `GET /evidence/:dealId`, `GET /arbiter`, `POST /arbiter/rule` | Dispute evidence (hash on-chain) and the demo arbiter |
+| `POST /telegram/link` | Shared Telegram bot: a one-time (10 min) `t.me/<bot>?start=<code>` link that makes the opening chat follow an address's deals. Public on-chain facts only; 30 per IP per hour (`src/telegram.ts`) |
+| `POST /telegram/teller/link`, `POST /telegram/teller/notify` | A merchant's Teller asks for a private-chat link, or sends its own alert to that chat. Signed with the ad's `teller_signer` key (checked on-chain), within 5 minutes, never replayable |
+| `GET /telegram`, `GET /telegram/status/:address` | Whether the bot is on (and its username); how many chats follow an address |
 | `GET /kyc/:address`, `POST /kyc/mock` | **MOCK KYC: test only** (`KYC_PROVIDER=mock`). Returns only a verified flag and which providers are offered |
 | `POST /kyc/didit/session`, `POST /kyc/didit/complete`, `POST /kyc/didit/webhook` | Didit ID check (document + liveness), when the `DIDIT_*` settings are present. The webhook must carry a valid `X-Signature-V2` within 5 minutes and is deduplicated on `event_id`; the name is always re-read from Didit's decision endpoint (`src/didit.ts`) |
 | `GET /v1/attest`, `/v1/platforms/:platform`, `/v1/orders/:platform/:orderId` | Platform totals and one order's status and proven facts (bytes as hex, amounts as strings) |

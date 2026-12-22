@@ -101,3 +101,12 @@ describe("jobNotification wording", () => {
     expect(plainReason("something new")).toBe("something new");
   });
 });
+
+describe("already-used alerts", () => {
+  it("are explained as information, not as a forged alert", () => {
+    const job = { id: "j", receivedAt: 0, outcome: "rejected", steps: [{ step: "rejected", reason: "already used: this exact bank alert already proved a payment on-chain." }] } as never;
+    const text = jobNotification(job, (h) => h);
+    expect(text).toMatch(/already used to prove a payment/);
+    expect(text).not.toMatch(/not genuine/);
+  });
+});

@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, Moon, Sun } from "lucide-react";
+import { ChevronDown, Languages, Menu, Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 import { motion } from "motion/react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Logo } from "@/components/logo";
 import { ConnectButton } from "./connect-button";
 import { cn } from "@/lib/utils";
@@ -34,14 +35,35 @@ export const REFERENCE_NAV: Array<{ href: string; key: Key }> = [
 ];
 const REFERENCE_PATHS = [...REFERENCE_NAV.map((n) => n.href), "/deal", "/proof/"];
 
-/** English / Pidgin switch. */
+/** English / Nigerian Pidgin switch; the label names both languages so its purpose is obvious. */
 function LangToggle() {
   const lang = useLang();
   const t = useT();
+  const next = lang === "en" ? "Pidgin" : "English";
   return (
-    <Button variant="ghost" size="sm" className="px-2 font-mono text-xs" aria-label={t("lang.label")} title={t("lang.label")} onClick={() => setLang(lang === "en" ? "pcm" : "en")}>
-      {lang === "en" ? "EN" : "PCM"}
+    <Button variant="ghost" size="sm" className="gap-1.5 px-2 text-xs" aria-label={`${t("lang.label")}: switch to ${next}`} title={`${t("lang.label")}: switch to ${next}`} onClick={() => setLang(lang === "en" ? "pcm" : "en")}>
+      <Languages className="size-4" /><span className="hidden sm:inline">{lang === "en" ? "English" : "Pidgin"}</span>
     </Button>
+  );
+}
+
+/** Desktop entry to the reference app (Market, Merchant, …), which is off the main nav (D-032). */
+function ReferenceMenu({ active }: { active: boolean }) {
+  const t = useT();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button className={cn("flex items-center gap-1 rounded-full px-3 py-1.5 text-sm transition-colors", active ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground")}>
+          {t("nav.reference")} <ChevronDown className="size-3.5" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-52">
+        <DropdownMenuLabel className="text-xs text-muted-foreground">USDC marketplace on NFA proofs</DropdownMenuLabel>
+        {REFERENCE_NAV.map((n) => (
+          <DropdownMenuItem key={n.href} asChild><Link href={n.href}>{t(n.key)}</Link></DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -64,6 +86,7 @@ export function SiteHeader() {
               </Link>
             );
           })}
+          <ReferenceMenu active={inReference} />
         </nav>
         <div className="ml-auto flex items-center gap-2">
           <span className="hidden items-center gap-1.5 rounded-full border border-naira/30 bg-naira/10 px-2.5 py-1 text-[11px] font-medium text-naira sm:flex">

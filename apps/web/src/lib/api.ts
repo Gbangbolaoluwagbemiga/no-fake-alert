@@ -97,6 +97,8 @@ export interface SellJob {
 }
 
 export const api = {
+  /** A one-time t.me link that makes the opening chat follow this address (shared bot, apps/api/src/telegram.ts). */
+  telegramLink: (address: string) => call<{ url: string; expiresInSecs: number }>("/telegram/link", { method: "POST", body: JSON.stringify({ address }) }),
   fund: () => call<FundInfo>("/fund"),
   fundDonate: (pledgeId: string) => call<{ tx: string; matched: string; proveMs: number }>("/fund/donate", { method: "POST", body: JSON.stringify({ pledgeId }) }),
   desk: () => call<DeskInfo>("/desk"),
