@@ -40,7 +40,7 @@ Everything here is live on testnet: https://no-fake-alert.vercel.app. Record at 
   - Don't show the KYC check without its MOCK label on screen.
 - **Zero-knowledge is accurate** (UltraHonk with `UltraKeccakZKFlavor`, D-028), but the upstream ZK verifier is unaudited: don't call it audited. Say the email never leaves the merchant's machine.
 - **Merchant quotes:** only real ones the owner confirms. If there are none, leave them out.
-- **Real-bank proof:** show it only after Gate 0 produces one. Otherwise say plainly that TestBank stands in for the bank side.
+- **Real-bank proof:** show the GTBank tx only once the fresh-transfer run exists (docs/EVIDENCE.md). Otherwise show GTBank in `/banks` (key and circuit registered) and say plainly that TestBank stands in for the payment.
 
 ## Backup clips (record once, in case the network stalls during the take)
 

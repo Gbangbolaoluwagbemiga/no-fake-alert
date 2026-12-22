@@ -228,6 +228,20 @@ The first run, on the retired v1 contract, is history: open `d0d4b3cf5422e61e1ee
 `pnpm --filter @nofakealert/sdk example:buy` uses only `openDeal` and `watchDeal`. Deal 12 was released by the hosted
 Teller 13.5 s after the TestBank transfer: `5ed811c3504c6ef671abbb4e4fe095945b125c0cd7fc1b25e5ba0e6eaf5cff45`.
 
+## GTBank on testnet (2026-12-22; D-033)
+
+GTBank passed Gate 0 (docs/BANKS.md) and its credit circuit `gtbank_credit` is registered through the 2-of-3 governance account and the timelock:
+
+| Step | Tx |
+|---|---|
+| Registry: GTBank key proposed (`gtbank.com`, `s=mail4`, RSA-1024, ToAddress, credit) | [`f89f9c85…0d3e`](https://stellar.expert/explorer/testnet/tx/f89f9c85419298ceeb273c29a01162c799279bd6fde1e9d2b850206b47200d3e) |
+| Registry: key executed after the timelock | [`bb474510…c622`](https://stellar.expert/explorer/testnet/tx/bb47451029239c4c939f4720be8241361b63ff517517962e4eec3d02efacc622) |
+| Verifier: circuit `gtb_credit` proposed (VK sha256 `d5d222885b639018…`) | [`bb0319ac…8eae`](https://stellar.expert/explorer/testnet/tx/bb0319ac089132bd5d42e8c15cf4f9cfd7d3803e6d8fe4d8c431c8c584d28eae) |
+| Verifier: circuit executed after the timelock, as a fee-bump transaction (the rent for the verification key is above the uint32 fee field; D-033) | [`09d2cef9…159d`](https://stellar.expert/explorer/testnet/tx/09d2cef95320dcd03328982e91e67d8cc923e67be753b1844736ef9ebcd2159d) |
+| The same fee-bump path, forced on a cheap read-only call to test it (`NFA_FEE_BUMP=always`) | [`d123e3e7…0c8b`](https://stellar.expert/explorer/testnet/tx/d123e3e79bb59ff95b9c929f9315e36aaf16a69f353d95af5bbda5911e4b0c8b) |
+
+Check it yourself: `verifier.circuit("gtb_credit")` returns bank `GTBANK`, proof system 1 (ZK), and `registry.keys("GTBANK")` returns the active `mail4` key.
+
 ## Real bank proof
 
-Not yet. It waits on Gate 0 (the owner checks real GTBank/Opay alert headers). When it exists, only the transaction hash and public outputs go here.
+**Partly done.** A real GTBank credit alert (owner's inbox, 2026-12-20) passes the `gtbank_credit` circuit locally: the witness solves and native `bb` proves it in 7.2 s (`scripts/prove-alert.ts`; the email and the proof stay in `~/nfa-private/`). That alert predates every order, so it can't settle one (T8). The on-chain step waits on a fresh GTBank transfer for a new order's exact unique amount; when it lands, only the transaction hash and public outputs go here.

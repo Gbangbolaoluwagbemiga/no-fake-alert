@@ -8,7 +8,7 @@
 
 **The agent: Teller.** Teller runs on the merchant's machine and does what no person can do reliably. It watches the bank inbox around the clock, checks each alert's DKIM signature and turns a genuine one into a zero-knowledge proof in seconds, then submits it for the matching order on whichever platform opened it (any-platform mode). Forged alerts die at the DKIM check before anything reaches the chain. Its key can only prove, heartbeat and flag: it can't move funds, so a stolen Teller key steals nothing. The money path is fixed rules; the optional chat (Telegram, WhatsApp) only explains.
 
-> Testnet only. TestBank is a fictional bank with a real DKIM key in the on-chain registry, so anyone can run the whole flow without a Nigerian bank account. The site signs a TestBank alert for whatever you type, so the signature check and the proof are real but the payment isn't; TestBank receipts are labelled as demo. No real bank is in the registry yet (Gate 0 pending, [docs/BANKS.md](docs/BANKS.md)).
+> Testnet only. TestBank is a fictional bank with a real DKIM key in the on-chain registry, so anyone can run the whole flow without a Nigerian bank account. The site signs a TestBank alert for whatever you type, so the signature check and the proof are real but the payment isn't; TestBank receipts are labelled as demo. GTBank is the first real bank in the registry (credit alerts, testnet): a real GTBank alert passes its circuit locally, and the on-chain proof of a real payment waits on a fresh transfer for an order ([docs/BANKS.md](docs/BANKS.md), [docs/EVIDENCE.md](docs/EVIDENCE.md#real-bank-proof)).
 
 **Live:** https://no-fake-alert.vercel.app · API: https://api-production-01a06e64.up.railway.app/healthz
 
@@ -38,7 +38,7 @@ The pinned verifier (Nethermind's `rs-soroban-ultrahonk` at `1b40928`) checks th
 
 | Criterion | Check it in about 3 minutes | Honest gap |
 |---|---|---|
-| **Working product (30)** | [/platforms](https://no-fake-alert.vercel.app/platforms): run the five beats yourself, with no wallet and no bank account. [/verify](https://no-fake-alert.vercel.app/verify): prove an alert in your own browser and open the receipt link. `verify-claims` re-checks every tx hash, contract and URL in these docs (it runs in CI) | **No real bank yet.** Every proof so far is of a TestBank alert. The circuit, verifier and registry are real; a real GTBank or Opay alert waits on Gate 0 ([docs/BANKS.md](docs/BANKS.md)) |
+| **Working product (30)** | [/platforms](https://no-fake-alert.vercel.app/platforms): run the five beats yourself, with no wallet and no bank account. [/verify](https://no-fake-alert.vercel.app/verify): prove an alert in your own browser and open the receipt link. `verify-claims` re-checks every tx hash, contract and URL in these docs (it runs in CI) | **Real bank: half done.** GTBank's key and circuit are registered on testnet and a real GTBank alert passes the circuit locally, but every on-chain proof so far is of a TestBank alert. The real-payment tx waits on a fresh GTBank transfer ([docs/EVIDENCE.md](docs/EVIDENCE.md#real-bank-proof)) |
 | **Innovation (25)** | A ZK proof of a DKIM-signed bank email, verified on Soroban through Protocol 25's BN254 host functions. One nullifier set shared across platforms ("never twice"). Teller, the agent that proves alerts while the merchant sleeps and whose key can't move funds | The upstream ZK verifier is unaudited |
 | **Market fit (25)** | The first buyer is named: naira P2P platforms and OTC desks ([docs/BUSINESS.md](docs/BUSINESS.md)). About ₦219 per verified order in network fees. Integration is one API call plus a webhook ([/developers](https://no-fake-alert.vercel.app/developers)). Traders on platforms that haven't integrated use [/verify](https://no-fake-alert.vercel.app/verify) | No platform has agreed to integrate, there are no outside users yet, and the pricing is proposed |
 | **Code quality (20)** | 47 threat-model rows, all tested (five with a stated qualification) and each naming its test ([docs/THREAT_MODEL.md](docs/THREAT_MODEL.md)). CI runs fmt, clippy, the contract, circuit and TypeScript tests, `verify-claims`, and a Playwright test against the live site; the other Playwright specs run against production by hand ([PROGRESS.md](PROGRESS.md)). All six deployed contracts pass `gh attestation verify`. SDK, Rust crate and MCP server, each documented and tested | Pidgin strings await a native speaker's review |
@@ -70,7 +70,7 @@ The pinned verifier (Nethermind's `rs-soroban-ultrahonk` at `1b40928`) checks th
 |---|---|---|
 | Proof of payment for any platform (`nfa-attest`): open an order, Teller proves the alert, `payment_verified`; one alert per order across all platforms; one open amount per merchant across platforms | Live on testnet | contract tests ×12 (incl. a real proof), [tx 198eb569](https://stellar.expert/explorer/testnet/tx/198eb5692ee81f97114be77b7190d976fb924cf0af1e8131c96badb19c6f0142) (11 s from alert to verified), e2e `platforms.spec`, `e2e:attest` |
 | Platform API: `/v1` order reads from the chain, webhooks registered with the platform's key and HMAC-signed, sponsored fees; SDK `openOrder`, `orders().isVerified`, `verifyWebhook` | Live (API on Railway) | API 8 tests (incl. SSRF guard), SDK 8 tests, e2e `platforms.spec` |
-| **Verify an alert** for traders on any platform: load the bank email, the DKIM check runs in the browser, the proof is made in the browser, and a receipt link (`/r/<id>`) is published; whoever opens it re-checks the proof against Stellar's verifier and the key registry in their own browser. The email never leaves the device | Live (testnet, TestBank; real banks once their templates pass Gate 0) | API 4 tests, SDK 1 test, e2e `verify.spec` ×3 |
+| **Verify an alert** for traders on any platform: load the bank email, the DKIM check runs in the browser, the proof is made in the browser, and a receipt link (`/r/<id>`) is published; whoever opens it re-checks the proof against Stellar's verifier and the key registry in their own browser. The email never leaves the device | Live (testnet, TestBank in the browser; GTBank proving runs in Teller and `scripts/prove-alert.ts`) | API 4 tests, SDK 1 test, e2e `verify.spec` ×3 |
 | Forged alert (one digit edited) is stamped FORGED and never reaches the chain | Live on testnet | e2e `testbank.spec` (T1/T3), `deal.spec` |
 | Real alert → zero-knowledge proof on the merchant's machine → `release_with_proof` → USDC to the buyer, 9–15 s on the hosted desk | Live on testnet | [tx 63727d71](https://stellar.expert/explorer/testnet/tx/63727d71f8f17c738bbac2f87dafa77c1eaa53d7bfd05e54cbb050e30d610a3b), e2e `deal.spec` |
 | The same proof made in your browser and accepted by `nfa_verifier` | Live on testnet | e2e `testbank.spec` (T20), [/testbank](https://no-fake-alert.vercel.app/testbank) |
@@ -109,7 +109,7 @@ The pinned verifier (Nethermind's `rs-soroban-ultrahonk` at `1b40928`) checks th
 | Deposit from any chain: USDC burned on Ethereum or Base Sepolia arrives in the merchant's Stellar wallet (Circle CCTP V2, Stellar forwarder) | Built; the claim path is live (`POST /cctp/claim`). Not run end to end: needs a Sepolia key with test USDC (owner) | SDK 6 tests on a real Sepolia→Stellar message; live probes: a replayed message is refused (`#6908`) and a corrupted attestation too (`#6002`) |
 | Teller's Telegram and WhatsApp chat (rule-based commands; the LLM only talks) | Built and tested; **needs the owner's bot token / Meta WhatsApp credentials** to run live | Teller tests (WhatsApp: signature check, webhook, commands) |
 
-**Not done:** a real-bank template and proof (Gate 0, owner); USDT0 (Tether has no testnet deployment on Stellar); the stellar.expert verified-source badge (the contracts carry `source_repo` meta and a GitHub attestation, but stellar.expert doesn't show a validation for them yet); live runs of WhatsApp, Gmail and a CCTP burn (owner credentials).
+**Not done:** an on-chain proof of a real bank payment (GTBank's circuit and key are registered; it needs a fresh transfer for an order); USDT0 (Tether has no testnet deployment on Stellar); the stellar.expert verified-source badge (the contracts carry `source_repo` meta and a GitHub attestation, but stellar.expert doesn't show a validation for them yet); live runs of WhatsApp, Gmail and a CCTP burn (owner credentials).
 
 ![A forged alert is blocked; the real one is proven and releases USDC](docs/media/deal-released.png)
 
@@ -237,7 +237,9 @@ Toolchain (pinned, see [docs/VERSIONS.md](docs/VERSIONS.md)):
 | Admin change needs two of three governance signers | [`a1a02eb3…0d58`](https://stellar.expert/explorer/testnet/tx/a1a02eb3bec653a1f5a01402b594c2f9594fccb7d189f62c995c3182cf0e0d58) |
 | History: First TestBank proof verified on-chain (Gate 1, non-hiding v1 verifier) | [`91fce226…2500`](https://stellar.expert/explorer/testnet/tx/91fce226a713ac61bda6a5ab0ba913cbf909830f0c259c43ed370a2522332500) |
 | History: Default release after the Classic window (escrow v2) | [`5862b02e…4e43`](https://stellar.expert/explorer/testnet/tx/5862b02e3542f92cf60919daa8916aebf2c13f8653651216f7207c3db81a4e43) |
-| **Real-bank proof** | **not yet:** waits on the owner's Gate 0 check of a real GTBank/Opay alert |
+| GTBank circuit `gtb_credit` activated (2-of-3 governance, timelock, fee-bump) | [`09d2cef9…159d`](https://stellar.expert/explorer/testnet/tx/09d2cef95320dcd03328982e91e67d8cc923e67be753b1844736ef9ebcd2159d) |
+| GTBank key `mail4` activated in the registry | [`bb474510…c622`](https://stellar.expert/explorer/testnet/tx/bb47451029239c4c939f4720be8241361b63ff517517962e4eec3d02efacc622) |
+| **Real-bank payment proof** | **not yet:** a real GTBank alert passes the circuit locally; the on-chain tx needs a fresh transfer for an order |
 
 More in [docs/EVIDENCE.md](docs/EVIDENCE.md).
 
@@ -281,7 +283,8 @@ Security review: [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md) covers:
 | Bank | Status |
 |---|---|
 | TestBank (fictional) | Supported on testnet: RSA-2048, header-only, `ToAddress` binding, credit and debit |
-| GTBank, Opay, Kuda, Moniepoint, Access, Zenith, UBA, First Bank, PalmPay | Not verified yet: each needs a real alert's DKIM header checked (bank-owned `d=`, `h=` covering from/to/subject/date, no `l=`) |
+| GTBank | Supported on testnet, credit alerts: RSA-1024 (weaker; flagged), body proof (the amount is only in the signed HTML body), `ToAddress` binding |
+| Opay, Kuda, Moniepoint, Access, Zenith, UBA, First Bank, PalmPay | Not verified yet: each needs a real alert's DKIM header checked (bank-owned `d=`, `h=` covering from/to/subject/date, no `l=`) |
 
 Anyone can check their own bank locally with `nfa template test` ([docs/ADD_A_BANK.md](docs/ADD_A_BANK.md)). See [docs/BANKS.md](docs/BANKS.md).
 
@@ -319,7 +322,7 @@ Anyone can check their own bank locally with `nfa template test` ([docs/ADD_A_BA
 - Testnet only.
 
 **Not done yet:**
-- **A real-bank template and proof.** Waits on the owner's Gate 0 check.
+- **An on-chain proof of a real bank payment.** GTBank's template, circuit and key are done and registered; the transaction needs a fresh GTBank transfer for an open order's exact amount. GTBank debit alerts aren't supported yet.
 - **Telegram live run.** The chat is unit-tested; the live bot needs the owner's bot token, and its Claude replies need an Anthropic key.
 - **USDT0:** Tether has no testnet deployment on Stellar, so it isn't offered (we don't fake one).
 - **stellar.expert verified-source badge:** not shown yet. The wasm the contracts run is attested by GitHub ([run](https://github.com/Gbangbolaoluwagbemiga/no-fake-alert/actions/runs/50071756674)) and reproducible (`scripts/verify-wasm.sh`), but stellar.expert hasn't picked up a validation for these contracts.

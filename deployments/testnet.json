@@ -17,5 +17,13 @@
   "attest": "CDUENQ5PV2FXEGQ5TE4SKNSJWAKNFUMSME2D62MLFACNDAZEIK5TEMMZ",
   "releases": {
     "attest": "v0.5.0"
+  },
+  "banks": {
+    "GTBANK": {
+      "circuit": "gtb_credit",
+      "registry_proposal": 1,
+      "verifier_proposal": 2,
+      "key": "gtbank.com s=mail4 RSA-1024"
+    }
   }
 }

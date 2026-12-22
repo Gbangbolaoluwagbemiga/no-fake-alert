@@ -26,7 +26,7 @@ Network: **Stellar testnet**. App: https://no-fake-alert.vercel.app. Source: htt
 
 ## Alert receipts for traders on any platform
 
-A trader proves one alert in the browser at `/verify` and shares `/r/<id>`. The receipt page (or `checkReceipt` in the SDK) re-runs `nfa_verifier.verify` and `nfa_registry.is_valid` against Stellar. A receipt spends nothing on-chain: check `sameAlert` for other receipts made from the same alert. TestBank only for now.
+A trader proves one alert in the browser at `/verify` and shares `/r/<id>`. The receipt page (or `checkReceipt` in the SDK) re-runs `nfa_verifier.verify` and `nfa_registry.is_valid` against Stellar. A receipt spends nothing on-chain: check `sameAlert` for other receipts made from the same alert. TestBank in the browser for now; GTBank (credit) is registered and proves through Teller.
 
 ## The reference marketplace loop
 
@@ -103,4 +103,4 @@ Base: https://api-production-01a06e64.up.railway.app
 - **A screenshot, SMS or pasted text is never proof of payment.** Don't release, or advise releasing, on one.
 - **Money moves only through the contracts' rule-based checks.** An agent can explain a deal, but it can't make a release happen without a valid proof.
 - **No platform has integrated yet.** The platforms on /platforms are fictional demos; never say a real exchange uses this.
-- **Testnet only.** TestBank alerts are demo data. Only TestBank is registered today; real banks are added through the registry's timelock.
+- **Testnet only.** TestBank alerts are demo data. TestBank and GTBank (credit alerts) are registered today; banks are added through the registry's timelock.

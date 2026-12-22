@@ -69,6 +69,13 @@ Test locations: `E` = `contracts/nfa-escrow/src/test.rs`, `EP` = `contracts/nfa-
 | T43 | An alert matches both an escrow deal and a platform order for the same merchant | Teller holds it for the merchant instead of guessing (each can be paid only once anyway, T38) | T `holds an alert that matches both an escrow deal and a platform order, instead of guessing` | tested |
 | T44 | A forged alert submitted for a platform order | The same DKIM check and proof as escrow deals; Teller rejects before proving | T `T3: a forged alert is rejected before any order is looked up or proven`; W `platforms: order → forged alert refused …` | tested |
 
+### Body proofs (GTBank; D-033)
+
+| # | Attack | Defence | Tests | Status |
+|---|---|---|---|---|
+| T48 | The sender writes a fake "Amount" row (or a fake CREDIT sentence) into the narration, which GTBank copies into the signed body | The circuit reads the amount only from the bank's fixed Amount row, which must occur exactly once in the hashed tail; the CREDIT-and-account literal must start within the first 2,048 bytes of the body, before any sender-written cell; the amount cell is digits only | P `a second Amount row planted in the narration is refused`, `a CREDIT sentence late in the body (where sender text could sit) is refused`, `a debit alert isn't a credit proof`; T `T3: an amount edited in the body is rejected before proving (the header signature alone isn't enough)` | tested |
+| T49 | A prover lies about where the hashed tail starts, or skips body bytes | The midstate covers whole 64-byte blocks only; the circuit pads the tail itself from the claimed total length and must reproduce the signed `bh=`, so any shift or omission changes the hash | P `a prover can't shift the tail off a block boundary`, `finishing from a midstate equals node:crypto's SHA-256`; C `test_sha256_tail_rejects_unaligned_prefix`, `test_sha256_tail_whole_message`; V `gtbank_proof_with_an_edited_amount_is_rejected` | tested |
+
 ### Alert receipts for traders on any platform (`/verify`, `/r/<id>`; D-032)
 
 | # | Attack | Defence | Tests | Status |

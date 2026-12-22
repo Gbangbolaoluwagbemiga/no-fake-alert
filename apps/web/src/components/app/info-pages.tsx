@@ -68,7 +68,8 @@ export function ProofsView() {
 
 const MATRIX: Array<{ bank: string; status: "supported" | "pending"; note: string }> = [
   { bank: "TestBank (fictional)", status: "supported", note: "RSA-2048 · header-only · ToAddress binding · in the on-chain registry" },
-  ...["GTBank", "Opay", "Kuda", "Moniepoint", "Access Bank", "Zenith Bank", "UBA", "First Bank", "PalmPay"].map((bank) => ({
+  { bank: "GTBank", status: "supported", note: "Credit alerts · RSA-1024 (weaker than 2048) · body proof · ToAddress binding · in the on-chain registry (testnet)" },
+  ...["Opay", "Kuda", "Moniepoint", "Access Bank", "Zenith Bank", "UBA", "First Bank", "PalmPay"].map((bank) => ({
     bank,
     status: "pending" as const,
     note: "Not verified yet: waiting on a real alert's DKIM header check (Gate 0)",
@@ -92,7 +93,7 @@ export function BanksView() {
               <motion.div key={`${bank}-${i}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="rounded-3xl border bg-card/70 p-6">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <div className="flex size-10 items-center justify-center rounded-xl bg-naira/15 font-display font-bold text-naira">TB</div>
+                    <div className="flex size-10 items-center justify-center rounded-xl bg-naira/15 font-display font-bold text-naira">{bank.slice(0, 2)}</div>
                     <div><p className="font-semibold">{bank}</p><p className="text-xs text-muted-foreground">selector s={k.selector} · RSA-{k.key_bits}</p></div>
                   </div>
                   <span className={cn("rounded-full border px-2.5 py-1 text-xs", k.revoked ? "border-forged/40 text-forged" : "border-verified/40 text-verified")}>{k.revoked ? "revoked" : "active"}</span>

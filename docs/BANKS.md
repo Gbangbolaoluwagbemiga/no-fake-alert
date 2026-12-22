@@ -6,7 +6,7 @@ template plus circuit exist for it. Nothing here is assumed from a bank's reputa
 | Bank | Status | DKIM `d=` | Key | Binding | Proof | Notes |
 |---|---|---|---|---|---|---|
 | TestBank (fictional) | **Supported** (testnet) | `alerts.testbank.nfa` | RSA-2048, `s=nfa2026`, in the on-chain registry | `ToAddress` | header-only | Lets anyone run the full flow. Its private key is a public test key (D-006). |
-| GTBank | **Gate 0 passed** (2026-12-22); template and circuit in progress | `gtbank.com` (bank-owned; `s=mail4`) | **RSA-1024** (weaker than 2048; see below) | `ToAddress` (`to` is in `h=`) | body (amount and credit/debit are only in the signed HTML body) | One real credit alert checked locally with `nfa template test`: signature verifies with the public DNS key, body hash `bh=` verifies, no `l=` tag, no duplicate headers. |
+| GTBank | **Supported on testnet (credit alerts)**: Gate 0 passed 2026-12-22; circuit `gtbank_credit` and key registered (docs/EVIDENCE.md) | `gtbank.com` (bank-owned; `s=mail4`) | **RSA-1024** (weaker than 2048; see below) | `ToAddress` (`to` is in `h=`) | body (amount and credit/debit are only in the signed HTML body) | One real credit alert checked locally with `nfa template test`: signature verifies with the public DNS key, body hash `bh=` verifies, no `l=` tag, no duplicate headers. |
 | Opay | Not verified yet | – | – | – | – | Gate 0 header check pending (owner). |
 | Kuda | Not verified yet | – | – | – | – | |
 | Moniepoint | Not verified yet | – | – | – | – | |
@@ -47,3 +47,20 @@ and nothing from it is in this repo. Only structure is recorded here.
   whole-naira base), so they fit.
 - **Recipient binding:** `To:` is signed, so `ToAddress` binding (T30) works; the masked account
   digits in the body are a second check.
+
+## GTBank: the circuit (`gtbank_credit`, 2026-12-22)
+
+- **What it proves:** the DKIM signature (RSA-1024, `d=gtbank.com`) over the signed headers; that
+  the body's SHA-256 equals the signed `bh=`; and, inside that signed body, the bank's fixed
+  CREDIT sentence and account row (a 569-byte literal, byte for byte), then the fixed Amount row
+  (87 bytes) with a whole-naira amount. Outputs as every credit template: amount in kobo, last 4,
+  Date, salted `To:` hash, nullifier, key and domain hashes.
+- **Partial SHA-256:** the body before the CREDIT sentence (whole 64-byte blocks) is hashed outside
+  the circuit and enters as a midstate; the circuit hashes only the tail (at most 4,096 bytes).
+- **Why sender text can't fake it:** the CREDIT sentence must start in the first 2,048 bytes of the
+  body, before any cell the sender writes; the Amount label must occur exactly once in the tail; the
+  amount cell holds digits only, with no leading zero. Tests: T48, T49 in docs/THREAT_MODEL.md.
+- **Not covered:** debit alerts (no GTBank debit alert has been checked yet), and kobo amounts
+  (GTBank prints whole naira; NFA's unique amounts are whole naira).
+- **If GTBank changes its layout,** the literals stop matching and proofs fail closed: nothing is
+  accepted wrongly, the template needs an update.

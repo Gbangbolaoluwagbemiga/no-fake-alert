@@ -12,6 +12,9 @@
  *   pnpm --filter @nofakealert/scripts multisig propose-key <bank_id> '<KeyEntry json from registry-entry>'
  *   pnpm --filter @nofakealert/scripts multisig execute <registry|verifier> <proposal_id>   # after the timelock; anyone may call
  *
+ * Calls whose fee won't fit the uint32 fee field (activating a large verification key) are sent
+ * as fee-bump transactions automatically. NFA_FEE_BUMP=always forces that path, to test it cheaply.
+ *
  * Testnet stand-in: the three signer keys are kept together in ~/nfa-private/governance.json
  * (mode 600, outside the repo, never printed). On mainnet each signer is a different person
  * with their own wallet (docs/MAINNET.md). The deployer key never leaves the Stellar CLI: this
@@ -23,7 +26,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, wr
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  Address, BASE_FEE, Contract, Horizon, Keypair, Networks, Operation, TransactionBuilder, authorizeEntry, contract, nativeToScVal, rpc, scValToNative, xdr,
+  Address, BASE_FEE, Contract, Horizon, Keypair, Networks, Operation, SorobanDataBuilder, Transaction, TransactionBuilder, authorizeEntry, contract, nativeToScVal, rpc, scValToNative, xdr,
 } from "@stellar/stellar-sdk";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -92,6 +95,28 @@ async function signGovAuth(entries: xdr.SorobanAuthorizationEntry[], gov: Gov, u
 let lastReturn: xdr.ScVal | null = null;
 
 /** Builds, governance-signs and submits one contract call. `source` pays: "deployer" (signed by the CLI) or a fresh account. */
+// A transaction's own fee field is a uint32 (at most ~429 XLM). Activating a large verification
+// key writes enough persistent state that testnet rent alone is ~1,700 XLM, so it can't be paid
+// that way. The resource fee inside the Soroban data is an int64, and a fee-bump envelope's outer
+// fee is an int64 too: the inner transaction states the real resource fee, and a second fresh
+// friendbot account pays for it through the bump (docs/DECISIONS.md D-fee-bump).
+const UINT32_FEE_ROOM = 4_000_000_000n;
+
+async function feeBumped(draft: Transaction, sim: rpc.Api.SimulateTransactionSuccessResponse, source: Keypair): Promise<string> {
+  const resourceFee = (BigInt(sim.minResourceFee) * 115n) / 100n; // 15% margin, as the CLI does
+  const inner = TransactionBuilder.cloneFrom(draft, { fee: BASE_FEE, sorobanData: new SorobanDataBuilder(sim.transactionData.build()).setResourceFee(1).build() }).build();
+  const env = inner.toEnvelope() as unknown as { value: { tx: { ext: { value: { resourceFee: unknown } } } } };
+  env.value.tx.ext.value.resourceFee = xdr.Int64.fromString(resourceFee.toString());
+  const tx = new Transaction(env as unknown as xdr.TransactionEnvelope, PASS);
+  tx.sign(source);
+  const bumper = Keypair.random();
+  await friendbot(bumper.publicKey());
+  const bump = TransactionBuilder.buildFeeBumpTransaction(bumper, BASE_FEE, tx, PASS);
+  bump.sign(bumper);
+  console.log(`resource fee above the uint32 fee field: paying ${Number(resourceFee) / 1e7} XLM through a fee-bump`);
+  return bump.toXDR();
+}
+
 async function invoke(contractId: string, fn: string, args: xdr.ScVal[], use: number[], source: "deployer" | "fresh") {
   const gov = loadGov();
   let payer: Keypair | null = null;
@@ -112,10 +137,15 @@ async function invoke(contractId: string, fn: string, args: xdr.ScVal[], use: nu
   const signed = await signGovAuth(sim.result!.auth, gov, use);
   // Re-simulate with the signed entries so the fee covers signature checks; enforcing mode also
   // rejects here if the signatures don't meet the threshold.
-  const tx = await server.prepareTransaction(await build(signed));
+  const resim = await server.simulateTransaction(await build(signed));
+  if (!rpc.Api.isSimulationSuccess(resim)) throw new Error(`simulation failed: ${(resim as { error?: string }).error?.slice(0, 300)}`);
   let envelope: string;
-  if (payer) { tx.sign(payer); envelope = tx.toXDR(); }
-  else envelope = execFileSync("stellar", ["tx", "sign", "--sign-with-key", "nfa-deployer", "--network", "testnet"], { input: tx.toXDR() }).toString().trim();
+  if (payer && (BigInt(resim.minResourceFee) > UINT32_FEE_ROOM || process.env.NFA_FEE_BUMP === "always")) envelope = await feeBumped(await build(signed), resim, payer);
+  else {
+    const tx = rpc.assembleTransaction(await build(signed), resim).build();
+    if (payer) { tx.sign(payer); envelope = tx.toXDR(); }
+    else envelope = execFileSync("stellar", ["tx", "sign", "--sign-with-key", "nfa-deployer", "--network", "testnet"], { input: tx.toXDR() }).toString().trim();
+  }
   const sent = await server.sendTransaction(TransactionBuilder.fromXDR(envelope, PASS));
   if (sent.status === "ERROR") throw new Error(`send failed: ${JSON.stringify(sent.errorResult).slice(0, 200)}`);
   for (let i = 0; i < 30; i++) {
