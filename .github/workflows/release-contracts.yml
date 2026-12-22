@@ -56,6 +56,8 @@ jobs:
           rustc --version && stellar --version
           mkdir -p ../release
           for pkg in nfa-registry nfa-verifier nfa-escrow nfa-arbitration nfa-match-fund nfa-attest; do
+            # Older tags predate some contracts (v0.4.2 has no nfa-attest): build what the tag has.
+            if [ ! -d "$pkg" ]; then echo "skip $pkg: not in $TAG"; continue; fi
             stellar contract build --package "$pkg" --out-dir ../release \
               --meta source_repo=github:${{ github.repository }} \
               --meta source_ref="$TAG" \
