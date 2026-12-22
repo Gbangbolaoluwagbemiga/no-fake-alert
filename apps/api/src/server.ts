@@ -8,6 +8,7 @@ import { startSellDesk } from "./sell";
 import { startRate } from "./rate";
 import { pushService, vapidFrom } from "./push";
 import { kycService } from "./kyc";
+import { diditClient } from "./didit";
 import { loadEnv } from "./env";
 import { stellarOps } from "./stellar";
 import { openStore } from "./store";
@@ -22,7 +23,11 @@ const log = (msg: string, data: Record<string, unknown> = {}) => console.log(JSO
 await initHasher();
 const store = await openStore(env.DATABASE_URL, TESTNET.contracts.escrow);
 const ops = stellarOps(TESTNET);
-const kyc = kycService(store, env.KYC_PROVIDER);
+const didit = env.DIDIT_API_KEY && env.DIDIT_WORKFLOW_ID && env.DIDIT_WEBHOOK_SECRET
+  ? diditClient({ apiKey: env.DIDIT_API_KEY, workflowId: env.DIDIT_WORKFLOW_ID, webhookSecret: env.DIDIT_WEBHOOK_SECRET, ...(env.DIDIT_CALLBACK_URL ? { callbackUrl: env.DIDIT_CALLBACK_URL } : {}) })
+  : undefined;
+const kyc = kycService(store, env.KYC_PROVIDER, didit);
+log("kyc", { mock: kyc.offers.mock, didit: kyc.offers.didit });
 const desk = await startDesk(env, TESTNET, ops, log, kyc);
 const sell = await startSellDesk(env, TESTNET, ops, log, desk.keypair, kyc);
 // On shutdown, pause the desk's ads first: a listed ad with no Teller behind it would take
@@ -62,6 +67,7 @@ const app = buildApp({
   push,
   fund,
   kyc,
+  ...(env.DIDIT_WEBHOOK_SECRET ? { diditWebhookSecret: env.DIDIT_WEBHOOK_SECRET } : {}),
   store,
   ops,
   corsOrigins: env.CORS_ORIGINS.split(",").map((s) => s.trim()).filter(Boolean),

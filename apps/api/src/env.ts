@@ -25,8 +25,17 @@ const Env = z.object({
   FAUCET_USDC: z.coerce.number().default(25),
   /** Optional watched folder: `testbank credit --deal N --out <dir>` drops alerts here for the desk's Teller. */
   INBOX_DIR: z.string().optional(),
-  /** KYC for the stolen-account name match: "mock" (MOCK, test only; the demo) or "didit" (real; adapter not built). */
+  /**
+   * KYC for the stolen-account name match: "mock" (MOCK, test only; offers the typed-name mock) or
+   * "didit" (real only). Didit (ID document + liveness) is offered whenever the three DIDIT_*
+   * values are set, alongside the mock when KYC_PROVIDER=mock.
+   */
   KYC_PROVIDER: z.enum(["mock", "didit"]).default("mock"),
+  DIDIT_API_KEY: z.string().min(16).optional(),
+  DIDIT_WORKFLOW_ID: z.string().uuid().optional(),
+  DIDIT_WEBHOOK_SECRET: z.string().min(16).optional(),
+  /** Where Didit sends the person after verifying: the web app's /kyc/done page. */
+  DIDIT_CALLBACK_URL: z.string().url().optional(),
   /** This API's public base URL, for the demo platforms' webhooks. On Railway it defaults to the service domain. */
   PUBLIC_URL: z.string().url().optional(),
   /**
@@ -48,7 +57,11 @@ export function loadEnv(src: NodeJS.ProcessEnv = process.env): AppEnv {
     console.log(JSON.stringify({ msg: created ? "generated local testnet desk keys" : "using local testnet desk keys", file }));
     src = { ...src, ...keys };
   }
-  const r = Env.safeParse(src);
+  const r = Env.superRefine((e, ctx) => {
+    const set = [e.DIDIT_API_KEY, e.DIDIT_WORKFLOW_ID, e.DIDIT_WEBHOOK_SECRET].filter(Boolean).length;
+    if (set !== 0 && set !== 3) ctx.addIssue({ code: "custom", path: ["DIDIT_API_KEY"], message: "set all three of DIDIT_API_KEY, DIDIT_WORKFLOW_ID and DIDIT_WEBHOOK_SECRET, or none" });
+    if (e.KYC_PROVIDER === "didit" && set !== 3) ctx.addIssue({ code: "custom", path: ["KYC_PROVIDER"], message: "KYC_PROVIDER=didit needs the DIDIT_* settings" });
+  }).safeParse(src);
   if (!r.success) {
     for (const i of r.error.issues) console.error(`config: ${i.path.join(".")}: ${i.message}`);
     process.exit(1);

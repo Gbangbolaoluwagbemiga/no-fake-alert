@@ -102,7 +102,11 @@ export const api = {
   desk: () => call<DeskInfo>("/desk"),
   pay: (dealId: string, tamper = false, fromAccount: "own" | "other" = "own") =>
     call<{ jobId: string; amount: string; reference: string }>("/testbank/pay", { method: "POST", body: JSON.stringify({ dealId, tamper, fromAccount }) }),
-  kyc: (address: string) => call<{ verified: boolean; provider: "mock" | "didit" | null; mock: boolean }>(`/kyc/${address}`),
+  kyc: (address: string) => call<{ verified: boolean; provider: "mock" | "didit" | null; mock: boolean; offers?: { mock: boolean; didit: boolean } }>(`/kyc/${address}`),
+  /** Opens a Didit ID check (document + liveness); the browser goes to `url` and comes back to /kyc/done. */
+  kycDiditStart: (address: string) => call<{ url: string; sessionId: string }>("/kyc/didit/session", { method: "POST", body: JSON.stringify({ address }) }),
+  /** The API re-reads the decision from Didit; the redirect's own status is never trusted. */
+  kycDiditComplete: (sessionId: string) => call<{ status: string; verified: boolean }>("/kyc/didit/complete", { method: "POST", body: JSON.stringify({ sessionId }) }),
   kycMock: (address: string, fullName: string) => call<{ verified: boolean }>("/kyc/mock", { method: "POST", body: JSON.stringify({ address, fullName }) }),
   jobs: (dealId: string) => call<{ jobs: TellerJob[] }>(`/deals/${dealId}/jobs`),
   /** 200 { tx, usdc } once minted; 202 { pending } while Circle's attestation is not ready. */

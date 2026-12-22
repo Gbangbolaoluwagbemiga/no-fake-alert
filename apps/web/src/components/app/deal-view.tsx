@@ -355,7 +355,8 @@ function Released({ amount, sym, id, tx, secs }: { amount: string; sym: string; 
 
 /**
  * T19 demo: a buyer with a verified name is protected against a scammer paying from a stolen
- * account. The hosted demo uses MOCK KYC (no identity check), clearly labelled.
+ * account. MOCK KYC (no identity check) is clearly labelled; Didit (ID document + liveness) is
+ * offered when the API has it configured.
  */
 function NameCheck({ payer, busy, onOtherAccount }: { payer: string; busy: boolean; onOtherAccount: () => void }) {
   const status = useQuery({ queryKey: ["kyc", payer], queryFn: () => api.kyc(payer), retry: 1 });
@@ -373,9 +374,22 @@ function NameCheck({ payer, busy, onOtherAccount }: { payer: string; busy: boole
       setSaving(false);
     }
   };
+  const withId = async () => {
+    setSaving(true);
+    try {
+      const s = await api.kycDiditStart(payer);
+      sessionStorage.setItem("nfa-kyc-return", window.location.pathname);
+      window.location.assign(s.url);
+    } catch (e) {
+      toast.error((e as Error).message);
+      setSaving(false);
+    }
+  };
+  const offers = status.data?.offers ?? { mock: true, didit: false };
+  const viaDidit = status.data?.provider === "didit" && status.data.verified;
   return (
     <div className="mt-5 rounded-2xl border border-dashed p-4 text-sm">
-      <p className="flex items-center gap-2 font-medium"><UserCheck className="size-4 text-verified" /> Stolen-account check <Badge variant="outline" className="text-[10px]">MOCK KYC: test only</Badge></p>
+      <p className="flex items-center gap-2 font-medium"><UserCheck className="size-4 text-verified" /> Stolen-account check {viaDidit ? <Badge variant="outline" className="text-[10px] border-verified/40 text-verified">Verified with ID (Didit)</Badge> : offers.mock ? <Badge variant="outline" className="text-[10px]">MOCK KYC: test only</Badge> : null}</p>
       {status.data?.verified ? (
         <>
           <p className="mt-1 text-xs text-muted-foreground">Your name is verified. TestBank pays from your own account; Teller checks the sender&apos;s name on the alert against it.</p>
@@ -386,10 +400,17 @@ function NameCheck({ payer, busy, onOtherAccount }: { payer: string; busy: boole
       ) : (
         <>
           <p className="mt-1 text-xs text-muted-foreground">Optional. With a verified name, a payment from a different account holder (a common stolen-account scam) is held for the merchant instead of released.</p>
-          <div className="mt-2 flex gap-2">
-            <Input aria-label="Your full name" placeholder="Full name as your bank shows it" value={name} onChange={(e) => setName(e.target.value)} />
-            <Button variant="outline" disabled={saving || name.trim().length < 3} onClick={verify}>{saving ? <Loader2 className="animate-spin" /> : null} Verify</Button>
-          </div>
+          {offers.didit && (
+            <Button className="mt-2 gap-2" disabled={saving} onClick={withId}>
+              {saving ? <Loader2 className="animate-spin" /> : <UserCheck className="size-4" />} Verify with your ID (Didit: document + selfie)
+            </Button>
+          )}
+          {offers.mock && (
+            <div className="mt-2 flex gap-2">
+              <Input aria-label="Your full name" placeholder={offers.didit ? "Or, for testing: a typed name (MOCK)" : "Full name as your bank shows it"} value={name} onChange={(e) => setName(e.target.value)} />
+              <Button variant="outline" disabled={saving || name.trim().length < 3} onClick={verify}>{saving ? <Loader2 className="animate-spin" /> : null} Verify</Button>
+            </div>
+          )}
         </>
       )}
     </div>

@@ -230,3 +230,11 @@ Every non-obvious choice, with the date, the options considered and why. Newest 
 - **Cost.** 797,407 gates (2^20), native proof 7.2 s, 1.4 GB peak; on-chain verify 84.4M CPU (21% of the limit), barely more than TestBank's 81.4M.
 - **Testnet rent.** Activating GTBank's key cost 341.7 XLM and its verification key ~1,700 XLM of rent. A transaction's fee field is a uint32 (at most ~429 XLM), so `execute_circuit` couldn't be sent normally. The Soroban resource fee and a fee-bump's outer fee are int64, so `scripts/multisig-admin.ts` now sends such calls as a fee-bump paid by fresh friendbot accounts (automatic above the uint32 room; `NFA_FEE_BUMP=always` forces it for testing). Execution is permissionless after the timelock, so no governance key is involved in paying.
 - **Browser.** GTBank isn't offered on `/verify` in the browser yet: the 2^20 proving key needs well over a gigabyte in a tab. Teller and `scripts/prove-alert.ts` prove it natively.
+
+## D-034 Didit KYC adapter next to the labelled mock (2026-12-22)
+
+- **Owner's choice:** Didit workflow = ID document + liveness (no BVN lookup).
+- **Trust.** The browser never sees the API key. A verdict counts only when our API reads it from `GET /v3/session/{id}/decision/` with its own key, for a session this API opened, whose `vendor_data` is the address that opened it. The redirect's `status` is ignored; a webhook is a cue to re-read, accepted only with a valid `X-Signature-V2` (HMAC-SHA256 over Didit's canonical JSON, checked against Python's reference output) within 5 minutes, deduplicated on `event_id` and marked only once handled, so a delivery during a Didit outage is retried.
+- **Coexistence.** The mock stays for judges (no Didit account needed) and is labelled; Didit appears whenever its three settings are present. A Didit record replaces a mock one; a newer approved Didit session replaces an older one.
+- **Known limit.** Opening a session doesn't prove the caller controls the address (passkey smart accounts can't sign a plain message cheaply). The worst case is a wrong name on someone's address, which only holds their trades for review (T19 never moves or blocks funds).
+- **Not yet live:** waits on the owner's Didit keys, piped into Railway. Until then the tests run against a stand-in for Didit's API.

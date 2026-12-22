@@ -29,7 +29,8 @@ Env is validated with zod at startup (`src/env.ts`; see `.env.example`).
 | `POST /faucet` | 25 testnet USDC; rate-limited per IP and address |
 | `POST /relayer` | Fee sponsorship for passkey accounts (T22): function allowlist, fee cap, per-IP, account and deal limits |
 | `POST /evidence`, `GET /evidence/:dealId`, `GET /arbiter`, `POST /arbiter/rule` | Dispute evidence (hash on-chain) and the demo arbiter |
-| `GET /kyc/:address`, `POST /kyc/mock` | **MOCK KYC: test only** (`KYC_PROVIDER=mock`). Returns only a verified flag |
+| `GET /kyc/:address`, `POST /kyc/mock` | **MOCK KYC: test only** (`KYC_PROVIDER=mock`). Returns only a verified flag and which providers are offered |
+| `POST /kyc/didit/session`, `POST /kyc/didit/complete`, `POST /kyc/didit/webhook` | Didit ID check (document + liveness), when the `DIDIT_*` settings are present. The webhook must carry a valid `X-Signature-V2` within 5 minutes and is deduplicated on `event_id`; the name is always re-read from Didit's decision endpoint (`src/didit.ts`) |
 | `GET /v1/attest`, `/v1/platforms/:platform`, `/v1/orders/:platform/:orderId` | Platform totals and one order's status and proven facts (bytes as hex, amounts as strings) |
 | `POST /v1/webhooks` | Register a webhook. Body `{platform, url, timestamp, signature}`: the platform's Stellar key signs `nfa-webhook-register:v1:<platform>:<url>:<timestamp>` (±5 min). Returns the `whsec_…` secret once. Deliveries are at-least-once, signed `nfa-signature: t=…,v1=<HMAC-SHA256 of "t.body">`, retried on 5xx. Only https URLs that resolve to public IPs, checked on every delivery, redirects refused (SSRF) |
 | `GET /demo/platforms`, `POST /demo/platforms/:p/orders`, `…/:id/pay`, `…/:id/reuse` | Demo Platform A and B (fictional). `reuse` tries the paid alert on the other platform and reports the refusal |

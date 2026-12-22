@@ -15,6 +15,7 @@ import type { Fund } from "./fund";
 import { SELL, type SellDesk } from "./sell";
 import type { RateService } from "./rate";
 import type { PushService } from "./push";
+import { kycRoutes } from "./kyc-routes";
 import type { Kyc } from "./kyc";
 import { limiter } from "./ratelimit";
 import type { Store } from "./store";
@@ -42,6 +43,8 @@ export interface Deps {
   push?: PushService;
   fund?: Fund;
   kyc?: Kyc;
+  /** HMAC key for Didit webhooks (X-Signature-V2). */
+  diditWebhookSecret?: string;
   store: Store;
   ops: StellarOps;
   corsOrigins: string[];
@@ -52,7 +55,7 @@ export interface Deps {
   demoPlatforms?: { routes(): Hono; state: { ready: boolean; webhooks: boolean }; keys: Record<"a" | "b", { publicKey(): string }> };
 }
 
-export function buildApp({ net, desk, sell, rate, push, fund, kyc, store, ops, corsOrigins, faucetUsdc, relayer, indexer, platforms, demoPlatforms }: Deps) {
+export function buildApp({ net, desk, sell, rate, push, fund, kyc, diditWebhookSecret, store, ops, corsOrigins, faucetUsdc, relayer, indexer, platforms, demoPlatforms }: Deps) {
   const app = new Hono();
   const read = reader(net);
   const bankKey = loadOrCreateKey();
@@ -310,27 +313,8 @@ export function buildApp({ net, desk, sell, rate, push, fund, kyc, store, ops, c
     }
   });
 
-  /**
-   * KYC for the stolen-account name match (T19). The hosted demo uses the MOCK provider: it
-   * records a typed name with no identity check. Anyone may ask whether an address is
-   * verified; the name itself is never returned.
-   */
-  const kycLimit = limiter(10, 60 * 60_000);
-  app.get("/kyc/:address", async (c) => {
-    const a = c.req.param("address");
-    if (!ADDRESS.test(a)) return c.json({ error: "A Stellar address is required." }, 400);
-    const r = await kyc?.get(a);
-    return c.json({ verified: !!r, provider: r?.provider ?? kyc?.provider ?? null, mock: (r?.provider ?? kyc?.provider) === "mock" });
-  });
-  app.post("/kyc/mock", async (c) => {
-    if (!kyc) return c.json({ error: "KYC isn't configured here." }, 503);
-    const lim = kycLimit(ip(c));
-    if (!lim.ok) return c.json({ error: `Too many requests. Try again in ${lim.retryAfter}s.` }, 429);
-    const b = z.object({ address: z.string().regex(ADDRESS), fullName: z.string().min(3).max(64) }).safeParse(await c.req.json().catch(() => ({})));
-    if (!b.success) return c.json({ error: "address and fullName are required" }, 400);
-    const r = await kyc.mockVerify(b.data.address, b.data.fullName);
-    return r.ok ? c.json({ verified: true, provider: "mock", mock: true }) : c.json({ error: r.error }, 409);
-  });
+  /** KYC for the stolen-account name match (T19): mock and Didit (src/kyc-routes.ts). */
+  app.route("/kyc", kycRoutes(kyc, diditWebhookSecret));
 
   /** Naira Match Fund demo (contracts/nfa-match-fund): the live campaign and the demo school's bank details. */
   /** Web Push: the public VAPID key, and per-deal subscriptions. */

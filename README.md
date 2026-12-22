@@ -99,7 +99,7 @@ The pinned verifier (Nethermind's `rs-soroban-ultrahonk` at `1b40928`) checks th
 | Indicative naira rate (CBN official, display only) | Live | API `rate` tests |
 | MCP server (platform orders, alert receipts, reference marketplace); `skill.md` and `llms.txt` for agents | Built and tested; the files are live | MCP 19 tests (3 live on testnet), e2e `agents.spec` |
 | Bank template kit (`nfa template test`) | Built and tested; runs locally | 8 tests, [ADD_A_BANK](docs/ADD_A_BANK.md) |
-| KYC-backed name match | **Mock provider (labelled MOCK)**; Didit needs an API key | API tests |
+| KYC-backed name match | **Mock provider (labelled MOCK)** in the demo. Didit adapter (ID document + liveness; signed webhooks, decision re-read from Didit) built and tested; goes live when the Didit keys are set | API tests (KYC 2, Didit 10) |
 
 **Built and tested, not run live (each needs an owner item).**
 
@@ -308,7 +308,7 @@ Anyone can check their own bank locally with `nfa template test` ([docs/ADD_A_BA
 
 **Mocked or demo-only:**
 - **TestBank** is fictional. Its signing key is a public test key (D-006): anyone can sign TestBank alerts, and that's the point of a test bank.
-- **KYC is a labelled MOCK** (`KYC_PROVIDER=mock`): a typed name, stored once. The Didit path (`KYC_PROVIDER=didit`) refuses until a Didit key is configured.
+- **KYC is a labelled MOCK** (`KYC_PROVIDER=mock`): a typed name, stored once. The Didit adapter (ID document + liveness) is offered as soon as `DIDIT_API_KEY`, `DIDIT_WORKFLOW_ID` and `DIDIT_WEBHOOK_SECRET` are set; it's tested against a stand-in for Didit's API and hasn't run against Didit itself yet. Starting a Didit session doesn't prove the caller owns the address, so someone could attach their own verified name to another person's address; the name check only ever holds a trade for review, it never moves or blocks funds.
 - **The demo desk** holds its merchant and Teller keys on the server, because it's a hosted demo of a fictional bank account. A real merchant runs Teller on their own machine with only the scoped teller key.
 - **The faucet** buys testnet USDC on the testnet DEX (D-011). Testnet EURC can't be bought there, so the desk's EURC ad opens only once EURC from Circle's faucet is sent to it.
 - **The demo arbiter** is a key the API holds; a real deployment recruits independent arbiters.
