@@ -5,6 +5,10 @@
 contracts
 docs
 .github
+# Real bank emails never leave the merchant's machine (Teller's watched folder, stray downloads).
+**/teller-inbox
+**/*.eml
+!fixtures/testbank/**/*.eml
 **/.env
 **/.env.*
 !**/.env.example

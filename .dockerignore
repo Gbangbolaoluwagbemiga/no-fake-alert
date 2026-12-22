@@ -8,8 +8,8 @@
 !**/.env.example
 .local
 .stellar
-teller-inbox
-*.eml
+**/teller-inbox
+**/*.eml
 !fixtures/testbank/**/*.eml
 *.log
 **/test-results
