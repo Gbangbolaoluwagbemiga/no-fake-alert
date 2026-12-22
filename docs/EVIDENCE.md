@@ -256,3 +256,18 @@ Check it yourself: `verifier.circuit("gtb_credit")` returns bank `GTBANK`, proof
 Public on-chain: the bank (GTBANK), the amount, the account's last 4 digits, the alert's time, a salted hash of the alert address and the alert's nullifier. Nothing else from the email.
 
 What went wrong first, recorded as it happened: Teller's first two attempts failed before reaching the chain. (1) The `bb` binary wasn't on Teller's PATH (fixed with `BB_PATH`). (2) The submission's fee (~484 XLM at testnet's write prices that day) didn't fit a transaction's uint32 fee field; Teller and the SDK now resend such calls as a fee-bump (`invokeWithFeeBump`, D-033). The third attempt verified 19 s after the alert reached Teller's folder. Fee charged: 424.69 testnet XLM, nearly all of it for writing the alert's nullifier and the order's new state at testnet's elevated prices; the same call cost ~1.4 XLM on 2026-12-17 (docs/BENCHMARKS.md).
+
+## Real bank, USDC escrow (Run B)
+
+**Done (2026-12-22).** A USDC escrow deal released by a real GTBank transfer, with no human in the loop: the escrow's `release_with_proof`, not the attestation contract.
+
+| Step | Tx / detail |
+|---|---|
+| Merchant (`nfa-gtb-merchant`, a test identity) creates a buy-USDC ad for its GTBank account, with the local Teller's key as `teller_signer` (`scripts/real-deal.ts`) | [`6d09b2ec…0465`](https://stellar.expert/explorer/testnet/tx/6d09b2ecf7255030718e40220ff984e01a37ec6382c9ff20e15664c7e8f40465) |
+| Liquidity (2 USDC) and bond reserve (1 USDC) | [`5fc30b73…785d`](https://stellar.expert/explorer/testnet/tx/5fc30b739d7e52fe1c36c0c7886bebca4f252ad2832007d0ed099df78d9b785d), [`a669d995…8b29`](https://stellar.expert/explorer/testnet/tx/a669d99579bad5cf3458a016bfacd6d78113f177f0c5440d67c31137b6708b29) |
+| Teller heartbeat on ad 8 (the scoped key works) | [`5ec17937…6ad1`](https://stellar.expert/explorer/testnet/tx/5ec17937bf75bb36e88780408b5a71a1fe97677936809f415ebc14f436a06ad1) |
+| A test buyer takes 0.1 USDC; the contract picks the unique amount **₦639.00** (deal 30) | [`83b777b1…3da2`](https://stellar.expert/explorer/testnet/tx/83b777b112f8aab7e6e2e4586a1284559fc2d721cca82e65b2139a27aab13da2) |
+| The owner sends ₦639 from Opay to the GTBank account; GTBank emails its signed credit alert | the email stays on the owner's Mac |
+| Teller matches deal 30, proves the alert locally and calls `release_with_proof` 19 s after the file arrived; deal 30 → `Released`, buyer balance 0.1 USDC | [`96226d8b…e26b`](https://stellar.expert/explorer/testnet/tx/96226d8b4b3de23dad9ac21b17efdd0af89169548f4a4e1f570ae245a511e26b) |
+
+Also observed: the owner first forwarded the older ₦119 alert to the Telegram bot (opt-in upload, D-036). Teller held it: no open deal for ₦119, and that alert's nullifier was already spent. Nothing was released.
