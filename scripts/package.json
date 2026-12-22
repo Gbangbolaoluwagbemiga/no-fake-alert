@@ -19,6 +19,8 @@
     "typecheck": "tsc -p .",
     "verify-claims": "tsx verify-claims.ts",
     "cctp-deposit": "tsx cctp-deposit.ts",
-    "multisig": "tsx multisig-admin.ts"
+    "multisig": "tsx multisig-admin.ts",
+    "prove-alert": "tsx prove-alert.ts",
+    "layout-fixture": "tsx layout-fixture.ts"
   }
 }

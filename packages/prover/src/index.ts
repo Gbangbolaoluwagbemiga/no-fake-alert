@@ -8,3 +8,5 @@ export * from "./inputs";
 export * from "./outputs";
 export * from "./native";
 export * from "./bytes";
+export * from "./sha256-state";
+export * from "./body-inputs";

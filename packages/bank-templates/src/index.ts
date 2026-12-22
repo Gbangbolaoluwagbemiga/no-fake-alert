@@ -4,6 +4,8 @@
  * the circuit needs. Adding a bank = adding a template + a circuit package (docs/ADD_A_BANK.md).
  */
 
+import { GTBANK_CREDIT } from "./gtbank";
+
 export type AlertKind = "credit" | "debit";
 /** How a proof shows who was paid (CLAUDE.md 1.1a): the signed To: address, or account digits in the signed body. */
 export type BindingMethod = "ToAddress" | "BodyAccount";
@@ -34,6 +36,24 @@ export interface BankTemplate {
   keyBits: 1024 | 2048;
   /** Parses the signed Subject; returns null when it isn't this template's alert. */
   parseSubject(subject: string): SubjectFields | null;
+  /** "header" (default): every field is in signed headers. "body": fields are read from the signed body. */
+  proof?: "header" | "body";
+  /** Body templates: the most body bytes the circuit hashes (from the first field read to the end). */
+  maxBodyTail?: number;
+  /** Body templates: finds the fields in the relaxed-canonical body; null if it isn't this alert. */
+  parseBody?(canonicalBody: string): BodyFields | null;
+}
+
+/** What a body template reads, with byte offsets into the canonical body. */
+export interface BodyFields {
+  kind: AlertKind;
+  /** Whole naira as printed, digits only. */
+  amountNaira: string;
+  last4: string;
+  /** Offset of the first byte the circuit anchors on. */
+  creditAt: number;
+  /** Offset of the Amount row. */
+  amountAt: number;
 }
 
 const TESTBANK_CREDIT_SUBJECT = /^TestBank Credit: NGN ([0-9][0-9,]*\.[0-9]{2}) to \*\*\*\*([0-9]{4}) from ([A-Z .'-]+); narr: (.*)$/;
@@ -74,7 +94,7 @@ export const TESTBANK_DEBIT: BankTemplate = {
   },
 };
 
-export const TEMPLATES: BankTemplate[] = [TESTBANK_CREDIT, TESTBANK_DEBIT];
+export const TEMPLATES: BankTemplate[] = [TESTBANK_CREDIT, TESTBANK_DEBIT, GTBANK_CREDIT];
 
 /** The template whose subject this alert matches, or null. */
 export function templateFor(subject: string): BankTemplate | null {
@@ -93,3 +113,4 @@ export function koboToNaira(kobo: bigint): string {
   return `${naira.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${k}`;
 }
 export * from "./names";
+export * from "./gtbank";

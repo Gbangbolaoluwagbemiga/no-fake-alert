@@ -19,6 +19,7 @@ pub mod dkim;
 pub mod address;
 pub mod amount;
 pub mod date;
+pub mod body;
 
 /// A run of bytes inside the header: `index` is the first byte, `length` the count.
 pub struct Sequence {

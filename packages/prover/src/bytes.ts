@@ -7,6 +7,12 @@ export function base64ToBytes(b64: string): Uint8Array {
   return out;
 }
 
+export function bytesToBase64(b: Uint8Array): string {
+  let bin = "";
+  for (const x of b) bin += String.fromCharCode(x);
+  return btoa(bin);
+}
+
 export const bytesToHex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
 
 export function hexToBytes(h: string): Uint8Array {

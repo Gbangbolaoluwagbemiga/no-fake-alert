@@ -251,3 +251,58 @@ fn admin_transfer_needs_both_the_old_and_new_admin_to_sign() {
     assert!(signers.contains(&next), "new admin signed");
     assert_eq!(s.client.admin(), next);
 }
+
+// GTBank's body-proof circuit (2^20 gates: RSA-1024 + SHA-256 over ~3 KB of signed body).
+// The fixture is the fictional LayoutBank alert (GTBank's layout, a committed test key);
+// no real email is in the repo. Regenerate: scripts layout-fixture, then prove-alert.
+const GTB_VK: &[u8] = include_bytes!("../../fixtures/gtbank_credit/vk");
+const GTB_PROOF: &[u8] = include_bytes!("../../fixtures/gtbank_credit/proof");
+const GTB_PUBLIC_INPUTS: &[u8] = include_bytes!("../../fixtures/gtbank_credit/public_inputs");
+
+fn register_gtbank(s: &Setup) -> Symbol {
+    let id = symbol_short!("gtb_cr");
+    let pid = s.client.propose_circuit(
+        &id,
+        &symbol_short!("GTBANK"),
+        &AlertKind::Credit,
+        &BindingMethod::ToAddress,
+        &ProofSystem::UltraHonkKeccakZk,
+        &Bytes::from_slice(&s.env, GTB_VK),
+    );
+    s.env.ledger().with_mut(|l| l.timestamp += TIMELOCK);
+    s.client.execute_circuit(&pid);
+    id
+}
+
+/// Budget numbers go to docs/BENCHMARKS.md. Run: cargo test -p nfa-verifier budget -- --nocapture
+#[test]
+fn budget_verify_gtbank_credit_body_proof() {
+    let s = setup();
+    let id = register_gtbank(&s);
+    let proof = Bytes::from_slice(&s.env, GTB_PROOF);
+    let pi = inputs(&s.env, GTB_PUBLIC_INPUTS);
+    s.env.cost_estimate().budget().reset_unlimited();
+    let facts = s.client.verify(&id, &proof, &pi);
+    let cpu = s.env.cost_estimate().budget().cpu_instruction_cost();
+    let mem = s.env.cost_estimate().budget().memory_bytes_cost();
+    std::println!("BUDGET verify gtbank_credit: cpu_insns={cpu} mem_bytes={mem}");
+    assert_eq!(facts.bank_id, symbol_short!("GTBANK"));
+    assert_eq!(facts.kind, AlertKind::Credit);
+    assert_eq!(facts.amount_kobo, 5_001_300);
+    assert_eq!(facts.account_last4, 3456);
+    assert!(cpu < 150_000_000, "verification too expensive: {cpu}");
+}
+
+#[test]
+fn gtbank_proof_with_an_edited_amount_is_rejected() {
+    let s = setup();
+    let id = register_gtbank(&s);
+    let proof = Bytes::from_slice(&s.env, GTB_PROOF);
+    let mut raw = GTB_PUBLIC_INPUTS.to_vec();
+    raw[6 * 32 + 31] ^= 1; // amount_kobo
+    let pi = inputs(&s.env, &raw);
+    assert_eq!(
+        s.client.try_verify(&id, &proof, &pi),
+        Err(Ok(VerifierError::InvalidProof))
+    );
+}

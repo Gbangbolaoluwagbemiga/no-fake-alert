@@ -65,7 +65,7 @@ export function pickBankSignature(sigs: DkimSignature[], template: BankTemplate)
   return sig;
 }
 
-function lineSeq(lines: string[], name: string): Seq {
+export function lineSeq(lines: string[], name: string): Seq {
   let offset = 0;
   let found: Seq | undefined;
   for (const line of lines) {
@@ -79,7 +79,7 @@ function lineSeq(lines: string[], name: string): Seq {
   return found;
 }
 
-function tagSeq(text: string, dkim: Seq, tag: string): Seq {
+export function tagSeq(text: string, dkim: Seq, tag: string): Seq {
   const line = text.slice(dkim.index, dkim.index + dkim.length);
   const valueStart = "dkim-signature:".length;
   let pos = valueStart;
@@ -94,7 +94,7 @@ function tagSeq(text: string, dkim: Seq, tag: string): Seq {
   throw new Error(`DKIM tag ${tag}= missing`);
 }
 
-function addressSeq(text: string, field: Seq, nameLen: number): Seq {
+export function addressSeq(text: string, field: Seq, nameLen: number): Seq {
   const value = text.slice(field.index + nameLen, field.index + field.length);
   const start = field.index + nameLen;
   if (value.endsWith(">")) {
@@ -104,7 +104,7 @@ function addressSeq(text: string, field: Seq, nameLen: number): Seq {
   return { index: start, length: value.length };
 }
 
-const at = (text: string, s: Seq) => text.slice(s.index, s.index + s.length);
+export const at = (text: string, s: Seq) => text.slice(s.index, s.index + s.length);
 
 /**
  * Builds the circuit inputs for a credit alert. Throws with a clear message if the email

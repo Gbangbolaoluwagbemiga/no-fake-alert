@@ -6,6 +6,8 @@
 *.pem
 *.key
 !fixtures/testbank/**/*.pem
+# Real banks' PUBLIC DKIM keys, as published in DNS (never a private key).
+!fixtures/banks/*.public.pem
 # TestBank's PUBLIC key, served to browsers for the in-page DKIM check (CI checks it matches the fixture).
 !apps/web/public/circuits/testbank-nfa2026.pem
 

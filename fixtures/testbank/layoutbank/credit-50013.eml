@@ -1,0 +1,138 @@
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=layoutbank.test; s=mail4; h=from:to:subject:message-id:content-transfer-encoding:date:mime-version:content-type; bh=o5KJXw+XKZ0BL4KNgjlu1xnme1RbBp+ENcnn1JHUmqM=; b=E0W53TXpX3F2+pF7YyOMKo1l2frjRbDZpzLcsY5gWyZAz0XtbuwOsBfkHChLN4Nb7UqYQb6x+BQzLEhNtRgFA5x/Hb6SqzxCeo/5cwSZ4wzM3CBkOAfUoF2FzaAedQkfuN55vFxDme3qk/6lUfnYHvOkf9o8lmOxV+vGz1CcJMo=
+From: LayoutBank GeNS <GeNS@layoutbank.test>
+To: merchant@example.com
+Subject: Transaction Notification
+Date: Thu, 24 Dec 2026 16:45:50 +0000
+Message-ID: <fixture-50013@layoutbank.test>
+MIME-Version: 1.0
+Content-Type: text/html; charset=us-ascii
+Content-Transfer-Encoding: quoted-printable
+
+<html>
+<body>
+ <table width=3D"100%">
+ <tr>
+ <td>
+ Dear ADA FICTIONAL CUSTOMER
+ </td>
+ </tr>
+ <tr>
+ <td>
+ <u>LayoutBank electronic Notification Service</u>
+ </td>
+ </tr>
+ <tr>
+ <td colspan=3D"10">
+ We wish to inform you that a CREDIT transaction occurred =
+on your account with us.
+ </td>
+ </tr>
+ <tr>
+ <td colspan=3D"10">
+ &nbsp;
+ </td>
+ </tr>
+ <tr>
+ <td colspan=3D"10">
+ The details of this transaction are shown below:
+ </td>
+ </tr>
+ <tr>
+ <td colspan=3D"10"></td>
+ </tr>
+ <tr>
+ <td colspan=3D"10">
+ <h4>
+ <u>Transaction Notification</u>
+ </h4>
+ </td>
+ </tr>
+ <tr>
+ <td>
+ <table width=3D"1520px" border=3D"0">
+ <tr>
+ <td width=3D"130">
+ Account Number
+ </td>
+ <td width=3D"10">
+ :
+ </td>
+ <td colspan=3D"8" width=3D"549">
+ ******3456
+ </td>
+ </tr>
+ <tr>
+ <td width=3D"130">
+ Transaction Location
+ </td>
+ <td>
+ :
+ </td>
+ <td colspan=3D"8">
+ 205
+ </td>
+ </tr>
+ <tr>
+ <td width=3D"130" height=3D"19">
+ Description
+ </td>
+ <td>
+ :
+ </td>
+ <td colspan=3D"8">
+ =20
+ 000000000000000000000000000000-ADA FICTIONAL SENDER
+ =20
+ </td>
+ </tr>
+ <tr>
+ <td width=3D"130">
+ Amount
+ </td>
+ <td>
+ :
+ </td>
+ <td colspan=3D"8">
+ NGN&nbsp;50013
+ </td>
+ </tr>
+ <tr>
+ <td width=3D"130">
+ Value Date
+ </td>
+ <td>
+ :
+ </td>
+ <td colspan=3D"8">
+ 2026-12-24
+ </td>
+ </tr>
+ <tr>
+ <td width=3D"130">
+ Remarks
+ </td>
+ <td>
+ :
+ </td>
+ <td colspan=3D"8">
+ FICTIONAL REMARKS
+ </td>
+ </tr>
+ <tr>
+ <td width=3D"130">
+ Time of Transaction
+ </td>
+ <td>
+ :
+ </td>
+ <td colspan=3D"8">
+ 5:45:50 PM
+ </td>
+ </tr>
+ </table>
+ </td>
+ </tr>
+ </table>
+ <p>Thank you for choosing LayoutBank (a fictional bank used in tests).</p>
+</body>
+</html>
