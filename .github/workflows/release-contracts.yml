@@ -79,6 +79,25 @@ jobs:
         uses: actions/attest-build-provenance@v2
         with:
           subject-path: release/*.wasm
+      # The step stellar-expert/soroban-build-workflow ends with: tell StellarExpert which run built
+      # which wasm, so it can match the hash against this run's attestation and show the contract's
+      # source as validated. Sent for both networks; a failure here never fails the release.
+      - name: send each wasm to StellarExpert contract validation
+        if: ${{ !github.event.repository.private }}
+        working-directory: release
+        run: |
+          for f in *.wasm; do
+            hash=$(sha256sum "$f" | cut -d' ' -f1)
+            pkg=$(basename "$f" .wasm | tr '_' '-')
+            body=$(jq -nc --arg r "${{ github.server_url }}/${{ github.repository }}" --arg c "$(git -C .. rev-parse HEAD)" \
+              --arg j "${{ github.job }}" --arg id "${{ github.run_id }}" --arg h "$hash" --arg p "$pkg" --arg rel "contracts" \
+              '{repository:$r, commitHash:$c, jobId:$j, runId:$id, contractHash:$h, packageName:$p, relativePath:$rel}')
+            for net in public testnet; do
+              code=$(curl -s -o /tmp/se.out -w '%{http_code}' -X POST "https://api.stellar.expert/explorer/$net/contract-validation/match" \
+                -H 'Content-Type: application/json' --max-time 15 -d "$body" || echo 000)
+              echo "$f $hash $net -> HTTP $code $(head -c 200 /tmp/se.out)"
+            done
+          done
       - name: publish the release
         if: ${{ github.event_name == 'push' }}
         working-directory: release
