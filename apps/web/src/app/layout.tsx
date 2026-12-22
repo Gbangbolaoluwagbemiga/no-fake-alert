@@ -17,7 +17,10 @@ export const metadata: Metadata = {
     "Proof of naira payment for every P2P platform: an order is marked paid only when a zero-knowledge proof of the bank's own DKIM-signed alert email verifies on Stellar. No screenshots, no spoofed SMS, no shared bank logins.",
   openGraph: { title: "No Fake Alert", description: "Fake alerts end here. Proof of naira payment for every P2P platform, on Stellar.", type: "website" },
   applicationName: "No Fake Alert",
-  icons: { icon: "/icons/icon-192.png", apple: "/icons/apple-touch-icon.png" },
+  icons: {
+    icon: [{ url: "/favicon.ico", sizes: "16x16 32x32 48x48" }, { url: "/icons/favicon.svg", type: "image/svg+xml" }, { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
+    apple: "/icons/apple-touch-icon.png",
+  },
   appleWebApp: { capable: true, title: "No Fake Alert", statusBarStyle: "black-translucent" },
 };
 
