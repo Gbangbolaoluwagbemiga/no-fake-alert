@@ -6,23 +6,47 @@ import { Client as MatchFundClient, type Campaign, type Pledge } from "./generat
 import { Client as AttestClient } from "./generated/attest";
 import type { Ad, Deal, Reputation } from "./generated/escrow";
 import { TESTNET, type NfaNetwork } from "./network";
+import { buildingUnsimulated } from "./feebump";
 
 /** Options for write calls: who signs (`publicKey`) and how (`signTransaction`, e.g. a wallet or passkey kit). */
 export interface Signer {
   publicKey?: string;
   signTransaction?: ConstructorParameters<typeof EscrowClient>[0]["signTransaction"];
   signAuthEntry?: ConstructorParameters<typeof EscrowClient>[0]["signAuthEntry"];
+  /** false: calls return unsimulated, for a submitter that simulates itself (the web's passkey wallet). */
+  simulate?: boolean;
+}
+
+/**
+ * While `sendWithFeeBumpFallback` rebuilds a call (feebump.ts), method calls on these clients
+ * skip simulation, so the call's contract, method, arguments and signer can be recovered.
+ * Otherwise the clients behave exactly as generated.
+ */
+function unsimulatedWhenRebuilding<C extends object>(c: C): C {
+  return new Proxy(c, {
+    get(target, prop, receiver) {
+      const v = Reflect.get(target, prop, receiver) as unknown;
+      if (typeof v !== "function" || !buildingUnsimulated()) return v;
+      const fn = v as (...a: unknown[]) => unknown;
+      // stellar-sdk gives functions without inputs a one-parameter method `(options)`.
+      const noArgs = fn.length === 1;
+      return noArgs
+        ? (opts?: object) => fn.call(target, { ...opts, simulate: false })
+        : (args: unknown, opts?: object) => fn.call(target, args, { ...opts, simulate: false });
+    },
+  });
 }
 
 export function clients(net: NfaNetwork = TESTNET, signer: Signer = {}) {
   const base = { rpcUrl: net.rpcUrl, networkPassphrase: net.networkPassphrase, ...signer };
+  const w = unsimulatedWhenRebuilding;
   return {
-    escrow: new EscrowClient({ ...base, contractId: net.contracts.escrow }),
-    registry: new RegistryClient({ ...base, contractId: net.contracts.registry }),
-    verifier: new VerifierClient({ ...base, contractId: net.contracts.verifier }),
-    arbitration: new ArbitrationClient({ ...base, contractId: net.contracts.arbitration }),
-    matchFund: new MatchFundClient({ ...base, contractId: net.contracts.matchFund }),
-    attest: new AttestClient({ ...base, contractId: net.contracts.attest }),
+    escrow: w(new EscrowClient({ ...base, contractId: net.contracts.escrow })),
+    registry: w(new RegistryClient({ ...base, contractId: net.contracts.registry })),
+    verifier: w(new VerifierClient({ ...base, contractId: net.contracts.verifier })),
+    arbitration: w(new ArbitrationClient({ ...base, contractId: net.contracts.arbitration })),
+    matchFund: w(new MatchFundClient({ ...base, contractId: net.contracts.matchFund })),
+    attest: w(new AttestClient({ ...base, contractId: net.contracts.attest })),
   };
 }
 

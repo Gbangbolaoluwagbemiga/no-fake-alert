@@ -4,8 +4,13 @@ import { clients, type escrow } from "@nofakealert/sdk";
 import { chain } from "./chain";
 import { NET } from "./config";
 
-/** Contract calls built for a passkey smart account: simulated here, signed and sponsored by the wallet. */
-export const writer = () => clients(NET).escrow;
+/**
+ * Contract calls built for a passkey smart account. They're left unsimulated: the wallet's
+ * `submit` simulates them, so it can take the fee-bump route when a call costs more than a
+ * uint32 fee allows (testnet rent, Dec 2026; lib/wallet.tsx).
+ */
+const writers = () => clients(NET, { simulate: false });
+export const writer = () => writers().escrow;
 
 /**
  * Opens a deal on an ad. The contract picks the unique naira amount and the reference.
@@ -29,10 +34,10 @@ export async function takeAd(submit: (tx: never) => Promise<string>, adId: numbe
 }
 
 /** Arbitration calls (evidence) built the same way. */
-export const arbitrationWriter = () => clients(NET).arbitration;
+export const arbitrationWriter = () => writers().arbitration;
 
 /** Naira Match Fund calls (pledge, settle), sponsored by the relayer like escrow calls. */
-export const fundWriter = () => clients(NET).matchFund;
+export const fundWriter = () => writers().matchFund;
 
 /** Pledges a donation and returns its id, found like takeAd finds the new deal. */
 export async function pledge(submit: (tx: never) => Promise<string>, campaignId: number, donor: string, amountKobo: bigint) {

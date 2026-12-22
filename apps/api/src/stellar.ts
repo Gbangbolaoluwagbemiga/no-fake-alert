@@ -1,6 +1,7 @@
 import { Asset, BASE_FEE, Contract, Horizon, Keypair, Operation, TransactionBuilder, nativeToScVal, rpc } from "@stellar/stellar-sdk";
 import type { NfaNetwork } from "@nofakealert/sdk";
 import { retrying, serial, submit } from "./serial";
+import { sendWithFeeBumpFallback } from "@nofakealert/sdk";
 
 /** Circle's testnet USDC (D-011). */
 export const USDC = new Asset("USDC", "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5");
@@ -37,6 +38,23 @@ export function stellarOps(net: NfaNetwork) {
       if (await exists(pub)) return false;
       const r = await fetch(`https://friendbot.stellar.org/?addr=${pub}`);
       if (!r.ok && !(await exists(pub))) throw new Error(`friendbot failed: ${r.status}`);
+      return true;
+    },
+    /**
+     * Testnet only: keeps `pub` above `minXlm` by funding a fresh account with friendbot and
+     * merging it into `pub` (+~10,000 XLM). Needed since testnet rent rose (Dec 2026): one
+     * order or deal now costs hundreds of testnet XLM. Merging needs only the fresh account's
+     * signature, so this never touches `pub`'s key. Returns true if it topped up.
+     */
+    async topUp(pub: string, minXlm = 4_000): Promise<boolean> {
+      if (net.name !== "testnet") return false;
+      const a = await horizon.loadAccount(pub).catch(() => null);
+      if (!a) return false;
+      if (Number(a.balances.find((b) => b.asset_type === "native")?.balance ?? 0) >= minXlm) return false;
+      const fresh = Keypair.random();
+      const r = await fetch(`https://friendbot.stellar.org/?addr=${fresh.publicKey()}`);
+      if (!r.ok) throw new Error(`friendbot failed: ${r.status}`);
+      await classic(fresh, [Operation.accountMerge({ destination: pub }) as unknown as ReturnType<typeof Operation.payment>]);
       return true;
     },
     async xlmBalance(pub: string) {
@@ -92,7 +110,14 @@ export function stellarOps(net: NfaNetwork) {
       }));
     },
     serial,
-    submit,
+    /**
+     * Builds and sends one contract call for `account`, in the account's queue (serial.ts). A
+     * call whose fee is above a transaction's uint32 field (testnet rent, Dec 2026) is resent as
+     * a fee-bump paid by the same account (packages/sdk/src/feebump.ts).
+     */
+    submit<T>(account: string, build: () => Promise<{ signAndSend(): Promise<T> }>): Promise<T> {
+      return submit(account, build, (b) => sendWithFeeBumpFallback(net, b));
+    },
   };
 }
 

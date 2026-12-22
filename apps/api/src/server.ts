@@ -54,6 +54,23 @@ const platforms = platformService({ net: TESTNET, store, log, allowLocal });
 const publicUrl = env.PUBLIC_URL ?? (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : allowLocal ? `http://127.0.0.1:${env.PORT}` : undefined);
 const demoPlatforms = await startDemoPlatforms({ env, net: TESTNET, ops, log, desk, platforms, ...(publicUrl ? { publicUrl } : {}) })
   .catch((e) => { log("demo platforms failed to start", { error: String(e).slice(0, 200) }); return undefined; });
+// Testnet rent rose in Dec 2026 (one order or deal costs hundreds of testnet XLM), so every
+// account the API pays from is kept topped up from friendbot (stellar.ts topUp). Testnet only.
+const payers = () => [
+  desk.keypair.publicKey(), desk.tellerAddress, desk.arbiter.publicKey(),
+  fund.info().sponsor, fund.info().school.address,
+  ...relayer.addresses,
+  ...(demoPlatforms ? Object.values(demoPlatforms.keys).map((k) => k.publicKey()) : []),
+];
+const topUpAll = async () => {
+  for (const a of payers()) {
+    const topped = await ops.topUp(a).catch((e) => { log("top-up failed", { account: a, error: String(e).slice(0, 160) }); return false; });
+    if (topped) log("topped up from friendbot", { account: a });
+  }
+};
+void topUpAll();
+setInterval(() => void topUpAll(), 5 * 60_000).unref();
+
 const indexer = startIndexer(TESTNET, store, log, 6_000, (events) => Promise.allSettled([push.notify(events), platforms.onEvents(events)]));
 const app = buildApp({
   indexer: indexer.state,

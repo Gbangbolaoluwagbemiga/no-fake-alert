@@ -1,6 +1,6 @@
-import { CCTP_TESTNET } from "@nofakealert/sdk";
+import { CCTP_TESTNET, isFeeOverflow, sendHostFunctionWithFeeBump } from "@nofakealert/sdk";
 import { createHmac } from "node:crypto";
-import { Address, BASE_FEE, Keypair, Operation, TransactionBuilder, nativeToScVal, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
+import { Address, BASE_FEE, Keypair, Operation, Transaction, TransactionBuilder, nativeToScVal, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
 import type { NfaNetwork } from "@nofakealert/sdk";
 import { limiter } from "./ratelimit";
 
@@ -33,6 +33,14 @@ const DEAL_FNS = new Set(["release_with_proof", "release_manual", "claim_paid", 
 
 /** The fee cap per sponsored transaction, in stroops (2 XLM). */
 export const MAX_FEE = 20_000_000;
+/**
+ * Testnet only: 1,500 XLM. In December 2026 testnet's contract state passed its 7 GB target and
+ * rent for a new ledger entry rose into the hundreds of XLM, so a deal or order costs far more
+ * than 2 XLM there. Testnet XLM is free (friendbot) and the per-IP, per-caller and per-deal limits
+ * below still bound how much anyone can spend (T22). Every other network keeps MAX_FEE.
+ */
+export const TESTNET_MAX_FEE = 15_000_000_000n;
+export const sponsoredFeeCap = (net: NfaNetwork): bigint => (net.name === "testnet" ? TESTNET_MAX_FEE : BigInt(MAX_FEE));
 
 export type Verdict = { ok: true; kind: string; dealId?: string; caller?: string } | { ok: false; reason: string };
 
@@ -88,8 +96,21 @@ function channel(server: rpc.Server, net: NfaNetwork, kp: Keypair) {
       .addOperation(Operation.invokeHostFunction({ func, auth }))
       .setTimeout(60)
       .build();
-    const prepared = await server.prepareTransaction(tx);
-    if (Number(prepared.fee) > MAX_FEE) throw Object.assign(new Error("fee above the sponsorship cap"), { code: "FEE_LIMIT_EXCEEDED" });
+    const cap = sponsoredFeeCap(net);
+    let prepared: Transaction;
+    try {
+      prepared = await server.prepareTransaction(tx);
+    } catch (e) {
+      if (!isFeeOverflow(e)) throw e;
+      // Above the uint32 fee field: send it as a fee-bump paid by this channel, under the same cap.
+      try {
+        return (await sendHostFunctionWithFeeBump(net, kp, func, auth, { maxFeeStroops: cap })).hash;
+      } catch (err) {
+        if ((err as { code?: string }).code === "FEE_LIMIT_EXCEEDED") throw Object.assign(new Error("fee above the sponsorship cap"), { code: "FEE_LIMIT_EXCEEDED" });
+        throw Object.assign(new Error(`the network rejected the transaction (${String((err as Error).message).slice(0, 120)})`), { code: "ONCHAIN_FAILED" });
+      }
+    }
+    if (BigInt(prepared.fee) > cap) throw Object.assign(new Error("fee above the sponsorship cap"), { code: "FEE_LIMIT_EXCEEDED" });
     prepared.sign(kp);
     let sent = await server.sendTransaction(prepared);
     for (let i = 0; sent.status === "TRY_AGAIN_LATER" && i < 10; i++) { await sleep(1500); sent = await server.sendTransaction(prepared); }

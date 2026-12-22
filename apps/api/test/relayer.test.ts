@@ -55,3 +55,12 @@ describe("CCTP claims stay off the general relayer", () => {
     expect(v.ok).toBe(false);
   });
 });
+
+describe("sponsorship fee cap (T22)", () => {
+  it("is 2 XLM everywhere but testnet, where rent made one write cost hundreds of XLM", async () => {
+    const { sponsoredFeeCap, MAX_FEE } = await import("../src/relayer");
+    const { TESTNET } = await import("@nofakealert/sdk");
+    expect(sponsoredFeeCap({ ...TESTNET, name: "mainnet" } as never)).toBe(BigInt(MAX_FEE));
+    expect(sponsoredFeeCap(TESTNET)).toBe(15_000_000_000n);
+  });
+});

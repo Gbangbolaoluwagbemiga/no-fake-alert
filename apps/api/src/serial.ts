@@ -41,7 +41,12 @@ function errorText(e: unknown): string {
  * (simulation) happens in the queue too, so it always sees the account's current sequence
  * number; building outside and sending inside let two calls from one account collide (the
  * second carried a stale sequence). On a transient failure the call is rebuilt and resent.
+ * `send` turns a build into a sent transaction; stellar.ts passes the fee-bump fallback.
  */
-export function submit<T>(account: string, build: () => Promise<{ signAndSend(): Promise<T> }>): Promise<T> {
-  return serial(account, () => retrying(async () => (await build()).signAndSend()));
+export function submit<T>(
+  account: string,
+  build: () => Promise<{ signAndSend(): Promise<T> }>,
+  send: (b: () => Promise<{ signAndSend(): Promise<T> }>) => Promise<T> = async (b) => (await b()).signAndSend(),
+): Promise<T> {
+  return serial(account, () => retrying(() => send(build)));
 }

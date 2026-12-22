@@ -71,6 +71,11 @@ Today nothing in No Fake Alert is post-quantum secure end to end, and the README
 - The fee relayer keeps its allowlist (T22) and gets a funded budget with alerts; channels and
   limits are sized to real traffic.
 - Indexer and API: managed Postgres with backups; the indexer resumes from its cursor.
+- Storage rent: each contract extends new entries to 120 days (`TTL_EXTEND`), which is most of
+  a write's rent. Before mainnet, size it against real rent prices (a shorter extension plus a
+  periodic extender for live ads and open deals costs less; nullifiers must stay restorable, and
+  an archived one still blocks reuse because reading it fails until it's restored). On testnet
+  in December 2026 this rent made one order cost hundreds of XLM (D-035).
 - Publish reproducible wasm builds and their hashes for every release, and verify them on-chain.
 
 ## 6. Legal framing (not legal advice)
