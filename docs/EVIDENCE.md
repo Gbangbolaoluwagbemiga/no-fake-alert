@@ -244,4 +244,15 @@ Check it yourself: `verifier.circuit("gtb_credit")` returns bank `GTBANK`, proof
 
 ## Real bank proof
 
-**Partly done.** A real GTBank credit alert (owner's inbox, 2026-12-20) passes the `gtbank_credit` circuit locally: the witness solves and native `bb` proves it in 7.2 s (`scripts/prove-alert.ts`; the email and the proof stay in `~/nfa-private/`). That alert predates every order, so it can't settle one (T8). The on-chain step waits on a fresh GTBank transfer for a new order's exact unique amount; when it lands, only the transaction hash and public outputs go here.
+**Done (2026-12-22).** A real ₦119 bank transfer into a GTBank account, proven from GTBank's own DKIM-signed alert and verified on Stellar testnet. No TestBank, no mock: real naira, the bank's real email, GTBank's public DNS key.
+
+| Step | Tx / detail |
+|---|---|
+| A platform opens an order on `nfa_attest` for a GTBank account (`scripts/real-order.ts`; the contract picked the unique amount ₦119) | [`ca236c88…02dd`](https://stellar.expert/explorer/testnet/tx/ca236c889721dfec6354288ce7e4b1a4ad8aefd09f78be66b9a444d99b3302dd) |
+| The owner sends ₦119 from another bank (Opay) to the GTBank account; GTBank emails its credit alert | the email stays on the owner's Mac (`~/nfa-private/`) |
+| Teller (`BANK=GTBANK`, watched folder) checks DKIM, matches the open ₦119 order, proves the alert natively (8.2 s) and submits it | [`f48f8dce…4b83`](https://stellar.expert/explorer/testnet/tx/f48f8dceb49974b2ac54f1904038528e7096034f9030f343bdd76f5c430b4b83) |
+| `nfa_attest.is_verified(platform, order)` | `true` |
+
+Public on-chain: the bank (GTBANK), the amount, the account's last 4 digits, the alert's time, a salted hash of the alert address and the alert's nullifier. Nothing else from the email.
+
+What went wrong first, recorded as it happened: Teller's first two attempts failed before reaching the chain. (1) The `bb` binary wasn't on Teller's PATH (fixed with `BB_PATH`). (2) The submission's fee (~484 XLM at testnet's write prices that day) didn't fit a transaction's uint32 fee field; Teller and the SDK now resend such calls as a fee-bump (`invokeWithFeeBump`, D-033). The third attempt verified 19 s after the alert reached Teller's folder. Fee charged: 424.69 testnet XLM, nearly all of it for writing the alert's nullifier and the order's new state at testnet's elevated prices; the same call cost ~1.4 XLM on 2026-12-17 (docs/BENCHMARKS.md).

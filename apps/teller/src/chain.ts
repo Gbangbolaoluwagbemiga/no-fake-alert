@@ -1,7 +1,7 @@
 import { Keypair } from "@stellar/stellar-sdk";
 import { basicNodeSigner } from "@stellar/stellar-sdk/contract";
 import { Buffer } from "node:buffer";
-import { clients, decodeReference, reader, type NfaNetwork } from "@nofakealert/sdk";
+import { clients, decodeReference, invokeWithFeeBump, isFeeOverflow, reader, type NfaNetwork } from "@nofakealert/sdk";
 import type { OpenDeal, OpenOrder, TellerChain } from "./pipeline";
 
 /** The merchant's committed recipient, as platforms put it in their nfa-attest orders. */
@@ -54,6 +54,18 @@ export function rpcChain(net: NfaNetwork, merchant: string, tellerSecret: string
   const { escrow, attest } = clients(net, { publicKey: kp.publicKey(), ...signer });
   const read = reader(net);
   const send = oneAtATime();
+  /**
+   * Sends a call; if its fee won't fit a transaction's uint32 fee field (testnet write prices
+   * spiked in December 2026), resends the same call as a fee-bump paid by the Teller key.
+   */
+  const call = async <T>(c: { spec: { funcArgsToScVals(fn: string, args: object): import("@stellar/stellar-sdk").xdr.ScVal[] }; options: { contractId: string } }, fn: string, args: object, build: () => Promise<{ signAndSend(): Promise<T> }>): Promise<string> => {
+    try {
+      return sentHash((await send(build)) as Parameters<typeof sentHash>[0]);
+    } catch (e) {
+      if (!isFeeOverflow(e)) throw e;
+      return send(async () => ({ signAndSend: () => invokeWithFeeBump(net, kp, c.options.contractId, fn, c.spec.funcArgsToScVals(fn, args)) }));
+    }
+  };
   return {
     tellerAddress: kp.publicKey(),
     async openDealForAmount(nairaKobo: bigint): Promise<OpenDeal | null> {
@@ -70,7 +82,8 @@ export function rpcChain(net: NfaNetwork, merchant: string, tellerSecret: string
     async releaseWithProof(dealId, circuitId, proof, publicInputs) {
       const inputs: Buffer[] = [];
       for (let i = 0; i < publicInputs.length; i += 32) inputs.push(Buffer.from(publicInputs.subarray(i, i + 32)));
-      return sentHash(await send(() => escrow.release_with_proof({ deal_id: dealId, circuit_id: circuitId, proof: Buffer.from(proof), public_inputs: inputs })));
+      const args = { deal_id: dealId, circuit_id: circuitId, proof: Buffer.from(proof), public_inputs: inputs };
+      return call(escrow, "release_with_proof", args, () => escrow.release_with_proof(args));
     },
     // Any-platform mode: only with the merchant's recipient commitment and a deployed attest contract.
     ...(attestRecipient && net.contracts.attest ? {
@@ -84,15 +97,17 @@ export function rpcChain(net: NfaNetwork, merchant: string, tellerSecret: string
       async submitOrderProof(platform: string, orderId: string, circuitId: string, proof: Uint8Array, publicInputs: Uint8Array) {
         const inputs: Buffer[] = [];
         for (let i = 0; i < publicInputs.length; i += 32) inputs.push(Buffer.from(publicInputs.subarray(i, i + 32)));
-        return sentHash(await send(() => attest.submit_proof({ platform, order_id: Buffer.from(orderId, "hex"), circuit_id: circuitId, proof: Buffer.from(proof), public_inputs: inputs })));
+        const args = { platform, order_id: Buffer.from(orderId, "hex"), circuit_id: circuitId, proof: Buffer.from(proof), public_inputs: inputs };
+        return call(attest, "submit_proof", args, () => attest.submit_proof(args));
       },
     } : {}),
     /** Raises "not received" for a PaidClaimed deal; the bond comes from the ad's reserve (Teller mode). */
     async flagNotReceived(dealId: bigint) {
-      return sentHash(await send(() => escrow.flag_not_received({ deal_id: dealId, caller: kp.publicKey() })));
+      const args = { deal_id: dealId, caller: kp.publicKey() };
+      return call(escrow, "flag_not_received", args, () => escrow.flag_not_received(args));
     },
     async heartbeat(adId: number) {
-      return sentHash(await send(() => escrow.heartbeat({ ad_id: adId })));
+      return call(escrow, "heartbeat", { ad_id: adId }, () => escrow.heartbeat({ ad_id: adId }));
     },
   };
 }

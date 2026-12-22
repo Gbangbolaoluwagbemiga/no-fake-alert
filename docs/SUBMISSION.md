@@ -66,7 +66,7 @@ All transactions are listed in [EVIDENCE.md](EVIDENCE.md).
 - **Testnet only.**
 - **No outside users yet.** Every order, deal and proof so far came from our own demo desk, demo platforms and test scripts. /stats shows them apart.
 - **No platform has integrated.** The two on /platforms are fictional, run by our API.
-- **TestBank is fictional,** so anyone can run the flow. The site signs a TestBank alert for whatever you type: the signature check and the proof are real, the payment isn't, and TestBank receipts are labelled demo. GTBank is the first real bank: its DKIM key (RSA-1024) and its credit circuit (a body proof, since GTBank's subject carries no amount) are registered on testnet, and a real GTBank alert passes the circuit locally. The on-chain proof of a real payment needs a fresh transfer for an open order; until then it is not done.
+- **TestBank is fictional,** so anyone can run the flow. The site signs a TestBank alert for whatever you type: the signature check and the proof are real, the payment isn't, and TestBank receipts are labelled demo. GTBank is the first real bank: its DKIM key (RSA-1024) and its credit circuit (a body proof, since GTBank's subject carries no amount) are registered on testnet, and a real ₦119 GTBank transfer was proven from GTBank's own signed alert and verified on Stellar testnet ([`f48f8dce…4b83`](https://stellar.expert/explorer/testnet/tx/f48f8dceb49974b2ac54f1904038528e7096034f9030f343bdd76f5c430b4b83)).
 - **KYC is a labelled mock.**
 - **The ZK verifier code is unaudited.** It's newer than the upstream audit; each circuit records its proof system, so it can be swapped through the timelock.
 - **No merchant or platform feedback yet.** We quote none.

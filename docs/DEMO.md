@@ -40,7 +40,7 @@ Everything here is live on testnet: https://no-fake-alert.vercel.app. Record at 
   - Don't show the KYC check without its MOCK label on screen.
 - **Zero-knowledge is accurate** (UltraHonk with `UltraKeccakZKFlavor`, D-028), but the upstream ZK verifier is unaudited: don't call it audited. Say the email never leaves the merchant's machine.
 - **Merchant quotes:** only real ones the owner confirms. If there are none, leave them out.
-- **Real-bank proof:** show the GTBank tx only once the fresh-transfer run exists (docs/EVIDENCE.md). Otherwise show GTBank in `/banks` (key and circuit registered) and say plainly that TestBank stands in for the payment.
+- **Real-bank proof:** show [`f48f8dce…4b83`](https://stellar.expert/explorer/testnet/tx/f48f8dceb49974b2ac54f1904038528e7096034f9030f343bdd76f5c430b4b83) on stellar.expert: a real ₦119 GTBank transfer verified on-chain. Say that the live demo uses TestBank so viewers can try it without a Nigerian bank account.
 
 ## Backup clips (record once, in case the network stalls during the take)
 

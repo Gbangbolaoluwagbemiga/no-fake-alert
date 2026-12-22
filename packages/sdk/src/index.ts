@@ -15,3 +15,4 @@ export * as attest from "./generated/attest";
 export * from "./attest";
 export * from "./cctp";
 export * from "./receipt";
+export * from "./feebump";
