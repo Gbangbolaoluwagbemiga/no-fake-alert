@@ -25,12 +25,15 @@ import { watchGmail } from "./gmail";
 import { startTelegram } from "./telegram";
 import { startWhatsApp } from "./whatsapp";
 import { claudeAssistant } from "./assistant";
+import { parseAdIds } from "./ad-ids";
 
 const root = resolve(import.meta.dirname, "../../..");
+
 const Env = z.object({
   TELLER_SECRET: z.string().regex(/^S[A-Z2-7]{55}$/, "TELLER_SECRET must be a Stellar secret key (the scoped teller key, never the merchant's)"),
   MERCHANT_ADDRESS: z.string().regex(/^[GC][A-Z2-7]{55}$/),
-  AD_IDS: z.string().transform((s) => s.split(",").map((x) => Number(x.trim())).filter((n) => Number.isInteger(n) && n >= 0)),
+  /** Comma-separated escrow ad ids; empty for a merchant who only serves platform orders (nfa-attest). */
+  AD_IDS: z.string().default("").transform(parseAdIds),
   ALERT_ADDRESS: z.string().email(),
   TO_SALT: z.string().transform((s) => BigInt(s)),
   NAME_SALT: z.string().default("0").transform((s) => BigInt(s)),

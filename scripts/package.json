@@ -21,6 +21,7 @@
     "cctp-deposit": "tsx cctp-deposit.ts",
     "multisig": "tsx multisig-admin.ts",
     "prove-alert": "tsx prove-alert.ts",
-    "layout-fixture": "tsx layout-fixture.ts"
+    "layout-fixture": "tsx layout-fixture.ts",
+    "real-order": "tsx real-order.ts"
   }
 }
