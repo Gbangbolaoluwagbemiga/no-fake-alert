@@ -217,6 +217,8 @@ The first run, on the retired v1 contract, is history: open `d0d4b3cf5422e61e1ee
 
 **Teller in any-platform mode, through the hosted API flow (local run against testnet):** a fictional platform's order was proven by the desk's Teller with no deal involved (`submit_proof` `0520eddfecee7013a12f163eb414534b1c2920bb2c255f47d3365a7d0d2dfcfd`), both signed webhooks (`order_opened`, `payment_verified`) were delivered with status 200 and verified by the receiver, and the reuse on the other platform was refused ("This alert was already used."; its order cancelled in `2ab3e40a33cff9a1660b21690308443a7ab2f4d8997bd81bb2e16b5726cab3c7`). Browser test: `apps/web/e2e/platforms.spec.ts`.
 
+**A merchant's own cloud Teller proving another platform's order (production, 2026-12-23):** Demo Platform B (fictional) opened an `nfa-attest` order for the NFA Cloud Desk; the buyer paid from a TestBank account; the cloud desk's Teller, a separate Railway service holding only its scoped key, proved the alert and submitted it itself (`submit_proof` [`63d75c3c3cd02eca6162954e94cc981fca188ffd35f4798f3bba4a9685c2d998`](https://stellar.expert/explorer/testnet/tx/63d75c3c3cd02eca6162954e94cc981fca188ffd35f4798f3bba4a9685c2d998), source `GCZEVJQP…VS55`, the Teller key). The platform then received its signed `payment_verified` webhook. Browser test: the second test in `apps/web/e2e/platforms.spec.ts`.
+
 ## Second app: Naira Match Fund
 
 | Step | Tx |
