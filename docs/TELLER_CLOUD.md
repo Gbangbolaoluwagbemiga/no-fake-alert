@@ -99,5 +99,7 @@ whose Teller is its own Railway service, built from `apps/teller/Dockerfile` wit
 `RAILWAY_DOCKERFILE_PATH=apps/teller/Dockerfile` and the variables above, exactly as a merchant would
 deploy theirs. The API holds none of its keys: a TestBank payment on ad 11 is delivered to the
 Teller's HTTP inbox, and the deal page reads the job steps back from `/jobs`. Setup script:
-`pnpm --filter @nofakealert/scripts cloud-desk` (D-040). Not tested: the Render button, which
+`pnpm --filter @nofakealert/scripts cloud-desk` (D-040). First release by it: deal 37,
+[`d3256517…077a`](https://stellar.expert/explorer/testnet/tx/d3256517e98a472e6b101f9bad285b04494b7501cbedf8e1390c40f8dd05077a)
+(`e2e/deal.spec.ts` "cloud desk", on production). Not tested: the Render button, which
 needs a Render account.
