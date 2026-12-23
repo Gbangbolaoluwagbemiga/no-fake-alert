@@ -1,5 +1,6 @@
 import { rpc, scValToNative, type xdr } from "@stellar/stellar-sdk";
 import type { NfaNetwork } from "@nofakealert/sdk";
+import { errMsg } from "./err";
 
 export interface IndexedEvent {
   id: string;
@@ -84,7 +85,7 @@ export function startIndexer(
     const res = await server.getEvents(req as Parameters<typeof server.getEvents>[0]);
     const events = res.events.map((e) => decodeEvent(e as never, names));
     await sink.save(events, res.cursor);
-    if (onEvents && events.length) await onEvents(events).catch((e) => log("indexer hook failed", { error: String(e).slice(0, 200) }));
+    if (onEvents && events.length) await onEvents(events).catch((e) => log("indexer hook failed", { error: errMsg(e) }));
     state.indexed += events.length;
     state.lastLedger = res.latestLedger;
     return events.length;

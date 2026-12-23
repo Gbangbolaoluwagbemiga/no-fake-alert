@@ -10,6 +10,7 @@ import { Teller, nativeProver, rpcChain, sentHash, watchInbox } from "@nofakeale
 import type { AppEnv } from "./env";
 import type { Kyc } from "./kyc";
 import { EURC, UNIT, type StellarOps } from "./stellar";
+import { errMsg } from "./err";
 
 /**
  * The hosted demo desk: a TestBank merchant whose Teller runs on this server, so anyone
@@ -244,7 +245,7 @@ export async function startDesk(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
         const sent = await ops.submit(merchant.publicKey(), () => escrow.refund_expired({ deal_id: d.id }));
         log("desk refunded an expired deal", { deal: d.id.toString(), tx: sentHash(sent) });
       } catch (e) {
-        log("refund_expired failed", { deal: d.id.toString(), error: String(e).slice(0, 200) });
+        log("refund_expired failed", { deal: d.id.toString(), error: errMsg(e) });
       }
     }
   }
@@ -275,7 +276,7 @@ export async function startDesk(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
     },
   );
   setInterval(() => {
-    refundExpired().then(topUp).then(topUpEurc).catch((e) => log("desk upkeep failed", { error: String(e).slice(0, 200) }));
+    refundExpired().then(topUp).then(topUpEurc).catch((e) => log("desk upkeep failed", { error: errMsg(e) }));
   }, 5 * 60_000);
 
   /**

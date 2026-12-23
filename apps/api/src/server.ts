@@ -17,6 +17,7 @@ import { startIndexer } from "./indexer";
 import { platformService } from "./platforms";
 import { startDemoPlatforms } from "./demo-platforms";
 import { startTelegram } from "./telegram-bot";
+import { errMsg } from "./err";
 
 const env = loadEnv();
 const log = (msg: string, data: Record<string, unknown> = {}) => console.log(JSON.stringify({ t: new Date().toISOString(), msg, ...data }));
@@ -40,21 +41,21 @@ for (const sig of ["SIGTERM", "SIGINT"] as const) {
     stopping = true;
     log("shutting down", { signal: sig });
     void Promise.race([Promise.allSettled([desk.pause(), sell.pause()]), new Promise((r) => setTimeout(r, 20_000))])
-      .catch((e) => log("pause on shutdown failed", { error: String(e).slice(0, 200) }))
+      .catch((e) => log("pause on shutdown failed", { error: errMsg(e) }))
       .finally(() => process.exit(0));
   });
 }
 
 const fund = await startFund(env, TESTNET, ops, log);
 const relayer = createRelayer(TESTNET, env.DEMO_MERCHANT_SECRET, log);
-for (const a of relayer.addresses) await ops.ensureFunded(a).catch((e) => log("relayer funding failed", { error: String(e) }));
+for (const a of relayer.addresses) await ops.ensureFunded(a).catch((e) => log("relayer funding failed", { error: errMsg(e) }));
 log("relayer ready", { channels: relayer.addresses });
 const push = pushService(store, vapidFrom(env.DEMO_MERCHANT_SECRET));
 const allowLocal = env.WEBHOOK_ALLOW_LOCAL === "1";
 const platforms = platformService({ net: TESTNET, store, log, allowLocal });
 const publicUrl = env.PUBLIC_URL ?? (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : allowLocal ? `http://127.0.0.1:${env.PORT}` : undefined);
 const demoPlatforms = await startDemoPlatforms({ env, net: TESTNET, ops, log, desk, platforms, ...(publicUrl ? { publicUrl } : {}) })
-  .catch((e) => { log("demo platforms failed to start", { error: String(e).slice(0, 200) }); return undefined; });
+  .catch((e) => { log("demo platforms failed to start", { error: errMsg(e) }); return undefined; });
 // Testnet rent rose in Dec 2026 (one order or deal costs hundreds of testnet XLM), so every
 // account the API pays from is kept topped up from friendbot (stellar.ts topUp). Testnet only.
 const payers = () => [
@@ -65,7 +66,7 @@ const payers = () => [
 ];
 const topUpAll = async () => {
   for (const a of payers()) {
-    const topped = await ops.topUp(a).catch((e) => { log("top-up failed", { account: a, error: String(e).slice(0, 160) }); return false; });
+    const topped = await ops.topUp(a).catch((e) => { log("top-up failed", { account: a, error: errMsg(e) }); return false; });
     if (topped) log("topped up from friendbot", { account: a });
   }
 };

@@ -2,6 +2,7 @@ import { Bot } from "grammy";
 import { decodeReference, reader, type NfaNetwork } from "@nofakealert/sdk";
 import type { Store } from "./store";
 import { EML_REPLY, PHOTO_REPLY, telegramService } from "./telegram";
+import { errMsg } from "./err";
 
 /**
  * Runs the shared bot by long polling (the API is one instance, so one poller). The token is
@@ -33,6 +34,6 @@ export function startTelegram(o: { token: string; net: NfaNetwork; store: Store;
   bot.on("message:photo", (ctx) => ctx.reply(PHOTO_REPLY));
   bot.catch((e) => o.log("telegram error", { error: String(e.error).slice(0, 200) }));
   void bot.start({ onStart: (me) => { username = me.username ?? null; o.log("telegram bot up", { bot: me.username }); } })
-    .catch((e) => o.log("telegram bot stopped", { error: String(e).slice(0, 200) }));
+    .catch((e) => o.log("telegram bot stopped", { error: errMsg(e) }));
   return { service, bot: () => username };
 }

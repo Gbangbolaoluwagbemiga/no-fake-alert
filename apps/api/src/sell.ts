@@ -11,6 +11,7 @@ import { DESK, hex32, salt, type Log } from "./desk";
 import type { AppEnv } from "./env";
 import type { Kyc } from "./kyc";
 import { UNIT, type StellarOps } from "./stellar";
+import { errMsg } from "./err";
 
 /**
  * The other direction: the demo desk buys USDC. A user locks USDC in a sell deal and names
@@ -154,7 +155,7 @@ export async function startSellDesk(env: AppEnv, net: NfaNetwork, ops: StellarOp
         else if (d.state === 2 && d.payer_bond_required && d.payer_bond === 0n) await matchBond(d);
         else if (d.state === 1 && (await read.canFinalizeDefault(d.id))) await finalize(d);
       } catch (e) {
-        log("sell upkeep failed", { deal: id, error: String(e).slice(0, 200) });
+        log("sell upkeep failed", { deal: id, error: errMsg(e) });
       } finally {
         busy.delete(id);
       }
@@ -166,7 +167,7 @@ export async function startSellDesk(env: AppEnv, net: NfaNetwork, ops: StellarOp
     catch (e) { state.error = (e as Error).message.slice(0, 300); log("sell desk bootstrap failed; retrying in 60s", { error: state.error }); setTimeout(boot, 60_000); }
   };
   await boot();
-  const timer = setInterval(() => { tick().catch((e) => log("sell tick failed", { error: String(e).slice(0, 200) })); }, SELL.pollMs);
+  const timer = setInterval(() => { tick().catch((e) => log("sell tick failed", { error: errMsg(e) })); }, SELL.pollMs);
   timer.unref();
 
   async function pause() {

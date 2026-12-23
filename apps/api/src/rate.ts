@@ -1,4 +1,5 @@
 import type { Log } from "./desk";
+import { errMsg } from "./err";
 
 /**
  * Indicative naira rate, shown next to ads so buyers can spot a bad rate (CLAUDE.md 4.10 #8).
@@ -44,7 +45,7 @@ export function startRate(log: Log, fetcher: typeof fetch = fetch) {
       current = { source: "Central Bank of Nigeria, official central rate", url: "https://www.cbn.gov.ng/rates/ExchRateByCurrency.html", ...usd, fetchedAt: new Date().toISOString() };
       log("indicative rate refreshed", { date: usd.date, naira: usd.centralKobo / 100 });
     } catch (e) {
-      log("indicative rate refresh failed", { error: String(e).slice(0, 200) });
+      log("indicative rate refresh failed", { error: errMsg(e) });
     }
   };
   void refresh();
