@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { API_URL } from "./config";
+import { withTimeout } from "./timeout";
 
 export interface DeskInfo {
   name: string;
@@ -73,14 +74,20 @@ export interface DemoOrderState {
   deliveries: Array<{ eventId: string; type: string; status: number | null; attempts: number; at: string }>;
 }
 
+/** No API call takes this long; a stalled connection must not freeze the page (lib/timeout.ts). */
+const API_TIMEOUT_MS = 45_000;
+/** Calls that prove or wait for a transaction to land on Stellar before answering. */
+const SLOW = () => AbortSignal.timeout(120_000);
+
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   let r: Response;
   try {
-    r = await fetch(`${API_URL}${path}`, { ...init, headers: { "content-type": "application/json", ...(init?.headers ?? {}) } });
-  } catch {
+    r = await fetch(`${API_URL}${path}`, { ...init, signal: init?.signal ?? AbortSignal.timeout(API_TIMEOUT_MS), headers: { "content-type": "application/json", ...(init?.headers ?? {}) } });
+  } catch (e) {
+    if ((e as Error).name === "TimeoutError") throw new Error("The No Fake Alert API didn't answer in time. Please try again.");
     throw new Error("Can't reach the No Fake Alert API right now. Please try again.");
   }
-  const body = (await r.json().catch(() => ({}))) as T & { error?: string };
+  const body = (await withTimeout(r.json(), API_TIMEOUT_MS, "The No Fake Alert API").catch(() => ({}))) as T & { error?: string };
   if (!r.ok) throw new Error(body.error ?? `Request failed (${r.status})`);
   return body;
 }
@@ -117,7 +124,7 @@ export const api = {
   telegramLink: (address: string) => call<{ url: string; expiresInSecs: number }>("/telegram/link", { method: "POST", body: JSON.stringify({ address }) }),
   fund: () => call<FundInfo>("/fund"),
   fundDonate: (pledgeId: string, token: string) =>
-    call<{ tx: string; matched: string; proveMs: number; balanceKobo?: string }>("/fund/donate", { method: "POST", body: JSON.stringify({ pledgeId, token }) }),
+    call<{ tx: string; matched: string; proveMs: number; balanceKobo?: string }>("/fund/donate", { signal: SLOW(), method: "POST", body: JSON.stringify({ pledgeId, token }) }),
   desk: () => call<DeskInfo>("/desk"),
   /** A real alert is a transfer out of the buyer's TestBank account (`token`); a forged one moves nothing. */
   pay: (dealId: string, tamper = false, fromAccount: "own" | "other" = "own", token?: string) =>
@@ -140,7 +147,7 @@ export const api = {
     if (!r.ok) throw new Error(j.error ?? `HTTP ${r.status}`);
     return { pending: false as const, tx: j.tx!, usdc: j.usdc! };
   },
-  faucet: (address: string) => call<{ tx: string; usdc: number }>("/faucet", { method: "POST", body: JSON.stringify({ address }) }),
+  faucet: (address: string) => call<{ tx: string; usdc: number }>("/faucet", { signal: SLOW(), method: "POST", body: JSON.stringify({ address }) }),
   alert: (b: { to: string; amountKobo: string; last4: string; senderName: string; narration: string; tamper: boolean; kind?: "credit" | "debit"; recipientLast4?: string; recipientName?: string }) =>
     call<{ eml: string; amount: string }>("/testbank/alert", { method: "POST", body: JSON.stringify(b) }),
   debit: (dealId: string, payerInbox?: string) =>
@@ -149,7 +156,7 @@ export const api = {
   evidence: (dealId: string) =>
     call<{ sessionIdHashOnChain: string | null; bundles: Array<{ hash: string; by: string; body: { note?: string; sessionId?: string; at?: string }; created_at: string; sessionCheck: "match" | "mismatch" | null }> }>(`/evidence/${dealId}`),
   arbiter: () => call<{ demoArbiter: string; note: string }>("/arbiter"),
-  rule: (dealId: string, winner: "payer" | "locker") => call<{ tx: string }>("/arbiter/rule", { method: "POST", body: JSON.stringify({ dealId, winner }) }),
+  rule: (dealId: string, winner: "payer" | "locker") => call<{ tx: string }>("/arbiter/rule", { signal: SLOW(), method: "POST", body: JSON.stringify({ dealId, winner }) }),
   events: (q: { dealId?: string; contract?: string; topic?: string; limit?: number }) =>
     call<{ events: Array<{ id: string; ledger: number; tx: string; contract: string; topic: string; dealId: string | null; value: Record<string, unknown>; at: string }> }>(`/events?${new URLSearchParams(Object.entries(q).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)]))}`),
   pushKey: () => call<{ publicKey: string }>("/push/key"),
@@ -160,12 +167,12 @@ export const api = {
   sellJob: (dealId: string) => call<SellJob>(`/sell/${dealId}`),
   sellNudge: (dealId: string) => call<{ ok: boolean }>(`/sell/${dealId}/nudge`, { method: "POST" }),
   demoPlatforms: () => call<DemoPlatforms>("/demo/platforms"),
-  demoOpen: (p: "a" | "b", naira: number, merchant: DemoMerchant = "desk") => call<{ order: AttestOrder; amount: string; reference: string | null }>(`/demo/platforms/${p}/orders`, { method: "POST", body: JSON.stringify({ naira, merchant }) }),
+  demoOpen: (p: "a" | "b", naira: number, merchant: DemoMerchant = "desk") => call<{ order: AttestOrder; amount: string; reference: string | null }>(`/demo/platforms/${p}/orders`, { signal: SLOW(), method: "POST", body: JSON.stringify({ naira, merchant }) }),
   /** A genuine payment needs the buyer's TestBank token and comes out of its balance; a forged alert costs nothing. */
   demoPay: (p: "a" | "b", id: string, tamper = false, token?: string) =>
     call<{ jobId: string; balanceKobo?: string }>(`/demo/platforms/${p}/orders/${id}/pay`, { method: "POST", body: JSON.stringify({ tamper, ...(token ? { token } : {}) }) }),
   demoOrder: (p: "a" | "b", id: string) => call<DemoOrderState>(`/demo/platforms/${p}/orders/${id}`),
-  demoReuse: (p: "a" | "b", id: string) => call<{ reuse: NonNullable<DemoOrderState["reuse"]> }>(`/demo/platforms/${p}/orders/${id}/reuse`, { method: "POST" }),
+  demoReuse: (p: "a" | "b", id: string) => call<{ reuse: NonNullable<DemoOrderState["reuse"]> }>(`/demo/platforms/${p}/orders/${id}/reuse`, { signal: SLOW(), method: "POST" }),
   publishReceipt: (b: { circuit: string; proof: string; publicInputs: string }) =>
     call<{ id: string; sameAlert: string[] }>("/receipts", { method: "POST", body: JSON.stringify(b) }),
   receipt: (id: string) => call<{ id: string; circuit: string; proof: string; publicInputs: string; createdAt: string; sameAlert: string[] }>(`/receipts/${id}`),

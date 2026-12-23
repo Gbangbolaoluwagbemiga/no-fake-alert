@@ -5,8 +5,10 @@ import { findDealEventTx, reader, type AdView, type DealView, type escrow } from
 
 type Reputation = escrow.Reputation;
 import { NET } from "./config";
+import { timedMethods } from "./timeout";
 
-export const chain = reader(NET);
+/** Read-only chain access for the pages. Each read gets 25 s, then the next poll retries. */
+export const chain = timedMethods(reader(NET), 25_000, "Stellar testnet");
 
 export function useAds() {
   return useQuery({ queryKey: ["ads"], queryFn: () => chain.ads(), refetchInterval: 20_000 });

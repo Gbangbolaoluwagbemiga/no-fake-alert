@@ -13,16 +13,17 @@ Everything here is live on testnet: https://no-fake-alert.vercel.app. Record at 
    - [/market](https://no-fake-alert.vercel.app/market), signed in with a passkey wallet that already has a little test USDC;
    - [stellar.expert](https://stellar.expert/explorer/testnet/contract/CCNJTA6N7TOYG2BHY72F2DBQZKJZLIMTUHMULSLTS66JBQ7ZPVYFW3Q6), on the escrow's page.
 2. **Warm-up run:** do one buy beforehand, so the circuit and the passkey prompt are warm.
-3. **Health check:** `curl https://api-production-01a06e64.up.railway.app/healthz` must show `"desk":{"ready":true`, and `curl https://api-production-01a06e64.up.railway.app/demo/platforms` must show `"webhooks":true`.
+3. **Test naira:** on /platforms, press **Get ₦200,000 test naira** in the *You are the buyer* card, so the TestBank balance is on screen before the take.
+4. **Health check:** `curl https://api-production-01a06e64.up.railway.app/healthz` must show `"desk":{"ready":true`; `curl https://api-production-01a06e64.up.railway.app/demo/platforms` must show `"webhooks":true` and both merchants (`desk`, `cloud`); `curl https://teller-cloud-production.up.railway.app/healthz` must show `"ok":true`.
 
 ## The script
 
 | Time | On screen | Say (roughly) |
 |---|---|---|
 | 0:00–0:08 | A fake transfer screenshot next to a real bank alert email | "They look the same. Only one of them can release money." |
-| 0:08–0:35 | **Open · Pay · Prove · Paid.** On /platforms, Demo Platform A opens an order (**Open**). Press **Forged alert**: refused. Press **Pay**, start the timer. Teller's steps tick by: signature checked, matched, proved (**Prove**), verified on Stellar. The platform's signed webhook lands and the order shows **Released** (**Paid**). Stop the timer. | "Open: any P2P platform opens an order with one API call. Pay: the buyer makes a normal bank transfer. A fake alert gets nowhere. Prove: the real one, signed by the bank's mail server, is proven on the merchant's machine. Paid: verified on Stellar, and the platform gets a signed webhook. No support agent read a screenshot. About two hundred naira in network fees." |
+| 0:08–0:35 | **Open · Pay · Prove · Paid.** On /platforms, Demo Platform A opens an order (**Open**). Press **Send a forged alert**: refused, and the TestBank balance doesn't move. Press **Send ₦… from TestBank**, start the timer: the balance drops by exactly the order amount. Teller's steps tick by: signature checked, matched, proved (**Prove**), verified on Stellar. The platform's signed webhook lands and the order shows **Released** (**Paid**). Stop the timer. | "Open: any P2P platform opens an order with one API call. Pay: the buyer makes a normal bank transfer; here it's TestBank, a test bank whose alerts are really DKIM-signed. A fake alert gets nowhere. Prove: the real one, signed by the bank's mail server, is proven on the merchant's machine. Paid: verified on Stellar, and the platform gets a signed webhook. No support agent read a screenshot. About two hundred naira in network fees." |
 | 0:35–0:45 | **Never twice.** Press **Reuse this alert on Platform B**: refused, "This alert was already used." | "Never twice: the same alert can't pay a second order, not even on a different platform. No single platform can build that alone." |
-| 0:45–1:00 | **The agent.** The Teller timeline and `/healthz` metrics | "Teller is the agent that does what a merchant can't: it watches the inbox day and night, checks the bank's signature, proves the payment in seconds and submits it. Its key can heartbeat and flag; it can never move money." |
+| 0:45–1:00 | **The agent.** The Teller timeline. Then, on Demo Platform B, pick the **NFA Cloud Desk** merchant and pay: its Teller is a separate always-on service, and it proves Platform B's order with its own key | "Teller is the agent that does what a merchant can't: it watches the inbox day and night, checks the bank's signature, proves the payment in seconds and submits it. Each merchant runs their own, on their laptop or in their own cloud, and one Teller covers that merchant on every platform. Its key can heartbeat and flag; it can never move money." |
 | 1:00–1:15 | Click **View tx**: stellar.expert shows `submit_proof` on `nfa_attest` | "The verdict is on-chain. A platform can check it with one read and trust nobody, us included." |
 | 1:15–1:35 | **Proof receipt**: what was proven (bank, exact amount, recipient, reference, time) and what was never sent or published. /testbank: edit one digit and the DKIM check fails. | "The email never leaves the merchant's machine. Anyone can try it without a Nigerian bank account." |
 | 1:35–1:45 | **Traders on any platform.** /verify: **Get a TestBank alert**, **Make the proof**, **Publish the receipt**, open the link. The receipt re-checks the proof on Stellar and is labelled **Demo receipt (TestBank)**, because anyone can make a TestBank alert. | "Not every platform will integrate on day one. A trader can prove their own alert in the browser and send the other side a link that checks itself on Stellar." |
@@ -44,7 +45,8 @@ Everything here is live on testnet: https://no-fake-alert.vercel.app. Record at 
 
 ## Backup clips (record once, in case the network stalls during the take)
 
-- The /platforms run: forged alert refused, real alert verified, webhook received, reuse refused.
+- The /platforms run: forged alert refused, TestBank balance debited, real alert verified, webhook received, reuse refused.
+- The Cloud Desk order on Demo Platform B, proven by the separate Teller service.
 - A buy released by Teller, with the timer visible.
 - The /testbank in-browser proof accepted by the verifier.
 - The arbiter ruling on a dispute (e2e `dispute.spec` reaches it in about 5 minutes on testnet).

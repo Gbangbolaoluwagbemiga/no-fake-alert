@@ -67,7 +67,8 @@ export function DealView({ id }: { id: string }) {
       toast[tamper || fromAccount === "other" ? "warning" : "success"](
         tamper ? "Forged alert sent to the merchant's Teller…" : fromAccount === "other" ? "Someone else's account paid. Watch Teller's name check →" : "TestBank transfer sent. Watch the alert arrive →",
       );
-      await jobs.refetch();
+      // Don't hold the button on the refresh: polling shows the alert's progress either way.
+      void jobs.refetch();
     } catch (e) {
       toast.error((e as Error).message);
     } finally {

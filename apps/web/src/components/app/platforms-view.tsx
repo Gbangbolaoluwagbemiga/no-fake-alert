@@ -163,7 +163,7 @@ function PlatformCard({ p, name, address, tb, merchants, onVerified }: { p: P; n
 
   const act = async (label: string, f: () => Promise<unknown>) => {
     setBusy(label);
-    try { await f(); await state.refetch(); } catch (e) { toast.error((e as Error).message); } finally { setBusy(null); }
+    try { await f(); void state.refetch(); } catch (e) { toast.error((e as Error).message); } finally { setBusy(null); }
   };
 
   return (
