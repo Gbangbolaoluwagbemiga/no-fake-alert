@@ -29,6 +29,7 @@ import { Keypair } from "@stellar/stellar-sdk";
 import { startWhatsApp } from "./whatsapp";
 import { claudeAssistant } from "./assistant";
 import { parseAdIds } from "./ad-ids";
+import { linkAccess, pathOf } from "./link-access";
 
 const root = resolve(import.meta.dirname, "../../..");
 
@@ -61,6 +62,11 @@ const Env = z.object({
   TELEGRAM_CHAT_ID: z.string().optional(),
   /** Shared-bot mode: NFA's API (its shared Telegram bot) instead of a bot of your own. Needs AD_IDS. */
   NFA_API_URL: z.string().url().optional(),
+  /**
+   * A cloud-deployed Teller can't be reached from localhost: with this set (24+ random
+   * characters), GET /telegram-link?token=<it> also returns a fresh private-chat link.
+   */
+  TELLER_LINK_TOKEN: z.string().min(24, "TELLER_LINK_TOKEN must be at least 24 random characters").optional(),
   /** Opt-in: the email passes through Telegram's servers. Off unless exactly "true". */
   TELEGRAM_ACCEPT_EML: z.string().default("false").transform((v) => v === "true"),
   // WhatsApp Cloud API (Meta). All five, or none.
@@ -193,11 +199,15 @@ const whatsapp = env.WHATSAPP_TOKEN && env.WHATSAPP_PHONE_NUMBER_ID && env.WHATS
 createServer((req, res) => {
   if (whatsapp && req.url?.startsWith("/whatsapp")) {
     void whatsapp.handle(req, res);
-  } else if (req.url === "/telegram-link" && shared && /^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(req.socket.remoteAddress ?? "")) {
-    // Local only: a fresh private-chat link for the merchant on this machine.
-    shared.link().then((url) => { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify({ url })); },
-      (e) => { res.writeHead(502, { "content-type": "application/json" }); res.end(JSON.stringify({ error: String(e) })); });
-  } else if (req.url === "/healthz") {
+  } else if (pathOf(req.url) === "/telegram-link" && shared && linkAccess({ url: req.url ?? "/", remoteAddress: req.socket.remoteAddress }, env.TELLER_LINK_TOKEN)) {
+    // A fresh private-chat link: from this machine, or with TELLER_LINK_TOKEN on a cloud Teller.
+    // A browser is sent straight to Telegram; curl gets JSON.
+    const browser = /text\/html/.test(req.headers.accept ?? "");
+    shared.link().then((url) => {
+      if (browser) res.writeHead(302, { location: url, "cache-control": "no-store" }).end();
+      else { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }); res.end(JSON.stringify({ url })); }
+    }, (e) => { res.writeHead(502, { "content-type": "application/json" }); res.end(JSON.stringify({ error: String(e).slice(0, 200) })); });
+  } else if (pathOf(req.url) === "/healthz") {
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify({ ok: true, teller: chain.tellerAddress, merchant: env.MERCHANT_ADDRESS, metrics: teller.metrics }));
   } else {

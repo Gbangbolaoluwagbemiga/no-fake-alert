@@ -22,6 +22,7 @@ import { useProver } from "@/hooks/use-prover";
 import { NET } from "@/lib/config";
 import { cn } from "@/lib/utils";
 import { OnboardingWizard, setupVerified, type MerchantProfile } from "@/components/app/onboarding-wizard";
+import { TellerCloud } from "@/components/app/teller-cloud";
 
 /** The merchant's private alert profile. Kept only in this browser: the chain sees salted hashes. */
 type Profile = MerchantProfile;
@@ -111,7 +112,7 @@ function Dashboard({ address }: { address: string }) {
           <div className="space-y-6">
             {profile && <OnboardingWizard profile={profile} save={saveProfile} />}
             {profile && <CreateAd address={address} profile={profile} balance={bal.data ?? 0n} busy={busy} run={run} submit={w.submit} />}
-            {profile && <TellerSetup address={address} profile={profile} adIds={mine.map((a) => a.id)} />}
+            {profile && <TellerSetup address={address} profile={profile} adIds={mine.map((a) => a.id)} busy={busy} run={run} submit={w.submit} />}
             <CrossChainDeposit address={address} />
           </div>
           <div className="space-y-6">
@@ -263,7 +264,8 @@ function CreateAd({ address, profile, balance, busy, run, submit }: { address: s
       merchant: address, side: 0, asset: token,
       rate_kobo: BigInt(Math.round(Number(f.rate) * 100)), min_amount: parseAsset(f.min), max_amount: parseAsset(f.max),
       recipient: {
-        bank_id: "TESTBANK",
+        // The bank the merchant's own test alert came from (onboarding wizard).
+        bank_id: profile.verified?.bank ?? "TESTBANK",
         email_hash: hex32(commitments.toAddress(profile.alertAddress, BigInt(profile.toSalt))),
         last4: Number(profile.last4),
         name_hash: hex32(commitments.name(profile.name, BigInt(profile.nameSalt))),
@@ -279,7 +281,7 @@ function CreateAd({ address, profile, balance, busy, run, submit }: { address: s
   return (
     <section className="rounded-3xl border bg-card/70 p-6">
       <p className="mb-1 flex items-center gap-2 font-semibold"><Plus className="size-4 text-verified" /> Create an ad</p>
-      <p className="mb-5 text-xs text-muted-foreground">{ready ? <>Paid to <span className="font-mono">****{profile.last4}</span>, alerts to {profile.alertAddress}. TestBank is the only bank live today.</> : "Unlocks once your alert setup passes every check above."}</p>
+      <p className="mb-5 text-xs text-muted-foreground">{ready ? <>Paid to <span className="font-mono">****{profile.last4}</span>, alerts to {profile.alertAddress}, {profile.verified?.bank === "GTBANK" ? "GTBank" : "TestBank"} alerts (from your setup check).</> : "Unlocks once your alert setup passes every check above."}</p>
       <div className={cn("grid gap-3", !ready && "pointer-events-none opacity-50")} aria-disabled={!ready}>
         <div className="flex items-center gap-2 text-sm" role="radiogroup" aria-label="Asset">
           {(["USDC", "EURC"] as const).map((x) => (
@@ -353,7 +355,8 @@ function OpenDeals({ deals, loading, profile, busy, run, submit }: { deals: Deal
   );
 }
 
-function TellerSetup({ address, profile, adIds }: { address: string; profile: Profile; adIds: number[] }) {
+function TellerSetup({ address, profile, adIds, busy, run, submit }: { address: string; profile: Profile; adIds: number[]; busy: string | null; run: Run; submit: Submit }) {
+  const [where, setWhere] = useState<"cloud" | "local">("cloud");
   const env = [
     "# Run Teller on your own machine. It holds only the scoped teller key.",
     "stellar keys generate my-teller --network testnet --fund",
@@ -361,17 +364,27 @@ function TellerSetup({ address, profile, adIds }: { address: string; profile: Pr
     `MERCHANT_ADDRESS=${address} \\`,
     `AD_IDS=${adIds.join(",") || "<your ad id>"} \\`,
     `ALERT_ADDRESS=${profile.alertAddress || "<your alert inbox>"} \\`,
-    `TO_SALT=${profile.toSalt} NAME_SALT=${profile.nameSalt} \\`,
+    `TO_SALT=${profile.toSalt} NAME_SALT=${profile.nameSalt} BANK=${profile.verified?.bank ?? "TESTBANK"} \\`,
     "pnpm --filter @nofakealert/teller start",
   ].join("\n");
   return (
     <section className="rounded-3xl border bg-card/70 p-6">
       <p className="mb-1 flex items-center gap-2 font-semibold"><Bot className="size-4 text-verified" /> Auto-release with Teller</p>
-      <p className="mb-4 text-xs text-muted-foreground">Teller watches a folder or inbox, proves each alert locally and releases the matching deal. Put its public key on your ad; it can only send heartbeats and raise flags, never move funds.</p>
-      <div className="relative overflow-hidden rounded-2xl bg-[oklch(0.11_0.01_170)]">
-        <div className="absolute right-2 top-2"><CopyButton value={env} label="Teller command" className="size-7 border-white/10 bg-transparent" /></div>
-        <pre className="overflow-x-auto p-4 pr-12 font-mono text-[11px] leading-relaxed text-white/80"><Terminal className="mb-2 size-4 text-white/40" />{env}</pre>
+      <p className="mb-4 text-xs text-muted-foreground">Teller watches your alert inbox, proves each alert and releases the matching deal. Its key goes on your ad; it can only send heartbeats and raise flags, never move funds.</p>
+      <div className="mb-4 flex gap-1 rounded-full border p-1 text-xs" role="tablist" aria-label="Where Teller runs">
+        {([["cloud", "Cloud (always on)"], ["local", "This computer"]] as const).map(([k, label]) => (
+          <button key={k} type="button" role="tab" aria-selected={where === k} onClick={() => setWhere(k)}
+            className={cn("flex-1 rounded-full px-3 py-1.5 font-medium", where === k ? "bg-verified/15 text-verified" : "text-muted-foreground")}>{label}</button>
+        ))}
       </div>
+      {where === "cloud" ? (
+        <TellerCloud address={address} profile={profile} adIds={adIds} bank={profile.verified?.bank ?? "TESTBANK"} busy={busy} run={run} submit={submit} />
+      ) : (
+        <div className="relative overflow-hidden rounded-2xl bg-[oklch(0.11_0.01_170)]">
+          <div className="absolute right-2 top-2"><CopyButton value={env} label="Teller command" className="size-7 border-white/10 bg-transparent" /></div>
+          <pre className="overflow-x-auto p-4 pr-12 font-mono text-[11px] leading-relaxed text-white/80"><Terminal className="mb-2 size-4 text-white/40" />{env}</pre>
+        </div>
+      )}
       <TellerPulse merchant={address} />
       <p className="mt-3 text-[11px] text-muted-foreground">Your salts are stored only in this browser. Back them up: without them a proof can&apos;t bind your inbox.</p>
     </section>

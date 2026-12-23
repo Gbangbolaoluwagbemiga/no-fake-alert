@@ -119,7 +119,7 @@ Every non-obvious choice, with the date, the options considered and why. Newest 
 - **i18n:** a small in-house dictionary (`apps/web/src/lib/i18n.tsx`) rather than a framework.
   - **Covered:** the header, landing hero, market, buy/sell dialogs and the deal page's pay panel, which is the path a first-time buyer walks. Other screens fall back to English per string, never to a raw key.
   - **Persistence:** the choice is stored on the device. The server always renders English, and the saved choice applies after hydration (`useSyncExternalStore`), so there is no mismatch.
-  - **Review needed:** the Pidgin strings were written for the app and **need review by a native speaker (the owner)** before anyone calls them final.
+  - **Reviewed:** the Pidgin strings were written for the app and reviewed by a native speaker (the owner) on 2026-12-23.
 - **PWA:**
   - **Service worker:** hand-written (`public/sw.js`), about 100 lines whose caching rules can be read and checked: pages network-first with an 8 s budget and an offline page; hashed bundles cache-first; circuits revalidated (a stale circuit would make proofs the verifier rejects); API and RPC never cached.
   - **Push:** Web Push per deal, triggered by the indexer. VAPID keys are derived from the server secret.
@@ -261,3 +261,11 @@ Every non-obvious choice, with the date, the options considered and why. Newest 
 - **The `.eml` upload (D-036) stays in own-bot mode only:** through the shared bot the email would pass through NFA's server.
 - **Tests:** API `test/telegram.test.ts` (14), Teller `test/shared-bot.test.ts` (2).
 
+## D-038 Teller for every merchant: each deploys their own, always on (2026-12-23)
+- **Context:** Teller must be running when an alert lands. On a merchant's laptop that fails overnight; the owner asked for Teller to be available to every user.
+- **Options:** (a) one Teller hosted by NFA for all merchants, fed by forwarded alerts; (b) each merchant deploys their own Teller to their own cloud account; (c) laptop only.
+- **Choice: (b).** (a) would put every merchant's bank emails (names, amounts, balances) on NFA's server, which breaks the product's core promise and CLAUDE.md ("never send a real email to a remote proving service"), and would make one server a target for every merchant's inbox (T20). Funds were never the issue: the scoped key can't move them (T32).
+- **How:** `apps/teller/Dockerfile` (same pinned toolchain as the API image), `render.yaml` (Render deploy button, Starter plan so it never sleeps), `apps/teller/railway.json`. The merchant dashboard's **Cloud (always on)** tab generates the scoped key in the browser (friendbot-funded), sets it on the merchant's ads with `set_teller_signer`, and fills in every variable. A cloud Teller links Telegram through `/telegram-link?token=TELLER_LINK_TOKEN`.
+- **Also:** the onboarding wizard and the ad form now accept GTBank as well as TestBank (the bank of the merchant's own verified test alert), so a real GTBank merchant can onboard from the website and run a cloud Teller with `BANK=GTBANK`.
+- **Trust that remains:** the merchant's own cloud provider runs the container that reads their alerts; running Teller on their own computer avoids even that.
+- **Tests:** Teller `test/link-access.test.ts` (4); e2e `merchant.spec` sets a dashboard-made Teller key on a real testnet ad and checks it on-chain; the image built and booted locally (`/healthz`, link endpoint 404 without the token). Not tested: a full Render or Railway deploy (needs a merchant's own paid account).

@@ -1,0 +1,82 @@
+# Deploy your own Teller (always on, in your cloud)
+
+Teller is what releases a buyer's USDC the moment your bank's alert arrives. It has to be running
+when the alert lands. On your own computer that means leaving the computer on; in the cloud it
+runs all the time.
+
+**Your own cloud account, not ours.** Teller reads your bank alert emails. If No Fake Alert hosted
+one Teller for every merchant, every merchant's alerts (names, amounts, balances) would pass
+through our server, which breaks the rule the product is built on: the email never reaches us
+(threat T20). So each merchant deploys their own Teller to their own Render or Railway account.
+Alerts go from your bank, to your inbox, to your Teller. Nothing about them reaches NFA's API
+except the proof Teller submits on-chain, which reveals only the amount, time and hashes.
+
+What you trust instead: your cloud provider (Render or Railway) runs the container that reads
+your alerts. If you'd rather trust no one, run Teller on your own computer (the "This computer"
+tab on the merchant dashboard, or `docker compose --profile merchant up teller`).
+
+What a stolen Teller can do: nothing with your money. Its key is the scoped teller key, which can
+only send heartbeats and raise flags (T32). Releases need a valid proof, which anyone may submit.
+
+## Before you deploy (2 minutes, on the merchant dashboard)
+
+1. **Pass the setup check** in the onboarding wizard with one of your own alerts (TestBank's, or a
+   real GTBank credit alert). Your ad commits to that bank and that inbox.
+2. **Create your ad.**
+3. In **Auto-release with Teller → Cloud (always on)**:
+   - **Generate a Teller key.** It is made in your browser and funded by testnet friendbot.
+   - **Put it on your ad** (one passkey confirmation per ad: `set_teller_signer`).
+   - **Copy the variables.** The secret appears there once and is kept only on that page.
+4. **An app password for your alert inbox** (Gmail: Google Account → Security → 2-Step
+   Verification → App passwords). Best on a mailbox that only receives bank alerts, fed by a
+   forwarding rule; check that your bank's DKIM signature survives forwarding (docs/BANKS.md).
+
+| Variable | What it is |
+|---|---|
+| `TELLER_SECRET` | The scoped teller key (S…). Never your wallet key |
+| `MERCHANT_ADDRESS`, `AD_IDS` | Your wallet address and the ads Teller serves |
+| `BANK` | `TESTBANK` or `GTBANK`: the bank your ad commits to |
+| `ALERT_ADDRESS`, `TO_SALT`, `NAME_SALT` | Your alert inbox and the salts your ad's hashes were made with |
+| `TELLER_LINK_TOKEN` | Random; opens `/telegram-link?token=…` on your Teller |
+| `IMAP_HOST`, `IMAP_USER`, `IMAP_PASS`, `IMAP_FROM` | Your alert inbox, and the bank's sender address Teller asks for |
+
+Teller uses NFA's shared Telegram bot by default (`NFA_API_URL` is set in the image). The Gmail
+API instead of IMAP, WhatsApp and the rest are in [apps/teller/.env.example](../apps/teller/.env.example).
+
+## Render (one click)
+
+[Deploy to Render](https://render.com/deploy?repo=https://github.com/Gbangbolaoluwagbemiga/no-fake-alert)
+reads [render.yaml](../render.yaml): one Docker web service, `nfa-teller`, on the Starter plan (a
+free instance sleeps after 15 idle minutes and would miss alerts). Render asks for each variable;
+paste the values from the dashboard. The first build compiles the circuits and takes several
+minutes.
+
+## Railway
+
+1. Railway → **New project → Deploy from GitHub repo** → this repository (or your fork).
+2. The new service → **Settings → Config-as-code → File path**: `apps/teller/railway.json`
+   (Dockerfile build, health check on `/healthz`).
+3. **Variables → Raw Editor**: paste the whole block from the dashboard. Deploy.
+4. **Settings → Networking → Generate domain**, so you can open `/healthz` and `/telegram-link`.
+
+## Any other Docker host
+
+```sh
+docker build -f apps/teller/Dockerfile -t nfa-teller .
+docker run -d --restart unless-stopped --env-file .env.teller -p 8788:8788 nfa-teller
+```
+
+## Check it's working
+
+- `https://<your-teller>/healthz` answers `{"ok":true,"teller":"G…","merchant":"G…",…}`.
+- The merchant dashboard shows **Last Teller heartbeat … ago** within about 10 minutes. While the
+  heartbeat is fresh, your deals run in Teller protection mode: Teller auto-flags a debit claim
+  with no matching credit (T25).
+- **Telegram:** open `https://<your-teller>/telegram-link?token=<TELLER_LINK_TOKEN>` in a browser.
+  It forwards you to @noFakeAlertBot; tap **Start**. Without the right token the endpoint answers
+  404. The link only routes Teller's messages to your chat; it gives no control over funds.
+
+Tested: the image builds from a clean checkout and boots with `/healthz` answering, the link
+endpoint refuses requests without the token and passes them with it (`apps/teller/test/link-access.test.ts`),
+and the merchant browser test sets a dashboard-made key on a real testnet ad (`e2e/merchant.spec.ts`).
+Not yet tested: a full deploy on Render or Railway, because that needs a merchant's own paid account.

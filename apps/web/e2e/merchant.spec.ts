@@ -46,6 +46,22 @@ test("passkey merchant: faucet, create an ad, and release a buyer's deal by prov
   const ads = await reader().ads();
   const ad = ads.reverse().find((a) => a.recipient.last4 === 7788 && a.active)!;
   expect(ad).toBeTruthy();
+
+  // Cloud Teller: a scoped key made in this browser goes on the ad, and the deploy variables are
+  // filled in for this merchant (the secret is only ever in the page, never sent anywhere).
+  const cloud = page.getByTestId("teller-cloud");
+  await expect(cloud).toBeVisible();
+  await cloud.getByRole("button", { name: "Generate a Teller key" }).click();
+  const pub = (await cloud.getByText(/^Public key:/).textContent({ timeout: 30_000 }))!.match(/G[A-Z2-7]{55}/)![0];
+  await cloud.getByRole("button", { name: /Put it on/ }).click();
+  await expect(page.getByText(/Teller key set on/)).toBeVisible({ timeout: 180_000 });
+  expect((await reader().ad(ad.id)).teller_signer).toBe(pub);
+  const vars = await cloud.locator("pre").textContent();
+  expect(vars).toContain(`AD_IDS=${ad.id}`);
+  expect(vars).toContain("BANK=TESTBANK");
+  expect(vars).toMatch(/TELLER_SECRET=S[A-Z2-7]{55}/);
+  expect(vars).toMatch(/TELLER_LINK_TOKEN=[0-9a-f]{48}/);
+  await expect(cloud.getByRole("link", { name: "Deploy to Render" })).toHaveAttribute("href", /render\.com\/deploy\?repo=https:\/\/github\.com\/Gbangbolaoluwagbemiga\/no-fake-alert/);
   const buyer = Keypair.random();
   await fetch(`https://friendbot.stellar.org/?addr=${buyer.publicKey()}`);
   const horizon = new Horizon.Server(TESTNET.horizonUrl);

@@ -12,8 +12,27 @@ export interface AlertProfile { alertAddress: string; name: string; last4: strin
 export type CheckId = "signed" | "bank" | "inbox" | "proof" | "verifier" | "binding" | "account" | "registry";
 export interface Check { id: CheckId; ok: boolean; label: string; detail: string }
 
-/** The only bank whose key is in the testnet registry today. */
-export const LIVE_BANK = { id: "TESTBANK", dkimDomain: "alerts.testbank.nfa" } as const;
+/**
+ * Banks whose key and credit circuit are live in the testnet registry. TestBank is the fictional
+ * demo bank; GTBank is real (body proof, docs/BANKS.md). A merchant's ad commits to the one their
+ * test alert came from.
+ */
+export const LIVE_BANKS = [
+  { id: "TESTBANK", name: "TestBank", dkimDomain: "alerts.testbank.nfa", pem: "/circuits/testbank-nfa2026.pem" },
+  { id: "GTBANK", name: "GTBank", dkimDomain: "gtbank.com", pem: "/circuits/gtbank-mail4.pem" },
+] as const;
+export type LiveBank = (typeof LIVE_BANKS)[number];
+export type LiveBankId = LiveBank["id"];
+
+/** The live bank whose DKIM signature this email carries, if any. */
+export function bankOf(eml: string): LiveBank | null {
+  try {
+    const sigs = dkimSignatures(parseMessage(eml));
+    return LIVE_BANKS.find((b) => sigs.some((s) => s.domain === b.dkimDomain)) ?? null;
+  } catch {
+    return null;
+  }
+}
 
 /** Ties a passed check to the exact details it was run with: editing any of them asks for a new check. */
 export function fingerprint(p: AlertProfile): string {
@@ -34,18 +53,19 @@ export function precheck(eml: string, p: AlertProfile): Check[] {
   let msg;
   try { msg = parseMessage(eml); } catch { return [{ id: "bank", ok: false, label: "Readable email", detail: "This file isn't an email (.eml) we can read." }]; }
   const sigs = dkimSignatures(msg);
-  const bank = sigs.find((s) => s.domain === LIVE_BANK.dkimDomain);
+  const live = LIVE_BANKS.find((b) => sigs.some((s) => s.domain === b.dkimDomain));
+  const bank = live ? sigs.find((s) => s.domain === live.dkimDomain) : undefined;
   const shared = sigs.filter((s) => isSharedProviderDomain(s.domain)).map((s) => s.domain);
   const checks: Check[] = [];
   checks.push(bank
-    ? { id: "bank", ok: true, label: "Bank template", detail: `Signed by ${bank.domain} (selector ${bank.selector}): the TestBank credit template.` }
+    ? { id: "bank", ok: true, label: "Bank template", detail: `Signed by ${bank.domain} (selector ${bank.selector}): the ${live!.name} credit template.` }
     : {
         id: "bank", ok: false, label: "Bank template",
         detail: sigs.length === 0
           ? "No DKIM signature at all, so nothing can be proven. Is this a screenshot export or a forwarded copy that dropped the headers?"
           : shared.length === sigs.length
             ? `Only signed by an email service (${shared.join(", ")}), which signs for every customer: not proof the bank sent it.`
-            : `Signed by ${sigs.map((s) => s.domain).join(", ")}, which isn't in the registry yet. TestBank is the only live bank; see /banks for the rest.`,
+            : `Signed by ${sigs.map((s) => s.domain).join(", ")}, which isn't in the registry yet. Live now: TestBank and GTBank; see /banks for the rest.`,
       });
   const toHeaders = msg.headers.filter((h) => h.name === "to");
   const to = toHeaders.length === 1 ? addressOf(headerValue(toHeaders[0]!)) : null;
@@ -65,12 +85,12 @@ export interface VerifiedFacts { bank_id: string; kind: number; account_last4: n
  * Checks after the on-chain verifier accepted the proof: the outputs must be the ones the ad
  * will demand from every buyer's payment, or Teller's proofs would never release a deal.
  */
-export function postcheck(f: VerifiedFacts, expectedToHash: bigint, p: AlertProfile, registryValid: boolean): Check[] {
+export function postcheck(f: VerifiedFacts, expectedToHash: bigint, p: AlertProfile, registryValid: boolean, bankId: LiveBankId = "TESTBANK"): Check[] {
   const toHash = BigInt("0x" + Array.from(f.to_hash, (b) => b.toString(16).padStart(2, "0")).join("") || "0");
   return [
-    f.bank_id === LIVE_BANK.id && f.kind === 0
+    f.bank_id === bankId && f.kind === 0
       ? { id: "verifier", ok: true, label: "Stellar verifier accepts it", detail: `nfa_verifier checked the proof: ${f.bank_id} credit alert.` }
-      : { id: "verifier", ok: false, label: "Stellar verifier accepts it", detail: `The verifier read a ${f.kind === 0 ? "credit" : "debit"} alert from ${f.bank_id}; ads need a ${LIVE_BANK.id} credit alert.` },
+      : { id: "verifier", ok: false, label: "Stellar verifier accepts it", detail: `The verifier read a ${f.kind === 0 ? "credit" : "debit"} alert from ${f.bank_id}; ads need a ${bankId} credit alert.` },
     toHash === expectedToHash
       ? { id: "binding", ok: true, label: "Proof binds your inbox", detail: "to_hash equals the salted hash your ad will store, so only alerts sent to you can release your deals." }
       : { id: "binding", ok: false, label: "Proof binds your inbox", detail: "to_hash differs from your ad's salted inbox hash. Check the inbox spelling, or that your salts weren't reset." },

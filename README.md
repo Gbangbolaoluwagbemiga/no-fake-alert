@@ -43,7 +43,7 @@ The pinned verifier (Nethermind's `rs-soroban-ultrahonk` at `1b40928`) checks th
 | **Working product (30)** | [/platforms](https://no-fake-alert.vercel.app/platforms): run the five beats yourself, with no wallet and no bank account. [/verify](https://no-fake-alert.vercel.app/verify): prove an alert in your own browser and open the receipt link. `verify-claims` re-checks every tx hash, contract and URL in these docs (it runs in CI) | **One real bank so far.** A real ₦119 GTBank transfer is verified on testnet ([`f48f8dce…4b83`](https://stellar.expert/explorer/testnet/tx/f48f8dceb49974b2ac54f1904038528e7096034f9030f343bdd76f5c430b4b83)) and a real ₦639 transfer released escrowed USDC ([`96226d8b…e26b`](https://stellar.expert/explorer/testnet/tx/96226d8b4b3de23dad9ac21b17efdd0af89169548f4a4e1f570ae245a511e26b)); other Nigerian banks still need their alerts checked, and GTBank debit alerts aren't supported. The public demo uses TestBank so anyone can run it |
 | **Innovation (25)** | A ZK proof of a DKIM-signed bank email, verified on Soroban through Protocol 25's BN254 host functions. One nullifier set shared across platforms ("never twice"). Teller, the agent that proves alerts while the merchant sleeps and whose key can't move funds | The upstream ZK verifier is unaudited |
 | **Market fit (25)** | The first buyer is named: naira P2P platforms and OTC desks ([docs/BUSINESS.md](docs/BUSINESS.md)). About ₦219 per verified order in network fees. Integration is one API call plus a webhook ([/developers](https://no-fake-alert.vercel.app/developers)). Traders on platforms that haven't integrated use [/verify](https://no-fake-alert.vercel.app/verify) | No platform has agreed to integrate, there are no outside users yet, and the pricing is proposed |
-| **Code quality (20)** | 47 threat-model rows, all tested (five with a stated qualification) and each naming its test ([docs/THREAT_MODEL.md](docs/THREAT_MODEL.md)). CI runs fmt, clippy, the contract, circuit and TypeScript tests, `verify-claims`, and a Playwright test against the live site; the other Playwright specs run against production by hand ([PROGRESS.md](PROGRESS.md)). All six deployed contracts pass `gh attestation verify`. SDK, Rust crate and MCP server, each documented and tested | Pidgin strings await a native speaker's review |
+| **Code quality (20)** | 52 threat-model rows, all tested (five with a stated qualification) and each naming its test ([docs/THREAT_MODEL.md](docs/THREAT_MODEL.md)). CI runs fmt, clippy, the contract, circuit and TypeScript tests, `verify-claims`, and a Playwright test against the live site; the other Playwright specs run against production by hand ([PROGRESS.md](PROGRESS.md)). All six deployed contracts pass `gh attestation verify`. SDK, Rust crate and MCP server, each documented and tested | Pidgin strings await a native speaker's review |
 
 ### Check every claim yourself
 
@@ -97,7 +97,7 @@ The pinned verifier (Nethermind's `rs-soroban-ultrahonk` at `1b40928`) checks th
 | 2-of-3 multisig admin (T13) | Live on testnet | [tx d80531c4](https://stellar.expert/explorer/testnet/tx/d80531c4e75b90f8a492e02e2a65e39fa613a7065fb785267a1459e53ebf9ed4) (account), [tx a1a02eb3](https://stellar.expert/explorer/testnet/tx/a1a02eb3bec653a1f5a01402b594c2f9594fccb7d189f62c995c3182cf0e0d58) (two signatures accepted) |
 | Reproducible, CI-built contracts (v0.4.2 and v0.5.0 for nfa-attest) | Live on testnet | `gh attestation verify` passes for all six; the release workflow's rebuild of v0.5.0 equals the published hashes; `scripts/verify-wasm.sh` (D-031) |
 | Naira Match Fund, a second app on the same proof, with the Pay-with-Naira widget | Live on testnet | e2e `fund.spec`, checkout 7 tests |
-| PDF proof receipt; installable PWA with per-deal push; Pidgin English | Live | e2e `receipt`, `pwa`, `i18n`. The Pidgin strings await a native speaker's review |
+| PDF proof receipt; installable PWA with per-deal push; Pidgin English | Live | e2e `receipt`, `pwa`, `i18n`. The Pidgin strings were reviewed by a native speaker (the owner, 2026-12-23) |
 | Indicative naira rate (CBN official, display only) | Live | API `rate` tests |
 | MCP server (platform orders, alert receipts, reference marketplace); `skill.md` and `llms.txt` for agents | Built and tested; the files are live | MCP 19 tests (3 live on testnet), e2e `agents.spec` |
 | Bank template kit (`nfa template test`) | Built and tested; runs locally | 8 tests, [ADD_A_BANK](docs/ADD_A_BANK.md) |
@@ -213,6 +213,7 @@ Toolchain (pinned, see [docs/VERSIONS.md](docs/VERSIONS.md)):
 | Scripted testnet flows | `pnpm --filter @nofakealert/scripts e2e:testnet` (buy), `pnpm --filter @nofakealert/api e2e:sell` (sell) |
 | Check whether your bank can be supported | `pnpm --filter @nofakealert/template-kit nfa template test alert.eml --dns`. Runs locally; see [docs/ADD_A_BANK.md](docs/ADD_A_BANK.md) |
 | Your own Teller | [apps/teller](apps/teller) (folder or IMAP inbox, Telegram optional). It needs only the scoped teller key |
+| Teller always on, in your own cloud | Merchant dashboard → *Auto-release with Teller* → **Cloud (always on)**: generate the scoped key in the browser, put it on your ad, copy the variables, **Deploy to Render** (one click, [render.yaml](render.yaml)) or Railway. Your alerts never reach NFA's servers ([docs/TELLER_CLOUD.md](docs/TELLER_CLOUD.md)) |
 | Telegram updates (judges too) | Connect a wallet on the site, open the wallet menu → *Get Telegram updates*, tap **Start** in Telegram. Deals you take on the TestBank desk then message you as they move |
 | Deploy the contracts | `scripts/deploy-testnet.sh` (uses the `nfa-deployer` identity by alias) |
 
@@ -332,7 +333,6 @@ Anyone can check their own bank locally with `nfa template test` ([docs/ADD_A_BA
 - **USDT0:** Tether has no testnet deployment on Stellar, so it isn't offered (we don't fake one).
 - **stellar.expert verified-source badge:** not shown yet. The wasm the contracts run is attested by GitHub ([run](https://github.com/Gbangbolaoluwagbemiga/no-fake-alert/actions/runs/50071756674)) and reproducible (`scripts/verify-wasm.sh`), and the release workflow now sends every deployed wasm to StellarExpert's contract-validation endpoint (accepted, HTTP 200, 2026-12-22), but the badge hasn't appeared on stellar.expert yet.
 - **Live runs needing owner credentials:** WhatsApp (Meta Cloud API), Gmail (OAuth client), a CCTP burn (a Sepolia key with test USDC), and testnet EURC for the desk's EURC ad (Circle faucet).
-- **Pidgin strings** are written but await review by a native speaker (the owner).
 
 Progress is tracked in [PROGRESS.md](PROGRESS.md).
 

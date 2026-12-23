@@ -2,8 +2,10 @@
 
 The merchant's agent. It watches for bank alert emails, matches each one to an open deal by
 its unique amount, proves the email locally and calls `release_with_proof`. That's what
-makes auto-release happen. It runs on the merchant's machine with **only the scoped teller
-key**, which can heartbeat and flag but never move funds (T32).
+makes auto-release happen. It runs on the merchant's machine, or always on in the merchant's own
+cloud account ([docs/TELLER_CLOUD.md](../../docs/TELLER_CLOUD.md): Render one click, Railway,
+any Docker host), with **only the scoped teller key**, which can heartbeat and flag but never
+move funds (T32). It is never hosted by NFA for real merchants: it reads their bank emails.
 
 **Any-platform mode.** Set `ACCOUNT_LAST4` too and Teller also watches `nfa_attest`: for an
 alert that matches no deal, it asks `order_for_amount` which platform's open order it pays,
@@ -60,7 +62,9 @@ platform orders), sent to your **private** chat and signed with the scoped Telle
 checks the signature against your ad's `teller_signer` on-chain, so nobody else can post as your
 Teller. On start Teller logs a one-time link (10 minutes): open it in Telegram and tap Start to
 make that chat your private chat. For a new link, `curl http://127.0.0.1:8788/telegram-link`
-(answers only to this machine). The shared bot never accepts bank emails: they would pass
+(answers only to this machine). A cloud Teller can't be reached locally: set `TELLER_LINK_TOKEN`
+(24+ random characters) and open `https://<your-teller>/telegram-link?token=<it>`; a browser is
+forwarded to the bot, and without the exact token the endpoint answers 404 (`test/link-access.test.ts`). The shared bot never accepts bank emails: they would pass
 through NFA's server. 2 tests (`test/shared-bot.test.ts`), plus 14 on the API side.
 
 **Your own bot (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`).** The original mode, below: Teller

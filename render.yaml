@@ -1,0 +1,44 @@
+# "Deploy your own Teller" on Render (docs/TELLER_CLOUD.md). The button on the merchant
+# dashboard opens https://render.com/deploy?repo=https://github.com/Gbangbolaoluwagbemiga/no-fake-alert
+# Render asks for each `sync: false` value; the merchant dashboard shows them, ready to copy.
+# It runs in the merchant's own Render account: their alert emails never reach NFA's servers.
+services:
+  - type: web
+    name: nfa-teller
+    runtime: docker
+    dockerfilePath: ./apps/teller/Dockerfile
+    dockerContext: .
+    # Always on: a free instance sleeps after 15 minutes idle and would miss alerts.
+    plan: starter
+    healthCheckPath: /healthz
+    autoDeploy: false
+    envVars:
+      # The scoped teller key (S…): it can only heartbeat and flag, never move funds.
+      - key: TELLER_SECRET
+        sync: false
+      - key: MERCHANT_ADDRESS
+        sync: false
+      - key: AD_IDS
+        sync: false
+      # TESTBANK or GTBANK.
+      - key: BANK
+        sync: false
+      - key: ALERT_ADDRESS
+        sync: false
+      - key: TO_SALT
+        sync: false
+      - key: NAME_SALT
+        sync: false
+      # Random, 24+ characters: opens /telegram-link?token=… for your private Telegram chat.
+      - key: TELLER_LINK_TOKEN
+        sync: false
+      # The inbox your bank alerts arrive in. An app password on a mailbox used only for alerts.
+      - key: IMAP_HOST
+        sync: false
+      - key: IMAP_USER
+        sync: false
+      - key: IMAP_PASS
+        sync: false
+      # The bank's sender address, e.g. GeNS@gtbank.com.
+      - key: IMAP_FROM
+        sync: false

@@ -12,12 +12,15 @@ import { api } from "@/lib/api";
 import { verifyDkimInBrowser } from "@/lib/dkim";
 import { useProver } from "@/hooks/use-prover";
 import { NET } from "@/lib/config";
-import { allOk, fingerprint, LIVE_BANK, postcheck, precheck, profileComplete, type AlertProfile, type Check, type CheckId } from "@/lib/onboarding";
+import { allOk, bankOf, fingerprint, postcheck, precheck, profileComplete, type AlertProfile, type Check, type CheckId, type LiveBankId } from "@/lib/onboarding";
 import { cn } from "@/lib/utils";
 
 export interface MerchantProfile extends AlertProfile {
-  /** Set when a test alert for exactly these details passed every check (see fingerprint). */
-  verified?: { fp: string; at: number; proveMs: number };
+  /**
+   * Set when a test alert for exactly these details passed every check (see fingerprint). `bank`
+   * is the bank that alert came from: the ad commits to it (TestBank when absent, older profiles).
+   */
+  verified?: { fp: string; at: number; proveMs: number; bank?: LiveBankId };
 }
 
 export const setupVerified = (p: MerchantProfile) => !!p.verified && p.verified.fp === fingerprint(p);
@@ -54,14 +57,15 @@ export function OnboardingWizard({ profile, save }: { profile: MerchantProfile; 
     try {
       at("bank");
       if (!push(precheck(eml, profile))) return;
+      const bank = bankOf(eml)!;
       at("signed");
-      const pem = await (await fetch("/circuits/testbank-nfa2026.pem")).text();
-      const sig = await verifyDkimInBrowser(eml, pem, "alerts.testbank.nfa");
+      const pem = await (await fetch(bank.pem)).text();
+      const sig = await verifyDkimInBrowser(eml, pem, bank.dkimDomain);
       if (!push([{ id: "signed", ok: sig.ok, label: "Bank signature intact", detail: sig.reason }])) return;
 
       at("proof");
       const started = performance.now();
-      const r = await prover.prove(eml, { to: BigInt(profile.toSalt), name: BigInt(profile.nameSalt) }).catch((e: Error) => e);
+      const r = await prover.prove(eml, { to: BigInt(profile.toSalt), name: BigInt(profile.nameSalt) }, "credit", bank.id).catch((e: Error) => e);
       if (r instanceof Error) { push([{ id: "proof", ok: false, label: "Proof made in this browser", detail: r.message }]); return; }
       const proveMs = Math.round(performance.now() - started);
       push([{ id: "proof", ok: true, label: "Proof made in this browser", detail: `Zero-knowledge UltraHonk proof in ${(proveMs / 1000).toFixed(1)} s. The email never left this device.` }]);
@@ -70,7 +74,7 @@ export function OnboardingWizard({ profile, save }: { profile: MerchantProfile; 
       const inputs: Buffer[] = [];
       for (let i = 0; i < r.publicInputs.length; i += 32) inputs.push(Buffer.from(r.publicInputs.subarray(i, i + 32)));
       const c = clients(NET);
-      const sim = (await c.verifier.verify({ circuit_id: NET.circuits.testbankCredit, proof: Buffer.from(r.proof), public_inputs: inputs })).result as unknown as {
+      const sim = (await c.verifier.verify({ circuit_id: bank.id === "GTBANK" ? NET.circuits.gtbankCredit : NET.circuits.testbankCredit, proof: Buffer.from(r.proof), public_inputs: inputs })).result as unknown as {
         isOk(): boolean; unwrap(): { bank_id: string; kind: number; account_last4: number; to_hash: Buffer; amount_kobo: bigint; timestamp: bigint; key_hash: Buffer; dkim_domain_hash: Buffer; from_domain_hash: Buffer };
       };
       if (!sim.isOk()) { push([{ id: "verifier", ok: false, label: "Stellar verifier accepts it", detail: "nfa_verifier rejected the proof." }]); return; }
@@ -78,9 +82,9 @@ export function OnboardingWizard({ profile, save }: { profile: MerchantProfile; 
       const valid = (await c.registry.is_valid({ bank_id: f.bank_id, key_hash: f.key_hash, dkim_domain_hash: f.dkim_domain_hash, from_domain_hash: f.from_domain_hash, timestamp: f.timestamp, kind: f.kind })).result;
       const { initHasher, commitments } = await import("@nofakealert/prover/browser");
       await initHasher();
-      const post = postcheck(f, commitments.toAddress(profile.alertAddress, BigInt(profile.toSalt)), profile, valid);
+      const post = postcheck(f, commitments.toAddress(profile.alertAddress, BigInt(profile.toSalt)), profile, valid, bank.id);
       push(post);
-      if (allOk(out)) save({ ...profile, verified: { fp: fingerprint(profile), at: Date.now(), proveMs } });
+      if (allOk(out)) save({ ...profile, verified: { fp: fingerprint(profile), at: Date.now(), proveMs, bank: bank.id } });
     } catch (e) {
       push([{ id: stage, ok: false, label: "Check stopped", detail: humanError(e) }]);
     } finally { setRunning(null); }
@@ -157,7 +161,7 @@ export function OnboardingWizard({ profile, save }: { profile: MerchantProfile; 
             </motion.ol>
           )}
         </AnimatePresence>
-        <p className="mt-3 text-[11px] text-muted-foreground">{LIVE_BANK.id} is the only bank in the testnet registry. Real-bank alerts are read and reported here, and unlock once that bank&apos;s key is registered.</p>
+        <p className="mt-3 text-[11px] text-muted-foreground">Live in the testnet registry: TestBank (demo) and GTBank (real; load one of your own GTBank credit alerts). Other banks&apos; alerts are read and reported here, and unlock once that bank&apos;s key is registered.</p>
       </Step>
     </section>
   );
