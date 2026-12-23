@@ -3,13 +3,15 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, BadgeCheck, Ban, Building2, Copy as CopyIcon, Cpu, Loader2, MailCheck, Network, Repeat2, ShieldCheck, ShieldX, Webhook } from "lucide-react";
+import { ArrowRight, BadgeCheck, Ban, Building2, Cloud, Copy as CopyIcon, Cpu, Loader2, MailCheck, Network, Repeat2, Server, ShieldCheck, ShieldX, Webhook } from "lucide-react";
 import { toast } from "sonner";
 import { contractUrl, formatNaira, shortAddress, txUrl } from "@nofakealert/sdk";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { api, type AttestOrder, type DemoOrderState } from "@/lib/api";
+import { TestbankAccount } from "@/components/app/testbank-account";
+import { useTestbankAccount, type TestbankAccountHandle } from "@/hooks/use-testbank-account";
+import { api, type AttestOrder, type DemoMerchant, type DemoOrderState, type DemoPlatforms } from "@/lib/api";
 import { NET } from "@/lib/config";
 import { cn } from "@/lib/utils";
 
@@ -36,6 +38,7 @@ app.post("/nfa", async (req, res) => {
 export function PlatformsView() {
   const info = useQuery({ queryKey: ["demo-platforms"], queryFn: api.demoPlatforms, retry: 1 });
   const [first, setFirst] = useState<{ p: P; id: string } | null>(null);
+  const tb = useTestbankAccount();
 
   return (
     <div className="relative">
@@ -67,7 +70,7 @@ export function PlatformsView() {
 
         <h2 className="mt-14 font-display text-3xl font-semibold">Try it: two platforms, one merchant</h2>
         <p className="mt-2 max-w-3xl text-muted-foreground">
-          Both fictional platforms list the same merchant, the NFA demo desk, whose Teller runs in any-platform mode. Open an order, send a forged alert, then pay for real, and watch the platform&apos;s webhook arrive. Then try to reuse that alert on the other platform.
+          Both fictional platforms list the same merchants. Each merchant runs Teller in any-platform mode: one Teller proves that merchant&apos;s payments on every platform, so neither platform runs anything to check naira. Pick a merchant, open an order, send a forged alert, then pay from your TestBank account and watch the platform&apos;s webhook arrive. Then try to reuse that alert on the other platform.
         </p>
         {info.isError && <p className="mt-6 rounded-3xl border border-dashed p-8 text-muted-foreground">The platform demo isn&apos;t reachable right now: {(info.error as Error).message}</p>}
         {info.isLoading && <Skeleton className="mt-6 h-80 rounded-3xl" />}
@@ -77,9 +80,14 @@ export function PlatformsView() {
               Contract <a className="underline" href={contractUrl(NET, info.data.attest)} target="_blank" rel="noreferrer">nfa-attest {shortAddress(info.data.attest)}</a> · merchant {info.data.merchant.name}, {info.data.merchant.bank} ••••{info.data.merchant.last4}
               {!info.data.webhooks && " · webhooks are off on this server (local run); the chain still shows every result"}
             </p>
+            <div className="mt-6 rounded-3xl border bg-card/70 p-5">
+              <p className="text-sm font-semibold">You are the buyer</p>
+              <p className="mt-1 text-sm text-muted-foreground">A genuine payment is a transfer from your TestBank account, so it needs test naira and comes out of your balance. A forged alert moves no money: that&apos;s the scam.</p>
+              <TestbankAccount tb={tb} className="mt-4" />
+            </div>
             <div className="mt-6 grid gap-6 lg:grid-cols-2">
               {(["a", "b"] as const).map((p) => (
-                <PlatformCard key={p} p={p} name={info.data.platforms[p].name} address={info.data.platforms[p].address} onVerified={(id) => setFirst((f) => f ?? { p, id })} />
+                <PlatformCard key={p} p={p} tb={tb} merchants={merchantsOf(info.data)} name={info.data.platforms[p].name} address={info.data.platforms[p].address} onVerified={(id, m) => { if (m === "desk") setFirst((f) => f ?? { p, id }); }} />
               ))}
             </div>
             {first && <ReusePanel first={first} otherName={info.data.platforms[first.p === "a" ? "b" : "a"].name} />}
@@ -114,6 +122,13 @@ export function PlatformsView() {
   );
 }
 
+type MerchantInfo = { id: DemoMerchant; name: string; last4: number; teller: string };
+
+function merchantsOf(d: DemoPlatforms): MerchantInfo[] {
+  const m = d.merchants ?? { desk: { ...d.merchant, teller: "inside the NFA API" } };
+  return (["desk", "cloud"] as const).flatMap((id) => (m[id] ? [{ id, name: m[id].name, last4: m[id].last4, teller: m[id].teller }] : []));
+}
+
 function Why({ icon: Icon, title, body }: { icon: typeof Repeat2; title: string; body: string }) {
   return (
     <div className="rounded-3xl border bg-card/70 p-5">
@@ -123,8 +138,10 @@ function Why({ icon: Icon, title, body }: { icon: typeof Repeat2; title: string;
   );
 }
 
-function PlatformCard({ p, name, address, onVerified }: { p: P; name: string; address: string; onVerified: (id: string) => void }) {
+function PlatformCard({ p, name, address, tb, merchants, onVerified }: { p: P; name: string; address: string; tb: TestbankAccountHandle; merchants: MerchantInfo[]; onVerified: (id: string, m: DemoMerchant) => void }) {
   const [naira, setNaira] = useState(p === "a" ? "20000" : "35000");
+  const [merchant, setMerchant] = useState<DemoMerchant>(p === "b" && merchants.some((m) => m.id === "cloud") ? "cloud" : "desk");
+  const [orderMerchant, setOrderMerchant] = useState<DemoMerchant>("desk");
   const [order, setOrder] = useState<AttestOrder | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const state = useQuery({
@@ -139,7 +156,10 @@ function PlatformCard({ p, name, address, onVerified }: { p: P; name: string; ad
   });
   const s = state.data;
   const verifiedId = s?.order.status === 1 ? order?.id : undefined;
-  useEffect(() => { if (verifiedId) onVerified(verifiedId); }, [verifiedId, onVerified]);
+  useEffect(() => { if (verifiedId) onVerified(verifiedId, orderMerchant); }, [verifiedId, orderMerchant, onVerified]);
+  const seller = merchants.find((m) => m.id === orderMerchant);
+  const need = order ? BigInt(order.amount_kobo) : undefined;
+  const canPay = !!tb.account && need !== undefined && BigInt(tb.account.balanceKobo) >= need;
 
   const act = async (label: string, f: () => Promise<unknown>) => {
     setBusy(label);
@@ -147,7 +167,7 @@ function PlatformCard({ p, name, address, onVerified }: { p: P; name: string; ad
   };
 
   return (
-    <motion.div layout className="rounded-3xl border bg-card/70 p-6">
+    <motion.div layout data-testid={`platform-card-${p}`} className="rounded-3xl border bg-card/70 p-6">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="font-display text-xl font-semibold">{name}</p>
@@ -158,7 +178,17 @@ function PlatformCard({ p, name, address, onVerified }: { p: P; name: string; ad
 
       {!order ? (
         <div className="mt-5">
-          <p className="text-sm text-muted-foreground">A buyer wants to pay the merchant about this much:</p>
+          <p className="text-sm text-muted-foreground">Merchant (each runs its own Teller):</p>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label={`${name} merchant`}>
+            {merchants.map((m) => (
+              <button key={m.id} type="button" role="radio" aria-checked={merchant === m.id} data-testid={`merchant-${p}-${m.id}`} onClick={() => setMerchant(m.id)}
+                className={cn("rounded-2xl border p-3 text-left text-sm transition", merchant === m.id ? "border-verified bg-verified/10" : "hover:bg-secondary/60")}>
+                <span className="flex items-center gap-2 font-medium">{m.id === "cloud" ? <Cloud className="size-4" /> : <Server className="size-4" />} {m.name}</span>
+                <span className="mt-0.5 block text-xs text-muted-foreground">TestBank ••••{m.last4} · Teller {m.teller}</span>
+              </button>
+            ))}
+          </div>
+          <p className="mt-4 text-sm text-muted-foreground">A buyer wants to pay the merchant about this much:</p>
           <div className="mt-2 flex gap-2">
             <div className="relative flex-1">
               <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">₦</span>
@@ -167,7 +197,8 @@ function PlatformCard({ p, name, address, onVerified }: { p: P; name: string; ad
             <Button disabled={!!busy} onClick={() => act("open", async () => {
               const n = Number(naira.replace(/,/g, ""));
               if (!Number.isInteger(n) || n < 1000 || n > 500_000) throw new Error("Enter a whole amount between ₦1,000 and ₦500,000.");
-              const r = await api.demoOpen(p, n);
+              const r = await api.demoOpen(p, n, merchant);
+              setOrderMerchant(merchant);
               setOrder(r.order);
             })}>{busy === "open" ? <Loader2 className="animate-spin" /> : null} Open order</Button>
           </div>
@@ -178,12 +209,20 @@ function PlatformCard({ p, name, address, onVerified }: { p: P; name: string; ad
             <p className="text-xs uppercase tracking-wider text-muted-foreground">Buyer must send exactly</p>
             <p className="font-display text-3xl font-semibold tabular">{formatNaira(BigInt(order.amount_kobo))}</p>
             <p className="mt-1 text-sm text-muted-foreground">Narration <span className="font-mono text-foreground">{order.referenceText}</span> · order <span className="font-mono">{order.id.slice(0, 10)}…</span></p>
+            {seller && <p className="mt-1 text-xs text-muted-foreground">To {seller.name}, TestBank ••••{seller.last4} · its Teller runs {seller.teller}</p>}
           </div>
           {s?.order.status === 0 && (
-            <div className="flex flex-wrap gap-2">
-              <Button variant="outline" disabled={!!busy} onClick={() => act("forge", () => api.demoPay(p, order.id, true))}>{busy === "forge" ? <Loader2 className="animate-spin" /> : <ShieldX className="text-forged" />} Send a forged alert</Button>
-              <Button disabled={!!busy} onClick={() => act("pay", () => api.demoPay(p, order.id))}>{busy === "pay" ? <Loader2 className="animate-spin" /> : <ArrowRight />} Buyer pays (TestBank)</Button>
-            </div>
+            <>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" disabled={!!busy} onClick={() => act("forge", () => api.demoPay(p, order.id, true))}>{busy === "forge" ? <Loader2 className="animate-spin" /> : <ShieldX className="text-forged" />} Send a forged alert</Button>
+                <Button disabled={!!busy || !canPay} onClick={() => act("pay", async () => {
+                  if (!tb.token) throw new Error("Get test naira first: a real transfer comes out of your TestBank account.");
+                  const r = await api.demoPay(p, order.id, false, tb.token);
+                  tb.spent(r.balanceKobo);
+                })}>{busy === "pay" ? <Loader2 className="animate-spin" /> : <ArrowRight />} Send {formatNaira(BigInt(order.amount_kobo))} from TestBank</Button>
+              </div>
+              {!canPay && <p className="text-xs text-muted-foreground">{tb.account ? "Your TestBank balance is too low for this order. Get more test naira above." : "Get test naira above to pay. The forged alert needs none."}</p>}
+            </>
           )}
           {s && <Timeline s={s} name={name} />}
           {s?.order.status !== 0 && <Button variant="ghost" size="sm" onClick={() => setOrder(null)}>Open another order</Button>}

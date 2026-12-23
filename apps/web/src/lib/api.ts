@@ -55,10 +55,15 @@ export interface DemoPlatforms {
   webhooks: boolean;
   attest: string;
   merchant: { name: string; bank: string; bankId: string; last4: number; recipientEmailHash: string };
+  /** Merchants a demo platform can open orders for; `cloud` only when its Teller service is configured. */
+  merchants?: Partial<Record<DemoMerchant, { name: string; bank: string; last4: number; recipientEmailHash: string; teller: string }>>;
   platforms: Record<"a" | "b", { name: string; note: string; address: string }>;
 }
 
+export type DemoMerchant = "desk" | "cloud";
+
 export interface DemoOrderState {
+  merchant?: DemoMerchant;
   order: AttestOrder;
   verification: { circuit_id: string; nullifier: string; alert_time: string; verified_at: string } | null;
   teller: Array<TellerJob & { tampered: boolean }>;
@@ -155,8 +160,10 @@ export const api = {
   sellJob: (dealId: string) => call<SellJob>(`/sell/${dealId}`),
   sellNudge: (dealId: string) => call<{ ok: boolean }>(`/sell/${dealId}/nudge`, { method: "POST" }),
   demoPlatforms: () => call<DemoPlatforms>("/demo/platforms"),
-  demoOpen: (p: "a" | "b", naira: number) => call<{ order: AttestOrder; amount: string; reference: string | null }>(`/demo/platforms/${p}/orders`, { method: "POST", body: JSON.stringify({ naira }) }),
-  demoPay: (p: "a" | "b", id: string, tamper = false) => call<{ jobId: string }>(`/demo/platforms/${p}/orders/${id}/pay`, { method: "POST", body: JSON.stringify({ tamper }) }),
+  demoOpen: (p: "a" | "b", naira: number, merchant: DemoMerchant = "desk") => call<{ order: AttestOrder; amount: string; reference: string | null }>(`/demo/platforms/${p}/orders`, { method: "POST", body: JSON.stringify({ naira, merchant }) }),
+  /** A genuine payment needs the buyer's TestBank token and comes out of its balance; a forged alert costs nothing. */
+  demoPay: (p: "a" | "b", id: string, tamper = false, token?: string) =>
+    call<{ jobId: string; balanceKobo?: string }>(`/demo/platforms/${p}/orders/${id}/pay`, { method: "POST", body: JSON.stringify({ tamper, ...(token ? { token } : {}) }) }),
   demoOrder: (p: "a" | "b", id: string) => call<DemoOrderState>(`/demo/platforms/${p}/orders/${id}`),
   demoReuse: (p: "a" | "b", id: string) => call<{ reuse: NonNullable<DemoOrderState["reuse"]> }>(`/demo/platforms/${p}/orders/${id}/reuse`, { method: "POST" }),
   publishReceipt: (b: { circuit: string; proof: string; publicInputs: string }) =>

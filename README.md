@@ -124,7 +124,7 @@ The pinned verifier (Nethermind's `rs-soroban-ultrahonk` at `1b40928`) checks th
 
 ## Try it in two minutes (no install)
 
-**As a platform:** open **https://no-fake-alert.vercel.app/platforms**. On *Demo Platform A* (fictional) press **Open order**, then **Send a forged alert** (rejected before any proof), then **Buyer pays (TestBank)**. The merchant's Teller proves the genuine alert, the order turns *Payment proven* on-chain, and the platform gets a signed webhook. Then press **Reuse the alert on Demo Platform B**: the contract refuses it. No wallet needed.
+**As a platform:** open **https://no-fake-alert.vercel.app/platforms**. On *Demo Platform A* (fictional) press **Open order**, then **Send a forged alert** (rejected before any proof). Get test naira for your TestBank account, then **Send ₦… from TestBank**: the order amount comes out of your balance. The merchant's Teller proves the genuine alert, the order turns *Payment proven* on-chain, and the platform gets a signed webhook. Then press **Reuse the alert on Demo Platform B**: the contract refuses it. No wallet needed. On *Demo Platform B*, pick the **NFA Cloud Desk** merchant instead: its Teller is a separate always-on service that proves that merchant's orders on any platform, the same way a real merchant's own Teller would.
 
 **As a trader on any platform:** open **https://no-fake-alert.vercel.app/verify**, press **Get a TestBank alert** (a debit alert, as the payer), then **Make the proof** (in your browser) and **Publish the receipt**. Open the link: the receipt page checks the proof against Stellar itself and shows the amount, the account it went to and the time. Turn on *Tamper* first to watch a forged alert stop at the DKIM check.
 

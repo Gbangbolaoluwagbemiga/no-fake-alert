@@ -7,14 +7,16 @@ import { basicNodeSigner } from "@stellar/stellar-sdk/contract";
 import type { CompiledCircuit, InputMap } from "@noir-lang/noir_js";
 import { TESTBANK_CREDIT } from "@nofakealert/bank-templates";
 import { buildCreditInputs, modulusFromKey } from "@nofakealert/prover";
-import { clients, resultOrThrow, formatNaira, humanError, orderIdFor, orders, openOrder, cancelOrder, verifyWebhook, webhookRegistration, type NfaNetwork, type OrderView, type WebhookEvent } from "@nofakealert/sdk";
+import { clients, reader, resultOrThrow, formatNaira, humanError, orderIdFor, orders, openOrder, cancelOrder, verifyWebhook, webhookRegistration, type NfaNetwork, type OrderView, type WebhookEvent } from "@nofakealert/sdk";
 import { nativeProver } from "@nofakealert/teller";
 import { loadOrCreateKey, signCreditAlert, tamperAmount } from "@nofakealert/testbank";
+import { CLOUD_DESK, type CloudTeller } from "./cloud-teller";
 import { DESK, type Desk, type Log } from "./desk";
 import type { AppEnv } from "./env";
 import { jsonSafe, type PlatformService } from "./platforms";
 import { limiter } from "./ratelimit";
 import type { StellarOps } from "./stellar";
+import { TestbankError, type TestbankAccounts } from "./testbank-accounts";
 
 /**
  * Two FICTIONAL P2P platforms, to show the integration end to end. They stand for no real
@@ -22,21 +24,33 @@ import type { StellarOps } from "./stellar";
  * orders on nfa-attest for the hosted desk merchant, registers a webhook with the NFA API
  * like any platform would, and "releases" from its own (simulated, off-chain) escrow when a
  * correctly signed payment_verified webhook arrives.
+ *
+ * Orders can name either of two merchants, both fictional TestBank desks: the demo desk, whose
+ * Teller runs inside this server, or the cloud desk, whose Teller is its own service (D-040) and
+ * proves any platform's orders for it, as a real merchant's would. A genuine payment is a
+ * transfer from the buyer's TestBank account; a forged alert moves no money.
  */
 export const DEMO_PLATFORMS = {
   a: { name: "Demo Platform A", note: "fictional P2P platform" },
   b: { name: "Demo Platform B", note: "fictional P2P platform" },
 } as const;
 export type DemoPlatformId = keyof typeof DEMO_PLATFORMS;
+export type DemoMerchantId = "desk" | "cloud";
+
+/** The cloud Teller files a platform order's alerts under this tag (its /inbox and /jobs). */
+export const cloudOrderTag = (orderId: string) => `order-${orderId}`;
 
 interface DemoOrder {
   platform: DemoPlatformId;
+  merchant: DemoMerchantId;
   orderId: string;
   createdAt: number;
   /** The signed alert, kept only for the "reuse" demo; TestBank alerts are fictional test data. */
   eml?: string;
   /** Teller jobs for this order's alerts, forged ones included. */
   jobIds: string[];
+  /** Job ids of forged alerts, for the cloud Teller (which doesn't echo the hint back). */
+  tampered?: string[];
   /** Signed webhook deliveries this platform received for the order. */
   webhooks: Array<{ received: number; type: string; signatureValid: boolean }>;
   released?: number;
@@ -45,7 +59,7 @@ interface DemoOrder {
 
 const derived = (secret: string, label: string) => Keypair.fromRawEd25519Seed(createHmac("sha256", secret).update(label).digest());
 
-export async function startDemoPlatforms(o: { env: AppEnv; net: NfaNetwork; ops: StellarOps; log: Log; desk: Desk; platforms: PlatformService; publicUrl?: string }) {
+export async function startDemoPlatforms(o: { env: AppEnv; net: NfaNetwork; ops: StellarOps; log: Log; desk: Desk; platforms: PlatformService; publicUrl?: string; tb?: TestbankAccounts; cloud?: CloudTeller }) {
   const { env, net, desk, log } = o;
   const keys: Record<DemoPlatformId, Keypair> = { a: derived(env.DEMO_MERCHANT_SECRET, "nfa-demo-platform-a"), b: derived(env.DEMO_MERCHANT_SECRET, "nfa-demo-platform-b") };
   const signerOf = (p: DemoPlatformId) => ({ publicKey: keys[p].publicKey(), ...basicNodeSigner(keys[p], net.networkPassphrase) });
@@ -54,6 +68,12 @@ export async function startDemoPlatforms(o: { env: AppEnv; net: NfaNetwork; ops:
   const read = orders(net);
   const bankKey = loadOrCreateKey();
   const state = { ready: false, webhooks: false, error: null as string | null };
+  // The cloud desk's public recipient, read from its ad on-chain: this server holds none of its salts.
+  const cloudRecipient = o.cloud
+    ? await reader(net).ad(o.cloud.adId).then((ad) => ({ bankId: String(ad.recipient.bank_id), emailHash: Buffer.from(ad.recipient.email_hash).toString("hex"), last4: ad.recipient.last4 }))
+      .catch((e) => { log("cloud desk recipient unavailable", { error: (e as Error).message }); return null; })
+    : null;
+  const recipientOf = (m: DemoMerchantId) => (m === "cloud" && cloudRecipient ? cloudRecipient : desk.recipient);
 
   for (const p of ["a", "b"] as const) await o.ops.ensureFunded(keys[p].publicKey());
 
@@ -71,15 +91,16 @@ export async function startDemoPlatforms(o: { env: AppEnv; net: NfaNetwork; ops:
 
   const other = (p: DemoPlatformId): DemoPlatformId => (p === "a" ? "b" : "a");
   const json = jsonSafe;
-  const terms = (amountKobo: bigint, addOffset: boolean) => ({
-    bankId: desk.recipient.bankId, recipientEmailHash: desk.recipient.emailHash, recipientLast4: desk.recipient.last4, amountKobo, addOffset, expiresIn: 1800,
-  });
+  const terms = (m: DemoMerchantId, amountKobo: bigint, addOffset: boolean) => {
+    const r = recipientOf(m);
+    return { bankId: r.bankId, recipientEmailHash: r.emailHash, recipientLast4: r.last4, amountKobo, addOffset, expiresIn: 1800 };
+  };
 
-  /** Opens a new order on platform `p` for the desk merchant. */
-  async function open(p: DemoPlatformId, amountKobo: bigint, addOffset = true): Promise<OrderView> {
+  /** Opens a new order on platform `p` for merchant `m`. */
+  async function open(p: DemoPlatformId, amountKobo: bigint, addOffset = true, m: DemoMerchantId = "desk"): Promise<OrderView> {
     const orderId = await orderIdFor(`${p}-${Date.now()}-${randomBytes(4).toString("hex")}`);
-    const { order } = await openOrder({ net, signer: signerOf(p) }, { orderId, ...terms(amountKobo, addOffset) });
-    book.set(orderId, { platform: p, orderId, createdAt: Date.now(), jobIds: [], webhooks: [] });
+    const { order } = await openOrder({ net, signer: signerOf(p) }, { orderId, ...terms(m, amountKobo, addOffset) });
+    book.set(orderId, { platform: p, merchant: m, orderId, createdAt: Date.now(), jobIds: [], webhooks: [] });
     return order;
   }
 
@@ -90,6 +111,7 @@ export async function startDemoPlatforms(o: { env: AppEnv; net: NfaNetwork; ops:
    */
   async function reuse(d: DemoOrder, first: OrderView) {
     if (!d.eml) throw new Error("This order wasn't paid through the demo.");
+    if (d.merchant !== "desk") throw new Error("The reuse demo runs on the demo desk's orders.");
     const p2 = other(d.platform);
     const o2 = await open(p2, first.amount_kobo, false);
     const { inputs } = buildCreditInputs(d.eml, TESTBANK_CREDIT, modulusFromKey(readFileSync(env.BANK_KEY_PEM, "utf8")), desk.salts);
@@ -114,6 +136,7 @@ export async function startDemoPlatforms(o: { env: AppEnv; net: NfaNetwork; ops:
   }
 
   const ipLimit = limiter(30, 60 * 60_000);
+  const payLimit = limiter(20, 60 * 60_000);
   const ip = (c: { req: { header(n: string): string | undefined } }) => c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
   const platformParam = (s: string): DemoPlatformId | null => (s === "a" || s === "b" ? s : null);
 
@@ -123,6 +146,10 @@ export async function startDemoPlatforms(o: { env: AppEnv; net: NfaNetwork; ops:
       ready: state.ready,
       webhooks: state.webhooks,
       merchant: { name: DESK.name, bank: DESK.bank, bankId: desk.recipient.bankId, last4: desk.recipient.last4, recipientEmailHash: desk.recipient.emailHash },
+      merchants: {
+        desk: { name: DESK.name, bank: DESK.bank, last4: desk.recipient.last4, recipientEmailHash: desk.recipient.emailHash, teller: "inside the NFA API" },
+        ...(o.cloud && cloudRecipient ? { cloud: { name: CLOUD_DESK.name, bank: CLOUD_DESK.bank, last4: cloudRecipient.last4, recipientEmailHash: cloudRecipient.emailHash, teller: "its own cloud service" } } : {}),
+      },
       attest: net.contracts.attest,
       platforms: Object.fromEntries((["a", "b"] as const).map((p) => [p, { ...DEMO_PLATFORMS[p], address: keys[p].publicKey() }])),
     }));
@@ -132,10 +159,11 @@ export async function startDemoPlatforms(o: { env: AppEnv; net: NfaNetwork; ops:
       if (!p) return c.json({ error: "unknown platform" }, 404);
       const lim = ipLimit(ip(c));
       if (!lim.ok) return c.json({ error: `Too many demo orders. Try again in ${lim.retryAfter}s.` }, 429);
-      const b = z.object({ naira: z.number().int().min(1_000).max(500_000) }).safeParse(await c.req.json().catch(() => ({})));
+      const b = z.object({ naira: z.number().int().min(1_000).max(500_000), merchant: z.enum(["desk", "cloud"]).default("desk") }).safeParse(await c.req.json().catch(() => ({})));
       if (!b.success) return c.json({ error: "naira must be a whole amount between 1,000 and 500,000" }, 400);
+      if (b.data.merchant === "cloud" && !(o.cloud && cloudRecipient)) return c.json({ error: "The cloud desk isn't available on this server." }, 400);
       try {
-        const order = await open(p, BigInt(b.data.naira) * 100n);
+        const order = await open(p, BigInt(b.data.naira) * 100n, true, b.data.merchant);
         return c.json({ order: json(order), amount: formatNaira(order.amount_kobo), reference: order.referenceText });
       } catch (e) {
         return c.json({ error: humanError(e, "attest", net) }, 400);
@@ -147,16 +175,41 @@ export async function startDemoPlatforms(o: { env: AppEnv; net: NfaNetwork; ops:
       const p = platformParam(c.req.param("p"));
       const d = book.get(c.req.param("id"));
       if (!p || !d || d.platform !== p) return c.json({ error: "unknown demo order" }, 404);
-      const b = z.object({ tamper: z.boolean().default(false) }).safeParse(await c.req.json().catch(() => ({})));
+      const b = z.object({ tamper: z.boolean().default(false), token: z.string().regex(/^[0-9a-f]{48}$/).optional() }).safeParse(await c.req.json().catch(() => ({})));
+      if (!b.success) return c.json({ error: "Open a TestBank account first." }, 400);
+      const lim = payLimit(ip(c));
+      if (!lim.ok) return c.json({ error: `Too many TestBank transfers. Try again in ${lim.retryAfter}s.` }, 429);
       const order = await read.get(keys[p].publicKey(), d.orderId);
       if (order.status !== 0) return c.json({ error: "This order isn't open." }, 409);
-      let eml = signCreditAlert({ to: DESK.alertAddress, amountKobo: order.amount_kobo, last4: String(DESK.last4), senderName: "TESTBANK CUSTOMER", narration: order.referenceText ?? "" }, bankKey);
-      const tamper = b.success && b.data.tamper;
-      if (tamper) eml = tamperAmount(eml);
-      else d.eml = eml;
-      const jobId = desk.teller.submit(eml, { tampered: tamper });
+      const tamper = b.data.tamper;
+      const to = d.merchant === "cloud" ? CLOUD_DESK : DESK;
+      const send = async () => {
+        let eml = signCreditAlert({ to: to.alertAddress, amountKobo: order.amount_kobo, last4: String(to.last4), senderName: "TESTBANK CUSTOMER", narration: order.referenceText ?? "" }, bankKey);
+        if (tamper) eml = tamperAmount(eml);
+        else d.eml = eml;
+        // The cloud desk's Teller is another service: the alert reaches its HTTP inbox, as mail would.
+        if (d.merchant === "cloud") return o.cloud!.deliver(eml, cloudOrderTag(d.orderId), tamper);
+        return desk.teller.submit(eml, { tampered: tamper });
+      };
+      // A forged alert moves no money (that's the scam). A real one is a transfer from the
+      // buyer's TestBank account: no balance, no alert.
+      let jobId: string;
+      let balanceKobo: string | undefined;
+      try {
+        if (tamper) jobId = await send();
+        else {
+          if (!o.tb) return c.json({ error: "TestBank accounts aren't available on this server." }, 503);
+          if (!b.data.token) return c.json({ error: "Open a TestBank account and get test naira first." }, 402);
+          const r = await o.tb.transfer(b.data.token, order.amount_kobo, `${DEMO_PLATFORMS[p].name} order ${d.orderId.slice(0, 10)} · ${order.referenceText ?? ""} · to ${to.name}`, send);
+          jobId = r.result; balanceKobo = r.account.balanceKobo;
+        }
+      } catch (e) {
+        if (e instanceof TestbankError) return c.json({ error: e.message }, e.status);
+        return c.json({ error: `The merchant's Teller didn't take the alert: ${(e as Error).message.slice(0, 160)}` }, 502);
+      }
       d.jobIds.push(jobId);
-      return c.json({ jobId, tampered: tamper });
+      if (tamper) d.tampered = [...(d.tampered ?? []), jobId];
+      return c.json({ jobId, tampered: tamper, ...(balanceKobo ? { balanceKobo } : {}) });
     });
 
     /** Everything the demo page shows: chain state (the truth), Teller steps, webhook receipt. */
@@ -166,11 +219,14 @@ export async function startDemoPlatforms(o: { env: AppEnv; net: NfaNetwork; ops:
       if (!p || !d || d.platform !== p) return c.json({ error: "unknown demo order" }, 404);
       const order = await read.get(keys[p].publicKey(), d.orderId);
       const verification = order.status === 1 ? await read.verification(keys[p].publicKey(), d.orderId).catch(() => null) : null;
-      const jobs = d.jobIds.map((id) => desk.teller.job(id)).filter((j) => !!j);
+      const teller = d.merchant === "cloud"
+        ? await o.cloud!.jobs(cloudOrderTag(d.orderId), new Set(d.tampered ?? [])).catch(() => [])
+        : d.jobIds.map((id) => desk.teller.job(id)).filter((j) => !!j).map((j) => ({ id: j.id, outcome: j.outcome, tx: j.tx, steps: j.steps, tampered: j.hint?.tampered ?? false }));
       return c.json({
+        merchant: d.merchant,
         order: json(order),
         verification: verification ? json(verification) : null,
-        teller: jobs.map((j) => ({ id: j.id, outcome: j.outcome, tx: j.tx, steps: j.steps, tampered: j.hint?.tampered ?? false })),
+        teller,
         webhooks: d.webhooks,
         released: d.released ?? null,
         reuse: d.reuse ?? null,

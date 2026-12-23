@@ -18,6 +18,7 @@ import { platformService } from "./platforms";
 import { startDemoPlatforms } from "./demo-platforms";
 import { startTelegram } from "./telegram-bot";
 import { cloudTeller } from "./cloud-teller";
+import { testbankAccounts } from "./testbank-accounts";
 import { errMsg } from "./err";
 
 const env = loadEnv();
@@ -55,7 +56,12 @@ const push = pushService(store, vapidFrom(env.DEMO_MERCHANT_SECRET));
 const allowLocal = env.WEBHOOK_ALLOW_LOCAL === "1";
 const platforms = platformService({ net: TESTNET, store, log, allowLocal });
 const publicUrl = env.PUBLIC_URL ?? (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : allowLocal ? `http://127.0.0.1:${env.PORT}` : undefined);
-const demoPlatforms = await startDemoPlatforms({ env, net: TESTNET, ops, log, desk, platforms, ...(publicUrl ? { publicUrl } : {}) })
+// One TestBank ledger for every page that pays (its per-account queue must be shared).
+const tb = testbankAccounts(store);
+const cloud = env.CLOUD_TELLER_URL && env.CLOUD_TELLER_TOKEN && env.CLOUD_DESK_AD_ID !== undefined
+  ? cloudTeller({ url: env.CLOUD_TELLER_URL, token: env.CLOUD_TELLER_TOKEN, adId: env.CLOUD_DESK_AD_ID })
+  : undefined;
+const demoPlatforms = await startDemoPlatforms({ env, net: TESTNET, ops, log, desk, platforms, tb, ...(cloud ? { cloud } : {}), ...(publicUrl ? { publicUrl } : {}) })
   .catch((e) => { log("demo platforms failed to start", { error: errMsg(e) }); return undefined; });
 // Testnet rent rose in Dec 2026 (one order or deal costs hundreds of testnet XLM), so every
 // account the API pays from is kept topped up from friendbot (stellar.ts topUp). Testnet only.
@@ -94,9 +100,8 @@ const app = buildApp({
   ops,
   corsOrigins: env.CORS_ORIGINS.split(",").map((s) => s.trim()).filter(Boolean),
   faucetUsdc: env.FAUCET_USDC,
-  ...(env.CLOUD_TELLER_URL && env.CLOUD_TELLER_TOKEN && env.CLOUD_DESK_AD_ID !== undefined
-    ? { cloud: cloudTeller({ url: env.CLOUD_TELLER_URL, token: env.CLOUD_TELLER_TOKEN, adId: env.CLOUD_DESK_AD_ID }) }
-    : {}),
+  tb,
+  ...(cloud ? { cloud } : {}),
 });
 
 serve({ fetch: app.fetch, port: env.PORT, hostname: "0.0.0.0" }, (i) => log("api up", { port: i.port, postgres: !!env.DATABASE_URL }));

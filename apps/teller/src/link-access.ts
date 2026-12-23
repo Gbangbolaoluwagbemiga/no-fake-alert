@@ -46,3 +46,11 @@ export function readBody(req: AsyncIterable<Buffer | string>, max = MAX_ALERT_BY
 
 /** Path part of a request URL, so `/telegram-link?token=…` routes like `/telegram-link`. */
 export const pathOf = (url: string | undefined) => new URL(url ?? "/", "http://teller").pathname;
+
+/**
+ * The key an HTTP-inbox alert's job is filed under: a deal id, or a platform order's tag
+ * (order-<64 hex>, the nfa-attest order id). Anything else is ignored, never echoed back.
+ */
+export function jobTag(v: string | null | undefined): string | undefined {
+  return v && /^(\d{1,19}|order-[0-9a-f]{64})$/.test(v) ? v : undefined;
+}

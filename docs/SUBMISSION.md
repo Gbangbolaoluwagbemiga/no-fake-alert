@@ -34,8 +34,9 @@ First buyer: **naira P2P platforms and OTC desks**, which carry the cost of fake
 1. Open https://no-fake-alert.vercel.app/platforms. Two **fictional** platforms list the same merchant.
 2. On Demo Platform A, **Open order**. The contract picks a unique amount and a reference.
 3. **Send a forged alert**: Teller rejects it at the DKIM check; nothing reaches the chain.
-4. **Buyer pays (TestBank)**. TestBank is a fictional bank whose DKIM key is in the on-chain registry. The merchant's Teller proves the alert; the order turns *Payment proven*; the platform receives a signed webhook, confirms on-chain and releases.
+4. **Get test naira**, then **Send ₦… from TestBank**: the order amount comes out of your TestBank balance. TestBank is a fictional bank whose DKIM key is in the on-chain registry. The merchant's Teller proves the alert; the order turns *Payment proven*; the platform receives a signed webhook, confirms on-chain and releases.
 5. **Reuse the alert on Demo Platform B**: the contract refuses it ("This alert was already used.").
+6. Optional: on Demo Platform B, pick the **NFA Cloud Desk** merchant. Its Teller runs as its own cloud service and proves that merchant's orders on any platform.
 
 The reference marketplace is at https://no-fake-alert.vercel.app/market (a passkey wallet, sponsored fees, USDC in about 10 seconds). Or prove an alert in your own browser at https://no-fake-alert.vercel.app/testbank.
 

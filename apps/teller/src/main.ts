@@ -29,7 +29,7 @@ import { Keypair } from "@stellar/stellar-sdk";
 import { startWhatsApp } from "./whatsapp";
 import { claudeAssistant } from "./assistant";
 import { parseAdIds } from "./ad-ids";
-import { MAX_ALERT_BYTES, bearerOf, linkAccess, pathOf, readBody, tokenMatches } from "./link-access";
+import { MAX_ALERT_BYTES, bearerOf, jobTag, linkAccess, pathOf, readBody, tokenMatches } from "./link-access";
 import { errMsg } from "./err";
 
 const root = resolve(import.meta.dirname, "../../..");
@@ -220,7 +220,7 @@ createServer((req, res) => {
     if (req.method === "OPTIONS") { res.writeHead(204, cors).end(); return; }
     if (!tokenMatches(bearerOf(req.headers.authorization), env.TELLER_LINK_TOKEN)) { json(404, { error: "not found" }); return; }
     const q = new URL(req.url ?? "/", "http://teller").searchParams;
-    const deal = /^\d{1,19}$/.test(q.get("deal") ?? "") ? q.get("deal")! : undefined;
+    const deal = jobTag(q.get("deal"));
     if (pathOf(req.url) === "/jobs" && req.method === "GET") {
       if (!deal) { json(400, { error: "?deal=<id> is required" }); return; }
       json(200, { jobs: teller.jobsForDeal(deal).map((j) => ({ id: j.id, outcome: j.outcome, done: j.steps.some((s) => ["submitted", "held", "rejected", "failed"].includes(s.step)), tx: j.tx, steps: j.steps })) });

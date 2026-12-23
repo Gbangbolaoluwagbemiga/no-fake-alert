@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cloudTeller } from "../src/cloud-teller";
+import { cloudOrderTag } from "../src/demo-platforms";
+import { jobTag } from "../../teller/src/link-access";
 
 const TOKEN = "t".repeat(48);
 function fakeFetch(handler: (url: string, init: RequestInit) => { status: number; body: unknown }) {
@@ -20,6 +22,14 @@ describe("cloud Teller client", () => {
     expect(calls[0]!.url).toBe("https://teller.example/inbox?deal=42&tampered=1");
     expect((calls[0]!.init.headers as Record<string, string>).authorization).toBe(`Bearer ${TOKEN}`);
     expect(calls[0]!.init.body).toContain("DKIM-Signature");
+  });
+
+  it("files a platform order's alert under its order tag, which the Teller accepts", async () => {
+    const { f, calls } = fakeFetch(() => ({ status: 202, body: { jobId: "j" } }));
+    const tag = cloudOrderTag("ab".repeat(32));
+    await cloudTeller({ url: "https://teller.example", token: TOKEN, adId: 11 }, f).deliver("DKIM-Signature: x", tag, false);
+    expect(calls[0]!.url).toBe(`https://teller.example/inbox?deal=order-${"ab".repeat(32)}`);
+    expect(jobTag(tag)).toBe(tag);
   });
 
   it("surfaces the Teller's refusal, so the buyer's balance isn't debited", async () => {

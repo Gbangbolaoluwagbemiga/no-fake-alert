@@ -5,7 +5,7 @@ import { CCTP_TESTNET, checkCctpForRecipient, fetchCctpAttestation, formatNaira,
 import { sentHash } from "@nofakealert/teller";
 import { koboToNaira } from "@nofakealert/bank-templates";
 import { loadOrCreateKey, signCreditAlert, signDebitAlert, tamperAmount } from "@nofakealert/testbank";
-import { TestbankError, testbankAccounts } from "./testbank-accounts";
+import { TestbankError, testbankAccounts, type TestbankAccounts } from "./testbank-accounts";
 import { commitments } from "@nofakealert/prover";
 import { createHash } from "node:crypto";
 import { basicNodeSigner } from "@stellar/stellar-sdk/contract";
@@ -58,12 +58,14 @@ export interface Deps {
   /** Two fictional demo platforms (/demo/platforms). */
   /** The cloud desk: a merchant whose Teller runs as its own service (cloud-teller.ts). */
   cloud?: CloudTeller;
+  /** The TestBank ledger; shared with the demo platforms so one account has one queue. */
+  tb?: TestbankAccounts;
   demoPlatforms?: { routes(): Hono; state: { ready: boolean; webhooks: boolean }; keys: Record<"a" | "b", { publicKey(): string }> };
   /** The shared Telegram bot (telegram.ts); `bot()` is its username once it is up. */
   telegram?: { service: TelegramService; bot(): string | null };
 }
 
-export function buildApp({ net, desk, sell, rate, push, fund, kyc, diditWebhookSecret, store, ops, corsOrigins, faucetUsdc, relayer, indexer, platforms, demoPlatforms, telegram, cloud }: Deps) {
+export function buildApp({ net, desk, sell, rate, push, fund, kyc, diditWebhookSecret, store, ops, corsOrigins, faucetUsdc, relayer, indexer, platforms, demoPlatforms, telegram, cloud, tb: tbDep }: Deps) {
   const app = new Hono();
   const read = reader(net);
   const bankKey = loadOrCreateKey();
@@ -74,7 +76,7 @@ export function buildApp({ net, desk, sell, rate, push, fund, kyc, diditWebhookS
   const faucetAddrLimit = limiter(1, 6 * 60 * 60_000);
   const alertLimit = limiter(30, 60 * 60_000);
   const ip = (c: { req: { header(n: string): string | undefined } }) => c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
-  const tb = testbankAccounts(store);
+  const tb = tbDep ?? testbankAccounts(store);
   const tbOpenLimit = limiter(20, 60 * 60_000);
   const tbFaucetLimit = limiter(30, 60 * 60_000);
   const tbToken = z.string().regex(/^[0-9a-f]{48}$/, "Open a TestBank account first.");

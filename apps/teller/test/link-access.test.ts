@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bearerOf, linkAccess, pathOf, readBody, tokenMatches } from "../src/link-access";
+import { bearerOf, jobTag, linkAccess, pathOf, readBody, tokenMatches } from "../src/link-access";
 
 const TOKEN = "k3J9-random-link-token-0123456789";
 
@@ -41,5 +41,15 @@ describe("HTTP inbox helpers", () => {
     async function* chunks(n: number) { for (let i = 0; i < n; i++) yield Buffer.alloc(1024, 65); }
     expect(await readBody(chunks(4), 8 * 1024)).toHaveLength(4096);
     expect(await readBody(chunks(9), 8 * 1024)).toBeNull();
+  });
+});
+
+describe("HTTP inbox job tags", () => {
+  it("accepts a deal id or a platform order tag", () => {
+    expect(jobTag("37")).toBe("37");
+    expect(jobTag(`order-${"ab".repeat(32)}`)).toBe(`order-${"ab".repeat(32)}`);
+  });
+  it("ignores anything else", () => {
+    for (const v of [null, undefined, "", "-1", "1".repeat(20), "order-xyz", `order-${"AB".repeat(32)}`, `order-${"ab".repeat(31)}`, "37\nx"]) expect(jobTag(v)).toBeUndefined();
   });
 });
