@@ -23,7 +23,17 @@ const signer = { publicKey: buyer.publicKey(), ...basicNodeSigner(buyer, TESTNET
 const { deal, tx } = await openDeal({ signer }, { adId: desk.adId, amount: 2n * 10_000_000n });
 console.log(`deal ${deal.id}: pay ${formatNaira(deal.naira_kobo)} for ${formatAsset(deal.amount)} USDC (tx ${tx})`);
 
-await fetch(`${API}/testbank/pay`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ dealId: deal.id.toString() }) });
+// Pay from a TestBank account: open one, take test naira from the faucet, then transfer.
+const post = async <T>(path: string, body: object) => {
+  const r = await fetch(`${API}${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const j = (await r.json()) as T & { error?: string };
+  if (!r.ok) throw new Error(j.error ?? `${path}: HTTP ${r.status}`);
+  return j;
+};
+const { token } = await post<{ token: string }>("/testbank/accounts", {});
+await post("/testbank/accounts/faucet", { token });
+const paid = await post<{ balanceKobo: string }>("/testbank/pay", { dealId: deal.id.toString(), token });
+console.log(`  sent from TestBank; balance now ${formatNaira(BigInt(paid.balanceKobo))}`);
 const t0 = Date.now();
 await new Promise<void>((done, fail) => {
   const timeout = setTimeout(() => { stop(); fail(new Error("not released within 3 minutes")); }, 180_000);

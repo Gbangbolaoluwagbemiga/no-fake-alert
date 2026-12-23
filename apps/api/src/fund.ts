@@ -143,6 +143,8 @@ export async function startFund(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
       school: { address: school.publicKey(), name: SCHOOL.name, bank: "TestBank", accountNumber: `00123${SCHOOL.last4}`.padStart(10, "0"), alertAddress: SCHOOL.alertAddress },
     }),
     donate,
+    /** The naira a pledge asks for: what the donor's TestBank transfer must send. */
+    amountOf: async (pledgeId: bigint) => (await read.pledge(pledgeId)).amount_kobo,
   };
 }
 

@@ -46,7 +46,10 @@ test("full buy flow on testnet: take the demo desk's ad, a forged alert is block
   await page.getByRole("button", { name: "Try a fake alert" }).click();
   await expect(page.getByText("Fake alert blocked")).toBeVisible({ timeout: 60_000 });
 
+  await page.getByRole("button", { name: /Get ₦200,000 test naira/ }).click();
+  await expect(page.getByTestId("testbank-balance")).toHaveText(/₦200,000/);
   await page.getByRole("button", { name: /^Send ₦/ }).click();
+  await expect(page.getByTestId("testbank-balance")).not.toHaveText(/₦200,000\.00$/);
   await expect(page.getByText("Proof receipt")).toBeVisible({ timeout: 180_000 });
   await expect(page.getByText("Released").first()).toBeVisible();
   const d = await reader().deal(dealId);

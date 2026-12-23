@@ -10,7 +10,7 @@
 
 **The agent: Teller.** Teller runs on the merchant's machine and does what no person can do reliably. It watches the bank inbox around the clock, checks each alert's DKIM signature and turns a genuine one into a zero-knowledge proof in seconds, then submits it for the matching order on whichever platform opened it (any-platform mode). Forged alerts die at the DKIM check before anything reaches the chain. Its key can only prove, heartbeat and flag: it can't move funds, so a stolen Teller key steals nothing. The money path is fixed rules; the optional chat (Telegram, WhatsApp) only explains.
 
-> Testnet only. TestBank is a fictional bank with a real DKIM key in the on-chain registry, so anyone can run the whole flow without a Nigerian bank account. The site signs a TestBank alert for whatever you type, so the signature check and the proof are real but the payment isn't; TestBank receipts are labelled as demo. GTBank is the first real bank in the registry (credit alerts, testnet), and a real ₦119 GTBank transfer has been proven from the bank's own signed alert and verified on Stellar: [`f48f8dce…4b83`](https://stellar.expert/explorer/testnet/tx/f48f8dceb49974b2ac54f1904038528e7096034f9030f343bdd76f5c430b4b83) ([docs/EVIDENCE.md](docs/EVIDENCE.md#real-bank-proof)). A second real transfer (₦639) released USDC from an escrow deal, by Teller with no human: [`96226d8b…e26b`](https://stellar.expert/explorer/testnet/tx/96226d8b4b3de23dad9ac21b17efdd0af89169548f4a4e1f570ae245a511e26b).
+> Testnet only. TestBank is a fictional bank with a real DKIM key in the on-chain registry, so anyone can run the whole flow without a Nigerian bank account. On the deal and Fund pages you pay from a TestBank account holding faucet test naira, so a payment your balance can't cover sends no alert. The signature check and the proof are real; the naira is test money, and TestBank receipts are labelled as demo. GTBank is the first real bank in the registry (credit alerts, testnet), and a real ₦119 GTBank transfer has been proven from the bank's own signed alert and verified on Stellar: [`f48f8dce…4b83`](https://stellar.expert/explorer/testnet/tx/f48f8dceb49974b2ac54f1904038528e7096034f9030f343bdd76f5c430b4b83) ([docs/EVIDENCE.md](docs/EVIDENCE.md#real-bank-proof)). A second real transfer (₦639) released USDC from an escrow deal, by Teller with no human: [`96226d8b…e26b`](https://stellar.expert/explorer/testnet/tx/96226d8b4b3de23dad9ac21b17efdd0af89169548f4a4e1f570ae245a511e26b).
 
 **Live:** https://no-fake-alert.vercel.app · API: https://api-production-01a06e64.up.railway.app/healthz
 
@@ -139,7 +139,7 @@ The pinned verifier (Nethermind's `rs-soroban-ultrahonk` at `1b40928`) checks th
 3. On the deal page press **Try a fake alert**.
    - TestBank sends the merchant a real signed alert with one digit edited.
    - It's stamped **FORGED** and never reaches the chain.
-4. Press **Send ₦…**. TestBank emails the desk a genuine signed alert, and the desk's Teller:
+4. Press **Get ₦200,000 test naira** (opens a TestBank account for this browser), then **Send ₦…**. The amount leaves your TestBank balance, TestBank emails the desk a genuine signed alert, and the desk's Teller:
    - checks the DKIM signature;
    - matches your deal by its exact amount;
    - proves the email and calls `release_with_proof`.
@@ -313,7 +313,7 @@ Anyone can check their own bank locally with `nfa template test` ([docs/ADD_A_BA
 - 20 browser tests that drive all of this on testnet against the production deployment.
 
 **Mocked or demo-only:**
-- **TestBank** is fictional. Its signing key is a public test key (D-006): anyone can sign TestBank alerts, and that's the point of a test bank.
+- **TestBank** is fictional. Its signing key is a public test key (D-006): anyone can sign TestBank alerts, and that's the point of a test bank. Buyer payments on the deal and Fund pages come out of a TestBank account with faucet test naira (₦200,000 per top-up, up to ₦1,000,000; D-039), but the alert generators on /testbank and /verify still sign alerts without a balance, for trying your own Teller or the prover.
 - **KYC is a labelled MOCK** (`KYC_PROVIDER=mock`): a typed name, stored once. The Didit adapter (ID document + liveness) is offered as soon as `DIDIT_API_KEY`, `DIDIT_WORKFLOW_ID` and `DIDIT_WEBHOOK_SECRET` are set; it's tested against a stand-in for Didit's API and hasn't run against Didit itself yet. Starting a Didit session doesn't prove the caller owns the address, so someone could attach their own verified name to another person's address; the name check only ever holds a trade for review, it never moves or blocks funds.
 - **The demo desk** holds its merchant and Teller keys on the server, because it's a hosted demo of a fictional bank account. A real merchant runs Teller on their own machine with only the scoped teller key.
 - **The faucet** buys testnet USDC on the testnet DEX (D-011). Testnet EURC can't be bought there, so the desk's EURC ad opens only once EURC from Circle's faucet is sent to it.

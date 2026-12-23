@@ -31,6 +31,8 @@ test("match fund: passkey donor pledges, the school's proven credit alert unlock
   await expect(checkout.getByText("₦16,000.00").first()).toBeVisible();
   await expect(checkout.getByText(/^NFA-[A-Z0-9]{6}$/)).toBeVisible();
 
+  await page.getByRole("button", { name: /Get ₦200,000 test naira/ }).click();
+  await expect(page.getByTestId("testbank-balance")).toHaveText(/₦200,000/);
   await checkout.getByRole("button", { name: "Pay with TestBank (demo)" }).click();
   await expect(checkout.getByText("Payment proven on Stellar.")).toBeVisible({ timeout: 180_000 });
   await expect(checkout.getByText(/matched 10\.00 USDC/)).toBeVisible();

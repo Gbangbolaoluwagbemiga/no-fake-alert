@@ -64,3 +64,24 @@ describe("sponsorship fee cap (T22)", () => {
     expect(sponsoredFeeCap(TESTNET)).toBe(15_000_000_000n);
   });
 });
+
+describe("relayer submission: only answer with a hash that landed", () => {
+  it("bids the network's recent fee (x1.5), never the bare minimum, within a cap", async () => {
+    const { inclusionFee, MIN_INCLUSION_FEE, MAX_INCLUSION_FEE } = await import("../src/relayer");
+    expect(inclusionFee(undefined)).toBe(MIN_INCLUSION_FEE);
+    expect(inclusionFee("100")).toBe(MIN_INCLUSION_FEE);
+    expect(inclusionFee("4000")).toBe(6000);
+    expect(inclusionFee("999999999")).toBe(MAX_INCLUSION_FEE);
+  });
+  it("reports SUCCESS, FAILED, or EXPIRED once the timebound passed unseen", async () => {
+    const { awaitOutcome } = await import("../src/relayer");
+    let n = 0;
+    expect(await awaitOutcome(async () => ({ status: ++n < 3 ? "NOT_FOUND" : "SUCCESS" }), 10_000, 1)).toBe("SUCCESS");
+    expect(await awaitOutcome(async () => ({ status: "FAILED" }), 10_000, 1)).toBe("FAILED");
+    let t = 0;
+    expect(await awaitOutcome(async () => ({ status: "NOT_FOUND" }), 75_000, 1, () => (t += 20_000))).toBe("EXPIRED");
+    // A flaky RPC read counts as "not seen yet", not as a failure.
+    let m = 0;
+    expect(await awaitOutcome(async () => { if (++m < 2) throw new Error("rpc down"); return { status: "SUCCESS" }; }, 10_000, 1)).toBe("SUCCESS");
+  });
+});

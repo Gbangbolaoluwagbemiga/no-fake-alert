@@ -269,3 +269,11 @@ Every non-obvious choice, with the date, the options considered and why. Newest 
 - **Also:** the onboarding wizard and the ad form now accept GTBank as well as TestBank (the bank of the merchant's own verified test alert), so a real GTBank merchant can onboard from the website and run a cloud Teller with `BANK=GTBANK`.
 - **Trust that remains:** the merchant's own cloud provider runs the container that reads their alerts; running Teller on their own computer avoids even that.
 - **Tests:** Teller `test/link-access.test.ts` (4); e2e `merchant.spec` sets a dashboard-made Teller key on a real testnet ad and checks it on-chain; the image built and booted locally (`/healthz`, link endpoint 404 without the token). Not tested: a full Render or Railway deploy (needs a merchant's own paid account).
+
+## D-039 TestBank payments spend test naira; relayer fees follow the network (2026-12-23)
+- **Problem 1:** pressing "Send ₦…" or "Pay with TestBank" signed an alert with nothing spent, so the demo payment looked like a mock.
+- **Choice:** a TestBank account per browser (`apps/api/src/testbank-accounts.ts`). A faucet adds ₦200,000 of test naira per top-up, up to ₦1,000,000. A real transfer is debited only after TestBank has delivered the alert; a balance that can't cover it returns 402 and no alert is signed. Each account's transfers run one at a time, so two tabs can't spend the same naira twice. A forged alert moves no money, so it costs nothing.
+- **Privacy:** the account is identified by a random 192-bit token kept in the browser. The API stores only its SHA-256. The account name is the buyer's verified (KYC) name when they have one, else "TESTBANK CUSTOMER".
+- **Still generators:** /testbank and /verify keep signing alerts without a balance, because merchants use them to test their own Teller and the prover. The README says so.
+- **Problem 2:** a production run showed a relayed transaction that never landed. It was sent at the minimum 100-stroop inclusion fee, and the relayer reported success after polling for 30 s.
+- **Fix:** the relayer bids 1.5 × the network's p90 inclusion fee (bounded to 1,000–100,000 stroops), waits until the transaction succeeds, fails or expires (60 s bound), retries once on expiry, and reports a hash only once it has landed.

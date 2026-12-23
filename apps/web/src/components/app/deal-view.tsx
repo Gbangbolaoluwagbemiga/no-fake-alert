@@ -23,6 +23,8 @@ import { api, useDealJobs, useDesk, type JobStep, type TellerJob } from "@/lib/a
 import { useWallet } from "@/lib/wallet";
 import { NET } from "@/lib/config";
 import { cn } from "@/lib/utils";
+import { useTestbankAccount } from "@/hooks/use-testbank-account";
+import { TestbankAccount } from "@/components/app/testbank-account";
 
 function useNow(active = true) {
   const [now, setNow] = useState(() => Date.now());
@@ -47,6 +49,7 @@ export function DealView({ id }: { id: string }) {
   // Keep polling until the deal is settled and Teller has recorded its last step (the tx hash).
   const jobs = useDealJobs(id, (data) => !d || !settled || (data?.jobs ?? []).some((j) => j.outcome === "running"));
   const [paying, setPaying] = useState<null | "real" | "fake" | "other">(null);
+  const tb = useTestbankAccount(w.address);
 
   const allJobs = jobs.data?.jobs ?? [];
   const realJob = [...allJobs].reverse().find((j) => !j.tampered && j.outcome !== "rejected") ?? null;
@@ -57,7 +60,9 @@ export function DealView({ id }: { id: string }) {
   const pay = async (tamper: boolean, fromAccount: "own" | "other" = "own") => {
     setPaying(tamper ? "fake" : fromAccount === "other" ? "other" : "real");
     try {
-      await api.pay(id, tamper, fromAccount);
+      if (!tamper && !tb.token) throw new Error("Get test naira first: a real transfer comes out of your TestBank account.");
+      await api.pay(id, tamper, fromAccount, tamper ? undefined : tb.token ?? undefined);
+      if (!tamper) void tb.refresh();
       toast[tamper || fromAccount === "other" ? "warning" : "success"](
         tamper ? "Forged alert sent to the merchant's Teller…" : fromAccount === "other" ? "Someone else's account paid. Watch Teller's name check →" : "TestBank transfer sent. Watch the alert arrive →",
       );
@@ -142,18 +147,19 @@ export function DealView({ id }: { id: string }) {
                     <div className="flex size-10 items-center justify-center rounded-xl bg-naira/15 font-display font-bold text-naira">TB</div>
                     <div>
                       <p className="font-semibold">{d.state === 0 ? t("deal.payTitle") : "The credit lands late"}</p>
-                      <p className="text-xs text-muted-foreground">A fictional bank with a real DKIM key in the on-chain registry. No real money moves.</p>
+                      <p className="text-xs text-muted-foreground">A fictional bank with a real DKIM key in the on-chain registry. You pay from a TestBank account with test naira; no real money moves.</p>
                     </div>
                   </div>
-                  <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                    <Button size="lg" className="gap-2" disabled={!!paying} onClick={() => pay(false)}>
+                  <TestbankAccount tb={tb} needKobo={d.naira_kobo} className="mt-5" />
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                    <Button size="lg" className="gap-2" disabled={!!paying || !tb.account || BigInt(tb.account.balanceKobo) < d.naira_kobo} onClick={() => pay(false)}>
                       {paying === "real" ? <Loader2 className="animate-spin" /> : <Sparkles />} Send {formatNaira(d.naira_kobo)}
                     </Button>
                     <Button size="lg" variant="outline" className="gap-2 border-forged/40 text-forged hover:bg-forged/10 hover:text-forged" disabled={!!paying} onClick={() => pay(true)}>
                       {paying === "fake" ? <Loader2 className="animate-spin" /> : <MailWarning />} {t("deal.fake")}
                     </Button>
                   </div>
-                  <p className="mt-3 text-xs text-muted-foreground">&ldquo;Try a fake alert&rdquo; sends the merchant a real TestBank alert with one digit edited, exactly what a fraudster does.</p>
+                  <p className="mt-3 text-xs text-muted-foreground">&ldquo;Try a fake alert&rdquo; sends the merchant a real TestBank alert with one digit edited, exactly what a fraudster does. It costs nothing, because no money moves.</p>
                   {d.state === 0 && w.address === d.payer && <NameCheck payer={d.payer} busy={!!paying} onOtherAccount={() => pay(false, "other")} />}
                 </motion.div>
               )}

@@ -78,6 +78,15 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   return body;
 }
 
+/** A TestBank test-naira account (apps/api/src/testbank-accounts.ts). Its token lives only in this browser. */
+export interface TbAccount {
+  number: string;
+  name: string;
+  balanceKobo: string;
+  opened: number;
+  txs: Array<{ at: number; kind: "faucet" | "transfer"; amountKobo: string; memo: string; balanceKobo: string }>;
+}
+
 export interface FundInfo {
   ready: boolean;
   error: string | null;
@@ -100,10 +109,15 @@ export const api = {
   /** A one-time t.me link that makes the opening chat follow this address (shared bot, apps/api/src/telegram.ts). */
   telegramLink: (address: string) => call<{ url: string; expiresInSecs: number }>("/telegram/link", { method: "POST", body: JSON.stringify({ address }) }),
   fund: () => call<FundInfo>("/fund"),
-  fundDonate: (pledgeId: string) => call<{ tx: string; matched: string; proveMs: number }>("/fund/donate", { method: "POST", body: JSON.stringify({ pledgeId }) }),
+  fundDonate: (pledgeId: string, token: string) =>
+    call<{ tx: string; matched: string; proveMs: number; balanceKobo?: string }>("/fund/donate", { method: "POST", body: JSON.stringify({ pledgeId, token }) }),
   desk: () => call<DeskInfo>("/desk"),
-  pay: (dealId: string, tamper = false, fromAccount: "own" | "other" = "own") =>
-    call<{ jobId: string; amount: string; reference: string }>("/testbank/pay", { method: "POST", body: JSON.stringify({ dealId, tamper, fromAccount }) }),
+  /** A real alert is a transfer out of the buyer's TestBank account (`token`); a forged one moves nothing. */
+  pay: (dealId: string, tamper = false, fromAccount: "own" | "other" = "own", token?: string) =>
+    call<{ jobId: string; amount: string; reference: string; balanceKobo?: string }>("/testbank/pay", { method: "POST", body: JSON.stringify({ dealId, tamper, fromAccount, ...(token ? { token } : {}) }) }),
+  tbOpen: (owner?: string) => call<{ token: string; account: TbAccount }>("/testbank/accounts", { method: "POST", body: JSON.stringify(owner ? { owner } : {}) }),
+  tbMe: (token: string) => call<{ account: TbAccount }>("/testbank/accounts/me", { method: "POST", body: JSON.stringify({ token }) }),
+  tbFaucet: (token: string) => call<{ account: TbAccount }>("/testbank/accounts/faucet", { method: "POST", body: JSON.stringify({ token }) }),
   kyc: (address: string) => call<{ verified: boolean; provider: "mock" | "didit" | null; mock: boolean; offers?: { mock: boolean; didit: boolean } }>(`/kyc/${address}`),
   /** Opens a Didit ID check (document + liveness); the browser goes to `url` and comes back to /kyc/done. */
   kycDiditStart: (address: string) => call<{ url: string; sessionId: string }>("/kyc/didit/session", { method: "POST", body: JSON.stringify({ address }) }),

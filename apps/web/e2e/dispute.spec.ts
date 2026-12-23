@@ -66,7 +66,10 @@ test("T29/T37: after an auto-flag, a late genuine credit releases to the payer a
   test.setTimeout(900_000);
   const { dealId } = await claimWithDebit(page, context);
   await expect(page.getByText("In dispute", { exact: true }).first()).toBeVisible({ timeout: 420_000 });
+  await page.getByRole("button", { name: /Get ₦200,000 test naira/ }).click();
+  await expect(page.getByTestId("testbank-balance")).toHaveText(/₦200,000/);
   await page.getByRole("button", { name: /^Send ₦/ }).click();
+  await expect(page.getByTestId("testbank-balance")).not.toHaveText(/₦200,000\.00$/);
   await expect(page.getByText("Proof receipt")).toBeVisible({ timeout: 240_000 });
   expect((await reader().deal(dealId)).state).toBe(3);
 });

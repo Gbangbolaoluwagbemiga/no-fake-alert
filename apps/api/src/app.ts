@@ -5,6 +5,7 @@ import { CCTP_TESTNET, checkCctpForRecipient, fetchCctpAttestation, formatNaira,
 import { sentHash } from "@nofakealert/teller";
 import { koboToNaira } from "@nofakealert/bank-templates";
 import { loadOrCreateKey, signCreditAlert, signDebitAlert, tamperAmount } from "@nofakealert/testbank";
+import { TestbankError, testbankAccounts } from "./testbank-accounts";
 import { commitments } from "@nofakealert/prover";
 import { createHash } from "node:crypto";
 import { basicNodeSigner } from "@stellar/stellar-sdk/contract";
@@ -69,6 +70,13 @@ export function buildApp({ net, desk, sell, rate, push, fund, kyc, diditWebhookS
   const faucetAddrLimit = limiter(1, 6 * 60 * 60_000);
   const alertLimit = limiter(30, 60 * 60_000);
   const ip = (c: { req: { header(n: string): string | undefined } }) => c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
+  const tb = testbankAccounts(store);
+  const tbOpenLimit = limiter(20, 60 * 60_000);
+  const tbFaucetLimit = limiter(30, 60 * 60_000);
+  const tbToken = z.string().regex(/^[0-9a-f]{48}$/, "Open a TestBank account first.");
+  /** TestBank's refusals (no account, insufficient funds) as the bank would word them. */
+  const tbFail = (c: { json(b: unknown, s: number): Response }, e: unknown) =>
+    e instanceof TestbankError ? c.json({ error: e.message }, e.status) : c.json({ error: (e as Error).message ?? String(e) }, 500);
 
   // Persist each finished job and count outcomes (off-chain stats, labelled as such in the UI).
   desk.teller.on("done", (_id: string, job: Job) => {
@@ -105,12 +113,36 @@ export function buildApp({ net, desk, sell, rate, push, fund, kyc, diditWebhookS
   );
 
   /**
+   * TestBank accounts (testbank-accounts.ts): open one, top it up with test naira, see the
+   * balance and history. Payments below debit it; no balance, no transfer, no alert.
+   */
+  app.post("/testbank/accounts", async (c) => {
+    const lim = tbOpenLimit(ip(c));
+    if (!lim.ok) return c.json({ error: `Too many new accounts. Try again in ${lim.retryAfter}s.` }, 429);
+    const own = z.object({ owner: z.string().regex(/^[GC][A-Z2-7]{55}$/).optional() }).safeParse(await c.req.json().catch(() => ({})));
+    const name = own.success && own.data.owner ? (await kyc?.get(own.data.owner).catch(() => null))?.name : undefined;
+    return c.json(await tb.open(name ?? "TESTBANK CUSTOMER"));
+  });
+  app.post("/testbank/accounts/me", async (c) => {
+    const b = z.object({ token: tbToken }).safeParse(await c.req.json().catch(() => ({})));
+    if (!b.success) return c.json({ error: "Open a TestBank account first." }, 404);
+    try { return c.json({ account: await tb.get(b.data.token) }); } catch (e) { return tbFail(c, e); }
+  });
+  app.post("/testbank/accounts/faucet", async (c) => {
+    const lim = tbFaucetLimit(ip(c));
+    if (!lim.ok) return c.json({ error: `Too many top-ups. Try again in ${lim.retryAfter}s.` }, 429);
+    const b = z.object({ token: tbToken }).safeParse(await c.req.json().catch(() => ({})));
+    if (!b.success) return c.json({ error: "Open a TestBank account first." }, 404);
+    try { return c.json({ account: await tb.faucet(b.data.token) }); } catch (e) { return tbFail(c, e); }
+  });
+
+  /**
    * TestBank "transfer": the buyer pays the desk's TestBank account, so TestBank emails the
    * desk a DKIM-signed credit alert for exactly the deal's amount and reference, which lands
    * in the desk's Teller. With `tamper`, one digit is edited after signing to show a forgery.
    */
   app.post("/testbank/pay", async (c) => {
-    const body = z.object({ dealId: z.coerce.bigint(), tamper: z.boolean().default(false), fromAccount: z.enum(["own", "other"]).default("own") }).safeParse(await c.req.json().catch(() => ({})));
+    const body = z.object({ dealId: z.coerce.bigint(), tamper: z.boolean().default(false), fromAccount: z.enum(["own", "other"]).default("own"), token: tbToken.optional() }).safeParse(await c.req.json().catch(() => ({})));
     if (!body.success) return c.json({ error: "dealId is required" }, 400);
     const lim = payLimit(ip(c));
     if (!lim.ok) return c.json({ error: `Too many TestBank transfers. Try again in ${lim.retryAfter}s.` }, 429);
@@ -124,11 +156,25 @@ export function buildApp({ net, desk, sell, rate, push, fund, kyc, diditWebhookS
     // buyer has a verified name (T19).
     const own = await kyc?.get(deal.payer).catch(() => null);
     const senderName = body.data.fromAccount === "other" ? "BOLA JOHNSON" : own?.name ?? "TESTBANK CUSTOMER";
-    let eml = signCreditAlert({ to: DESK.alertAddress, amountKobo: deal.naira_kobo, last4: String(DESK.last4), senderName, narration: reference }, bankKey);
-    if (body.data.tamper) eml = tamperAmount(eml);
-    const jobId = desk.teller.submit(eml, { dealId: deal.id.toString(), tampered: body.data.tamper });
+    const send = () => {
+      let eml = signCreditAlert({ to: DESK.alertAddress, amountKobo: deal.naira_kobo, last4: String(DESK.last4), senderName, narration: reference }, bankKey);
+      if (body.data.tamper) eml = tamperAmount(eml);
+      return desk.teller.submit(eml, { dealId: deal.id.toString(), tampered: body.data.tamper });
+    };
+    // A forged alert moves no money (that's the point of the scam). A real one is a transfer
+    // from the payer's TestBank account: no balance, no alert.
+    let jobId: string;
+    let balanceKobo: string | undefined;
+    if (body.data.tamper) jobId = send();
+    else {
+      if (!body.data.token) return c.json({ error: "Open a TestBank account and get test naira first." }, 402);
+      try {
+        const r = await tb.transfer(body.data.token, deal.naira_kobo, `Deal #${deal.id} · ${reference} · to NFA DEMO DESK`, send);
+        jobId = r.result; balanceKobo = r.account.balanceKobo;
+      } catch (e) { return tbFail(c, e); }
+    }
     void store.incr(body.data.tamper ? "testbank.forged_sent" : "testbank.transfers");
-    return c.json({ jobId, amount: formatNaira(deal.naira_kobo), reference, tampered: body.data.tamper });
+    return c.json({ jobId, amount: formatNaira(deal.naira_kobo), reference, tampered: body.data.tamper, ...(balanceKobo ? { balanceKobo } : {}) });
   });
 
   /**
@@ -377,13 +423,15 @@ export function buildApp({ net, desk, sell, rate, push, fund, kyc, diditWebhookS
     if (!fund) return c.json({ error: "The match fund demo isn't running here." }, 503);
     const lim = donateLimit(ip(c));
     if (!lim.ok) return c.json({ error: `Too many donations. Try again in ${lim.retryAfter}s.` }, 429);
-    const b = z.object({ pledgeId: z.coerce.bigint() }).safeParse(await c.req.json().catch(() => ({})));
-    if (!b.success) return c.json({ error: "pledgeId is required" }, 400);
+    const b = z.object({ pledgeId: z.coerce.bigint(), token: tbToken }).safeParse(await c.req.json().catch(() => ({})));
+    if (!b.success) return c.json({ error: "pledgeId and a TestBank account are required: open one and get test naira first." }, 400);
     try {
-      const r = await fund.donate(b.data.pledgeId);
+      const amount = await fund.amountOf(b.data.pledgeId);
+      const { account, result } = await tb.transfer(b.data.token, amount, `Pledge #${b.data.pledgeId} · to IKORODU COMMUNITY SCHOOL`, () => fund.donate(b.data.pledgeId));
       void store.incr("fund.donations");
-      return c.json(r);
+      return c.json({ ...result, balanceKobo: account.balanceKobo });
     } catch (e) {
+      if (e instanceof TestbankError) return tbFail(c, e);
       return c.json({ error: humanError(e, net.contracts.matchFund) }, 400);
     }
   });

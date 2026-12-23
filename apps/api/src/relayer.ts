@@ -1,6 +1,6 @@
 import { CCTP_TESTNET, isFeeOverflow, sendHostFunctionWithFeeBump } from "@nofakealert/sdk";
 import { createHmac } from "node:crypto";
-import { Address, BASE_FEE, Keypair, Operation, Transaction, TransactionBuilder, nativeToScVal, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
+import { Address, Keypair, Operation, Transaction, TransactionBuilder, nativeToScVal, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
 import type { NfaNetwork } from "@nofakealert/sdk";
 import { limiter } from "./ratelimit";
 
@@ -82,6 +82,41 @@ export function relayerKeypair(seedSecret: string, channel = 0) {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** Inclusion-fee bounds in stroops: never the bare minimum, never more than 0.01 XLM. */
+export const MIN_INCLUSION_FEE = 1_000;
+export const MAX_INCLUSION_FEE = 100_000;
+
+/**
+ * The inclusion fee to bid: the network's recent 90th percentile for Soroban transactions,
+ * within bounds. Bidding the minimum (100 stroops) let busy-ledger transactions sit in the
+ * queue until their 60 s timebound passed and drop, while the relayer had already answered
+ * "PENDING": the browser then waited on a hash that never landed.
+ */
+export function inclusionFee(p90?: string | number): number {
+  const n = Number(p90);
+  if (!Number.isFinite(n) || n <= 0) return MIN_INCLUSION_FEE;
+  return Math.min(MAX_INCLUSION_FEE, Math.max(MIN_INCLUSION_FEE, Math.ceil(n * 1.5)));
+}
+
+/**
+ * Waits for a sent transaction's final outcome. SUCCESS and FAILED are final; NOT_FOUND past
+ * the transaction's timebound means it expired unseen and can be rebuilt and sent again.
+ */
+export async function awaitOutcome(get: () => Promise<{ status: string }>, maxMs: number, pollMs = 1_000, now = () => Date.now()): Promise<"SUCCESS" | "FAILED" | "EXPIRED"> {
+  const until = now() + maxMs;
+  for (;;) {
+    const r = await get().catch(() => ({ status: "NOT_FOUND" }));
+    if (r.status === "SUCCESS") return "SUCCESS";
+    if (r.status === "FAILED") return "FAILED";
+    if (now() >= until) return "EXPIRED";
+    await sleep(pollMs);
+  }
+}
+
+/** The timebound the relayer sets, and how long past it a NOT_FOUND means "expired". */
+const TX_TIMEOUT_S = 60;
+const EXPIRY_GRACE_MS = 15_000;
+
 /**
  * A channel: one fee-paying account that submits one transaction at a time and waits for it
  * to land before the next, because Stellar accepts only one pending transaction per source
@@ -90,11 +125,12 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 function channel(server: rpc.Server, net: NfaNetwork, kp: Keypair) {
   let tail: Promise<unknown> = Promise.resolve();
   let pending = 0;
-  async function run(func: xdr.HostFunction, auth: xdr.SorobanAuthorizationEntry[]): Promise<string> {
+  async function run(func: xdr.HostFunction, auth: xdr.SorobanAuthorizationEntry[], attempt = 1): Promise<string> {
     const account = await server.getAccount(kp.publicKey());
-    const tx = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: net.networkPassphrase })
+    const stats = await server.getFeeStats().catch(() => null);
+    const tx = new TransactionBuilder(account, { fee: String(inclusionFee(stats?.sorobanInclusionFee.p90)), networkPassphrase: net.networkPassphrase })
       .addOperation(Operation.invokeHostFunction({ func, auth }))
-      .setTimeout(60)
+      .setTimeout(TX_TIMEOUT_S)
       .build();
     const cap = sponsoredFeeCap(net);
     let prepared: Transaction;
@@ -118,13 +154,13 @@ function channel(server: rpc.Server, net: NfaNetwork, kp: Keypair) {
       const code = String((sent.errorResult as { result?: { type?: string } } | undefined)?.result?.type ?? sent.status);
       throw Object.assign(new Error(`the network rejected the transaction (${code})`), { code: "ONCHAIN_FAILED" });
     }
-    // Hold the channel until the tx is in a ledger (or failed), so the next one gets a fresh sequence.
-    for (let i = 0; i < 30; i++) {
-      const r = await server.getTransaction(sent.hash);
-      if (r.status !== "NOT_FOUND") break;
-      await sleep(1000);
-    }
-    return sent.hash;
+    // Hold the channel until the tx is final, so the next one gets a fresh sequence, and only
+    // ever answer with a hash that is in a ledger: success, a clear failure, or one fresh retry.
+    const outcome = await awaitOutcome(() => server.getTransaction(sent.hash), TX_TIMEOUT_S * 1000 + EXPIRY_GRACE_MS);
+    if (outcome === "SUCCESS") return sent.hash;
+    if (outcome === "FAILED") throw Object.assign(new Error("the transaction failed on-chain"), { code: "ONCHAIN_FAILED" });
+    if (attempt < 2) return run(func, auth, attempt + 1);
+    throw Object.assign(new Error("the network didn't include the transaction in time; try again"), { code: "ONCHAIN_FAILED" });
   }
   return {
     address: kp.publicKey(),
@@ -149,7 +185,8 @@ export function createRelayer(net: NfaNetwork, seedSecret: string, log: (m: stri
     const ch = pool.reduce((a, b) => (b.load < a.load ? b : a));
     return Promise.race([
       ch.submit(func, auth),
-      new Promise<never>((_, rej) => setTimeout(() => rej(Object.assign(new Error("relayer timed out talking to the network"), { code: "SIMULATION_FAILED" })), 60_000)),
+      // Two attempts of up to ~75 s each, plus simulation.
+      new Promise<never>((_, rej) => setTimeout(() => rej(Object.assign(new Error("relayer timed out talking to the network"), { code: "SIMULATION_FAILED" })), 180_000)),
     ]);
   };
 
@@ -190,7 +227,7 @@ export function createRelayer(net: NfaNetwork, seedSecret: string, log: (m: stri
       try {
         const hash = await submit(func, auth);
         log("relayed", { kind: v.kind, deal: v.dealId, hash });
-        return { status: 200, json: { success: true, data: { hash, status: "PENDING" } } };
+        return { status: 200, json: { success: true, data: { hash, status: "SUCCESS" } } };
       } catch (e) {
         const err = e as { code?: string; message?: string };
         log("relay failed", { kind: v.kind, error: String(err.message).slice(0, 200) });

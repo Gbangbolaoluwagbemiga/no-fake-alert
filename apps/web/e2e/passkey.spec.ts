@@ -34,7 +34,10 @@ test("passkey buyer: create a smart wallet, open a deal, pay with TestBank, rece
   await page.waitForURL(/\/deal\/\d+/, { timeout: 120_000 });
   await expect(page.getByText("You're the buyer")).toBeVisible();
 
+  await page.getByRole("button", { name: /Get ₦200,000 test naira/ }).click();
+  await expect(page.getByTestId("testbank-balance")).toHaveText(/₦200,000/);
   await page.getByRole("button", { name: /^Send ₦/ }).click();
+  await expect(page.getByTestId("testbank-balance")).not.toHaveText(/₦200,000\.00$/);
   await expect(page.getByText("Proof receipt")).toBeVisible({ timeout: 180_000 });
 
   const dealId = BigInt(/\/deal\/(\d+)/.exec(page.url())![1]!);

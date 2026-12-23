@@ -16,6 +16,8 @@ import { chain } from "@/lib/chain";
 import { pledge } from "@/lib/actions";
 import { NET } from "@/lib/config";
 import { useWallet } from "@/lib/wallet";
+import { useTestbankAccount } from "@/hooks/use-testbank-account";
+import { TestbankAccount } from "@/components/app/testbank-account";
 
 const RUST = `let facts = verify_naira_payment(&env, &verifier, &registry,
     &circuit_id, &proof, &inputs, &Expected {
@@ -130,6 +132,7 @@ function Donate({ campaignId, school }: { campaignId: number; school: { name: st
   const [naira, setNaira] = useState("25000");
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<{ id: bigint; kobo: bigint; reference: string } | null>(null);
+  const tb = useTestbankAccount(w.address);
 
   const start = async () => {
     const n = Number(naira.replace(/,/g, ""));
@@ -171,18 +174,20 @@ function Donate({ campaignId, school }: { campaignId: number; school: { name: st
       </div>
       {pending && (
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+          <TestbankAccount tb={tb} needKobo={pending.kobo} className="mb-3" />
           <PayWithNaira
             request={{ amountKobo: pending.kobo, reference: pending.reference, payee: { bank: school.bank, accountName: school.name, accountNumber: school.accountNumber } }}
             paidLabel="Pay with TestBank (demo)"
             onPaid={async () => {
-              const r = await api.fundDonate(pending.id.toString());
+              if (!tb.token) throw new Error("Get test naira first: the donation is a transfer out of your TestBank account.");
+              const r = await api.fundDonate(pending.id.toString(), tb.token);
               await qc.invalidateQueries();
               return { tx: r.tx, detail: `The sponsor matched ${formatAsset(BigInt(r.matched))} USDC (proof ${(r.proveMs / 1000).toFixed(1)}s).` };
             }}
             explorerTx={(h) => txUrl(NET, h)}
             theme={{ accent: "var(--verified)", surface: "var(--card)", text: "var(--foreground)", muted: "var(--muted-foreground)", radius: "24px" }}
           />
-          <p className="mt-2 text-xs text-muted-foreground">TestBank is the fictional bank judges can use. It sends a real DKIM-signed alert to the school&apos;s inbox; the proof is made from that, never from a screenshot. This widget is <code>@nofakealert/checkout</code>: any Stellar app can embed it.</p>
+          <p className="mt-2 text-xs text-muted-foreground">TestBank is the fictional bank judges can use. The transfer comes out of your TestBank account (test naira from the faucet), then TestBank sends a real DKIM-signed alert to the school&apos;s inbox; the proof is made from that, never from a screenshot. This widget is <code>@nofakealert/checkout</code>: any Stellar app can embed it.</p>
         </motion.div>
       )}
     </div>
