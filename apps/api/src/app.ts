@@ -12,6 +12,8 @@ import { basicNodeSigner } from "@stellar/stellar-sdk/contract";
 import { clients, findDealEvent } from "@nofakealert/sdk";
 import type { Job } from "@nofakealert/teller";
 import { DESK, type Desk } from "./desk";
+import { CLOUD_DESK, type CloudTeller } from "./cloud-teller";
+import { errMsg } from "./err";
 import type { Fund } from "./fund";
 import { SELL, type SellDesk } from "./sell";
 import type { RateService } from "./rate";
@@ -54,12 +56,14 @@ export interface Deps {
   /** Platform integration API (/v1): order reads and webhooks for nfa-attest. */
   platforms?: PlatformService;
   /** Two fictional demo platforms (/demo/platforms). */
+  /** The cloud desk: a merchant whose Teller runs as its own service (cloud-teller.ts). */
+  cloud?: CloudTeller;
   demoPlatforms?: { routes(): Hono; state: { ready: boolean; webhooks: boolean }; keys: Record<"a" | "b", { publicKey(): string }> };
   /** The shared Telegram bot (telegram.ts); `bot()` is its username once it is up. */
   telegram?: { service: TelegramService; bot(): string | null };
 }
 
-export function buildApp({ net, desk, sell, rate, push, fund, kyc, diditWebhookSecret, store, ops, corsOrigins, faucetUsdc, relayer, indexer, platforms, demoPlatforms, telegram }: Deps) {
+export function buildApp({ net, desk, sell, rate, push, fund, kyc, diditWebhookSecret, store, ops, corsOrigins, faucetUsdc, relayer, indexer, platforms, demoPlatforms, telegram, cloud }: Deps) {
   const app = new Hono();
   const read = reader(net);
   const bankKey = loadOrCreateKey();
@@ -109,8 +113,16 @@ export function buildApp({ net, desk, sell, rate, push, fund, kyc, diditWebhookS
       // What a platform puts in an nfa-attest order to have this desk paid (public; also in its ads).
       recipient: desk.recipient,
       arbiter: desk.arbiter.publicKey(),
+      cloud: cloud ? { name: CLOUD_DESK.name, adId: cloud.adId, last4: CLOUD_DESK.last4, accountNumber: CLOUD_DESK.accountNumber } : null,
     }),
   );
+
+  /** The cloud desk's Teller, read live from its own service: proof that it runs outside this server. */
+  app.get("/desk/cloud", async (c) => {
+    if (!cloud) return c.json({ error: "No cloud desk on this server." }, 404);
+    const h = await cloud.health();
+    return c.json({ adId: cloud.adId, name: CLOUD_DESK.name, online: !!h?.ok, teller: h?.teller ?? null, merchant: h?.merchant ?? null, metrics: h?.metrics ?? null });
+  });
 
   /**
    * TestBank accounts (testbank-accounts.ts): open one, top it up with test naira, see the
@@ -148,7 +160,8 @@ export function buildApp({ net, desk, sell, rate, push, fund, kyc, diditWebhookS
     if (!lim.ok) return c.json({ error: `Too many TestBank transfers. Try again in ${lim.retryAfter}s.` }, 429);
     const deal = await read.deal(body.data.dealId).catch(() => null);
     if (!deal) return c.json({ error: "That deal doesn't exist." }, 404);
-    if (deal.merchant !== desk.merchant) return c.json({ error: "TestBank auto-pay only works for the demo desk's deals. For your own ads, use the TestBank page." }, 400);
+    const onCloud = !!cloud && deal.ad_id === cloud.adId;
+    if (deal.merchant !== desk.merchant && !onCloud) return c.json({ error: "TestBank auto-pay only works for the demo desks' deals. For your own ads, use the TestBank page." }, 400);
     if (deal.state !== 0 && deal.state !== 1 && deal.state !== 2) return c.json({ error: "This deal is already settled." }, 409);
     const reference = Buffer.from(deal.reference).subarray(1, 11).toString("ascii");
     // "own": the payer's own account (their verified name, if they have one). "other": a
@@ -156,20 +169,29 @@ export function buildApp({ net, desk, sell, rate, push, fund, kyc, diditWebhookS
     // buyer has a verified name (T19).
     const own = await kyc?.get(deal.payer).catch(() => null);
     const senderName = body.data.fromAccount === "other" ? "BOLA JOHNSON" : own?.name ?? "TESTBANK CUSTOMER";
-    const send = () => {
-      let eml = signCreditAlert({ to: DESK.alertAddress, amountKobo: deal.naira_kobo, last4: String(DESK.last4), senderName, narration: reference }, bankKey);
+    const to = onCloud ? CLOUD_DESK : DESK;
+    const send = async () => {
+      let eml = signCreditAlert({ to: to.alertAddress, amountKobo: deal.naira_kobo, last4: String(to.last4), senderName, narration: reference }, bankKey);
       if (body.data.tamper) eml = tamperAmount(eml);
+      // The cloud desk's Teller is another service: the alert goes to its HTTP inbox, as mail would.
+      if (onCloud) {
+        const id = await cloud!.deliver(eml, deal.id.toString(), body.data.tamper);
+        if (body.data.tamper) await store.setKv(`cloud.tampered.${id}`, "1");
+        return id;
+      }
       return desk.teller.submit(eml, { dealId: deal.id.toString(), tampered: body.data.tamper });
     };
     // A forged alert moves no money (that's the point of the scam). A real one is a transfer
     // from the payer's TestBank account: no balance, no alert.
     let jobId: string;
     let balanceKobo: string | undefined;
-    if (body.data.tamper) jobId = send();
+    if (body.data.tamper) {
+      try { jobId = await send(); } catch (e) { return c.json({ error: `The merchant's Teller didn't take the alert: ${errMsg(e, 160)}` }, 502); }
+    }
     else {
       if (!body.data.token) return c.json({ error: "Open a TestBank account and get test naira first." }, 402);
       try {
-        const r = await tb.transfer(body.data.token, deal.naira_kobo, `Deal #${deal.id} · ${reference} · to NFA DEMO DESK`, send);
+        const r = await tb.transfer(body.data.token, deal.naira_kobo, `Deal #${deal.id} · ${reference} · to ${to.name}`, send);
         jobId = r.result; balanceKobo = r.account.balanceKobo;
       } catch (e) { return tbFail(c, e); }
     }
@@ -211,6 +233,18 @@ export function buildApp({ net, desk, sell, rate, push, fund, kyc, diditWebhookS
   app.get("/deals/:id/jobs", async (c) => {
     const id = c.req.param("id");
     if (!/^\d+$/.test(id)) return c.json({ error: "bad deal id" }, 400);
+    if (cloud) {
+      const d = await read.deal(BigInt(id)).catch(() => null);
+      if (d && d.ad_id === cloud.adId) {
+        try {
+          const jobs = await cloud.jobs(id);
+          const tampered = await Promise.all(jobs.map((j) => store.getKv(`cloud.tampered.${j.id}`)));
+          return c.json({ jobs: jobs.map((j, i) => ({ ...j, tampered: tampered[i] === "1" })) });
+        } catch (e) {
+          return c.json({ jobs: [], error: `Couldn't reach the merchant's Teller: ${errMsg(e, 160)}` });
+        }
+      }
+    }
     const live = desk.teller.jobsForDeal(id).map((j) => ({ id: j.id, outcome: j.steps.length && isFinal(j) ? j.outcome : "running", tx: j.tx, steps: j.steps, tampered: j.hint?.tampered ?? false }));
     const ids = new Set(live.map((j) => j.id));
     const stored = (await store.jobsForDeal(id)).filter((j) => !ids.has(j.id));

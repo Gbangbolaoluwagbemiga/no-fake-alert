@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { handleMessage, jobNotification, type Assistant, type ChatConfig, type ChatReadModel } from "./chat";
 import type { Teller } from "./teller";
+import { errMsg } from "./err";
 
 /**
  * WhatsApp transport for Teller, on Meta's WhatsApp Cloud API: the same commands, questions
@@ -83,7 +84,7 @@ export function startWhatsApp(opts: {
   const wa = whatsappClient(opts.cfg, opts.fetchImpl);
   const chatCfg: ChatConfig = { ...opts.chat, merchantChatId: opts.cfg.merchantNumber };
   opts.teller.on("done", (_id: string, job) => {
-    wa.send(opts.cfg.merchantNumber, jobNotification(job, opts.chat.explorerTx)).catch((e) => opts.log("whatsapp send failed", { error: String(e).slice(0, 200) }));
+    wa.send(opts.cfg.merchantNumber, jobNotification(job, opts.chat.explorerTx)).catch((e) => opts.log("whatsapp send failed", { error: errMsg(e, 200) }));
   });
 
   /** Handles GET (Meta's verification handshake) and POST (messages) on the webhook path. */
@@ -109,7 +110,7 @@ export function startWhatsApp(opts: {
         const reply = await handleMessage(m.text, m.from, opts.read, chatCfg, opts.assistant);
         await wa.send(m.from, reply);
       } catch (e) {
-        opts.log("whatsapp reply failed", { error: String(e).slice(0, 200) });
+        opts.log("whatsapp reply failed", { error: errMsg(e, 200) });
       }
     }
   }

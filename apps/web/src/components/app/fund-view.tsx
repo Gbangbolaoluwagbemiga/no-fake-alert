@@ -181,6 +181,7 @@ function Donate({ campaignId, school }: { campaignId: number; school: { name: st
             onPaid={async () => {
               if (!tb.token) throw new Error("Get test naira first: the donation is a transfer out of your TestBank account.");
               const r = await api.fundDonate(pending.id.toString(), tb.token);
+              tb.spent(r.balanceKobo);
               await qc.invalidateQueries();
               return { tx: r.tx, detail: `The sponsor matched ${formatAsset(BigInt(r.matched))} USDC (proof ${(r.proveMs / 1000).toFixed(1)}s).` };
             }}

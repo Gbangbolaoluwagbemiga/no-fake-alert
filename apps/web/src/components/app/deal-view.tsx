@@ -44,7 +44,8 @@ export function DealView({ id }: { id: string }) {
   const t = useT();
   const d = deal.data;
   const state = d ? stateName(d.state) : null;
-  const isDesk = !!d && desk.data?.merchant === d.merchant;
+  const isCloud = !!d && desk.data?.cloud?.adId === d.ad_id;
+  const isDesk = !!d && (desk.data?.merchant === d.merchant || isCloud);
   const settled = !!d && d.state >= 3;
   // Keep polling until the deal is settled and Teller has recorded its last step (the tx hash).
   const jobs = useDealJobs(id, (data) => !d || !settled || (data?.jobs ?? []).some((j) => j.outcome === "running"));
@@ -61,8 +62,8 @@ export function DealView({ id }: { id: string }) {
     setPaying(tamper ? "fake" : fromAccount === "other" ? "other" : "real");
     try {
       if (!tamper && !tb.token) throw new Error("Get test naira first: a real transfer comes out of your TestBank account.");
-      await api.pay(id, tamper, fromAccount, tamper ? undefined : tb.token ?? undefined);
-      if (!tamper) void tb.refresh();
+      const r = await api.pay(id, tamper, fromAccount, tamper ? undefined : tb.token ?? undefined);
+      if (!tamper) tb.spent(r.balanceKobo);
       toast[tamper || fromAccount === "other" ? "warning" : "success"](
         tamper ? "Forged alert sent to the merchant's Teller…" : fromAccount === "other" ? "Someone else's account paid. Watch Teller's name check →" : "TestBank transfer sent. Watch the alert arrive →",
       );
@@ -148,6 +149,7 @@ export function DealView({ id }: { id: string }) {
                     <div>
                       <p className="font-semibold">{d.state === 0 ? t("deal.payTitle") : "The credit lands late"}</p>
                       <p className="text-xs text-muted-foreground">A fictional bank with a real DKIM key in the on-chain registry. You pay from a TestBank account with test naira; no real money moves.</p>
+                      {isCloud && <p className="mt-1 text-xs text-verified">This merchant&apos;s Teller runs as its own cloud service, deployed the way any merchant deploys theirs. TestBank delivers the alert to it; our server holds none of its keys.</p>}
                     </div>
                   </div>
                   <TestbankAccount tb={tb} needKobo={d.naira_kobo} className="mt-5" />

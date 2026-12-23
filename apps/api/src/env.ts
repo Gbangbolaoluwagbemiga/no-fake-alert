@@ -41,6 +41,10 @@ const Env = z.object({
   /** The shared Telegram bot (telegram.ts). Unset: no bot, /telegram answers 503. */
   TELEGRAM_BOT_TOKEN: z.string().regex(/^\d+:[A-Za-z0-9_-]{30,}$/, "TELEGRAM_BOT_TOKEN must be a BotFather token").optional(),
   WEB_URL: z.string().url().default("https://no-fake-alert.vercel.app"),
+  /** The cloud desk (cloud-teller.ts): its Teller's URL, inbox token and ad. All three or none. */
+  CLOUD_TELLER_URL: z.string().url().optional(),
+  CLOUD_TELLER_TOKEN: z.string().min(24).optional(),
+  CLOUD_DESK_AD_ID: z.coerce.number().int().nonnegative().optional(),
   /**
    * "1" lets webhooks use http and private addresses: only for a local run (docker compose).
    * Never on a public server, where it would let anyone make this server call its own network.

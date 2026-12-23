@@ -1,3 +1,4 @@
+import { errMsg } from "./err";
 /**
  * Gmail API inbox source: polls the merchant's mailbox with the read-only scope
  * (`https://www.googleapis.com/auth/gmail.readonly`) and a strict query, so Teller only ever
@@ -84,7 +85,7 @@ export function watchGmail(cfg: GmailConfig, submit: (eml: string, id: string) =
   }
 
   const check = () => (checking ??= run().finally(() => { checking = null; }));
-  const tick = () => check().catch((e) => log("gmail check failed", { error: String(e).slice(0, 200) }));
+  const tick = () => check().catch((e) => log("gmail check failed", { error: errMsg(e, 200) }));
   void tick();
   timer = setInterval(tick, cfg.pollSecs * 1000);
   log("gmail watching", { query });

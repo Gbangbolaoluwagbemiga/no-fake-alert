@@ -73,7 +73,7 @@ export function MarketView() {
   const tierOf = (a: AdView) => tiers.data?.[a.id]?.tier ?? 0;
 
   const list = active
-    .filter((a) => showOffline || !info.data || info.data[a.merchant]?.tellerLive || a.merchant === desk.data?.merchant)
+    .filter((a) => showOffline || !info.data || info.data[a.merchant]?.tellerLive || a.merchant === desk.data?.merchant || a.id === desk.data?.cloud?.adId)
     .filter((a) => !q || a.merchant.toLowerCase().includes(q.toLowerCase()) || (desk.data?.merchant === a.merchant && "demo desk".includes(q.toLowerCase())))
     // Ranking: the demo desk first, then staking tier, then proof-verified trades, then the better rate.
     .sort((a, b) => {
@@ -131,7 +131,8 @@ export function MarketView() {
           <AnimatePresence>
             {list.map((ad, i) => {
               const mi = info.data?.[ad.merchant];
-              const isDesk = desk.data?.merchant === ad.merchant;
+              const isCloud = desk.data?.cloud?.adId === ad.id;
+              const isDesk = desk.data?.merchant === ad.merchant || isCloud;
               const sym = assetSymbol(TESTNET, ad.asset);
               const tier = tiers.data?.[ad.id];
               const avg = mi && mi.rep.verified_trades > 0 ? Number(mi.rep.release_secs_total) / mi.rep.verified_trades : null;
@@ -142,12 +143,13 @@ export function MarketView() {
                   <div className="relative grid items-center gap-5 md:grid-cols-[1.4fr_1fr_1fr_1fr_auto]">
                     <div className="flex items-center gap-4">
                       <div className={cn("flex size-12 items-center justify-center rounded-2xl font-display text-lg font-bold", isDesk ? "bg-verified text-primary-foreground" : "bg-secondary")}>
-                        {isDesk ? "DD" : ad.merchant.slice(1, 3)}
+                        {isCloud ? "CD" : isDesk ? "DD" : ad.merchant.slice(1, 3)}
                       </div>
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
-                          <p className="font-semibold">{isDesk ? "NFA Demo Desk" : `Merchant ${shortAddress(ad.merchant)}`}</p>
+                          <p className="font-semibold">{isCloud ? "NFA Cloud Desk" : isDesk ? "NFA Demo Desk" : `Merchant ${shortAddress(ad.merchant)}`}</p>
                           {isDesk && <Badge variant="secondary" className="text-[10px]">Try me</Badge>}
+                          {isCloud && <Badge variant="outline" className="text-[10px]" title="This merchant's Teller is its own always-on service, deployed like any merchant's, not part of our server">Cloud Teller</Badge>}
                           <Badge variant="outline" className="text-[10px]">{sym}</Badge>
                           {tier && tier.tier > 0 && (
                             <Tooltip>

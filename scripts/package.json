@@ -13,6 +13,7 @@
   },
   "scripts": {
     "registry-entry": "tsx registry-entry.ts",
+    "cloud-desk": "tsx cloud-desk.ts",
     "e2e:testnet": "tsx e2e-testnet.ts",
     "e2e:attest": "tsx e2e-attest.ts",
     "prove-fixture": "tsx prove-fixture.ts",

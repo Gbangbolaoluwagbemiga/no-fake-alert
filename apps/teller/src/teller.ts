@@ -1,5 +1,6 @@
 import { EventEmitter } from "node:events";
 import { processAlert, type JobResult, type PipelineConfig, type Prover, type Step, type TellerChain } from "./pipeline";
+import { errMsg } from "./err";
 
 export interface Job extends JobResult {
   id: string;
@@ -66,7 +67,7 @@ export class Teller extends EventEmitter {
       // Structured log: outcome and ids only, never email content.
       this.log("alert processed", { job: id, outcome: res.outcome, deal: res.dealId, ...(res.order ? { platform: res.order.platform, order: res.order.orderId } : {}), tx: res.tx });
       this.emit("done", id, job);
-    }).catch((e) => this.log("queue error", { error: String(e) }));
+    }).catch((e) => this.log("queue error", { error: errMsg(e) }));
     // Keep the job map bounded.
     if (this.jobs.size > 500) this.jobs.delete(this.jobs.keys().next().value!);
     return id;
@@ -129,7 +130,7 @@ export class Teller extends EventEmitter {
    */
   startAutoFlag(paidClaimed: () => Promise<Array<{ id: bigint; paidClaimedAt: bigint }>>, autoFlagAfter: () => Promise<number>, everySecs = 30) {
     const tick = async () => this.autoFlagOnce(await paidClaimed(), await autoFlagAfter());
-    this.flagTimer = setInterval(() => { tick().catch((e) => this.log("auto-flag loop error", { error: String(e).slice(0, 200) })); }, everySecs * 1000);
+    this.flagTimer = setInterval(() => { tick().catch((e) => this.log("auto-flag loop error", { error: errMsg(e, 200) })); }, everySecs * 1000);
   }
 
   startHeartbeat(adIds: () => number[], everySecs = 600) {

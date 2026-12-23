@@ -14,6 +14,8 @@ export interface DeskInfo {
   adId: number | null;
   ready: boolean;
   tellerMetrics: { alerts: number; released: number; rejected: number; held: number; failed: number; proveMsTotal: number; lastHeartbeat: { at: number; tx: string } | null };
+  /** The cloud desk: a second demo merchant whose Teller runs as its own service, not in the API. */
+  cloud?: { name: string; adId: number; last4: number; accountNumber: string } | null;
 }
 
 export type JobStep =

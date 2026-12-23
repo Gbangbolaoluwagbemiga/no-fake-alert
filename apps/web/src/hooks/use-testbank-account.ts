@@ -31,7 +31,12 @@ export function useTestbankAccount(owner?: string | null) {
     },
   });
 
-  const put = useCallback((a: TbAccount) => qc.setQueryData(["testbank-account", localStorage.getItem(KEY)], a), [qc]);
+  /** Shows the balance a payment response reported at once, then re-reads the account and its history. */
+  const spent = useCallback((balanceKobo: string | undefined) => {
+    const key = ["testbank-account", localStorage.getItem(KEY)];
+    if (balanceKobo) qc.setQueryData<TbAccount>(key, (a) => (a ? { ...a, balanceKobo } : a));
+    void qc.invalidateQueries({ queryKey: key });
+  }, [qc]);
 
   /** Opens an account if there is none, then adds ₦200,000 of test naira. */
   const faucet = useCallback(async () => {
@@ -49,7 +54,7 @@ export function useTestbankAccount(owner?: string | null) {
 
   const refresh = useCallback(() => qc.invalidateQueries({ queryKey: ["testbank-account"] }), [qc]);
 
-  return { token, account: account.data ?? null, loading: !!token && account.isLoading, faucet, refresh, put };
+  return { token, account: account.data ?? null, loading: !!token && account.isLoading, faucet, refresh, spent };
 }
 
 export type TestbankAccountHandle = ReturnType<typeof useTestbankAccount>;

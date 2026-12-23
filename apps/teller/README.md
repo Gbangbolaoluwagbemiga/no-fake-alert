@@ -64,7 +64,10 @@ Teller. On start Teller logs a one-time link (10 minutes): open it in Telegram a
 make that chat your private chat. For a new link, `curl http://127.0.0.1:8788/telegram-link`
 (answers only to this machine). A cloud Teller can't be reached locally: set `TELLER_LINK_TOKEN`
 (24+ random characters) and open `https://<your-teller>/telegram-link?token=<it>`; a browser is
-forwarded to the bot, and without the exact token the endpoint answers 404 (`test/link-access.test.ts`). The shared bot never accepts bank emails: they would pass
+forwarded to the bot, and without the exact token the endpoint answers 404 (`test/link-access.test.ts`).
+The same token opens the **HTTP inbox**: `POST /inbox` (an alert as the body, `Authorization: Bearer <token>`)
+and `GET /jobs?deal=<id>`, so a cloud Teller can take alerts that don't arrive by IMAP, such as TestBank's
+([docs/TELLER_CLOUD.md](../../docs/TELLER_CLOUD.md#the-http-inbox-testbank-your-own-tooling)). The shared bot never accepts bank emails: they would pass
 through NFA's server. 2 tests (`test/shared-bot.test.ts`), plus 14 on the API side.
 
 **Your own bot (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`).** The original mode, below: Teller

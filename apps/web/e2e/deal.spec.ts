@@ -60,6 +60,36 @@ test("full buy flow on testnet: take the demo desk's ad, a forged alert is block
   await expect(page.getByText("₦", { exact: false }).first()).toBeVisible();
 });
 
+test("cloud desk: the alert goes to a Teller running as its own service, which proves it and releases", async ({ page }) => {
+  const desk = (await (await fetch(`${API}/desk`)).json()) as { cloud: { adId: number } | null };
+  test.skip(!desk.cloud, "this API has no cloud desk configured");
+  const health = (await (await fetch(`${API}/desk/cloud`)).json()) as { online: boolean };
+  expect(health.online).toBe(true);
+
+  const buyer = await freshBuyer();
+  const { escrow } = clients(TESTNET, { publicKey: buyer.publicKey(), ...basicNodeSigner(buyer, TESTNET.networkPassphrase) });
+  const before = Number(await reader().dealCount());
+  await (await escrow.take_ad({ ad_id: desk.cloud!.adId, taker: buyer.publicKey(), amount: 2_000_000n, recipient: undefined })).signAndSend();
+  const n = Number(await reader().dealCount());
+  let dealId = -1;
+  for (let i = n - 1; i >= before; i--) if ((await reader().deal(i)).payer === buyer.publicKey()) { dealId = i; break; }
+  expect(dealId).toBeGreaterThanOrEqual(0);
+
+  await page.goto(`/deal/${dealId}`);
+  await expect(page.getByText("Waiting for payment")).toBeVisible();
+  await expect(page.getByText(/Teller runs as its own cloud service/)).toBeVisible();
+
+  await page.getByRole("button", { name: "Try a fake alert" }).click();
+  await expect(page.getByText("Fake alert blocked")).toBeVisible({ timeout: 90_000 });
+
+  await page.getByRole("button", { name: /Get ₦200,000 test naira/ }).click();
+  await expect(page.getByTestId("testbank-balance")).toHaveText(/₦200,000/);
+  await page.getByRole("button", { name: /^Send ₦/ }).click();
+  await expect(page.getByTestId("testbank-balance")).not.toHaveText(/₦200,000\.00$/);
+  await expect(page.getByText("Proof receipt")).toBeVisible({ timeout: 240_000 });
+  expect((await reader().deal(dealId)).state).toBe(3);
+});
+
 test("@mobile landing and market render on a phone", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Fake");

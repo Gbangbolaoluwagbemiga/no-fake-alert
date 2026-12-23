@@ -76,7 +76,28 @@ docker run -d --restart unless-stopped --env-file .env.teller -p 8788:8788 nfa-t
   It forwards you to @noFakeAlertBot; tap **Start**. Without the right token the endpoint answers
   404. The link only routes Teller's messages to your chat; it gives no control over funds.
 
+## The HTTP inbox (TestBank, your own tooling)
+
+A cloud Teller normally reads your bank alerts over IMAP. It also takes an alert over HTTP:
+
+```sh
+curl -X POST "https://<your-teller>/inbox" -H "Authorization: Bearer $TELLER_LINK_TOKEN" \
+  -H "content-type: message/rfc822" --data-binary @alert.eml   # → 202 {"jobId":"…"}
+curl "https://<your-teller>/jobs?deal=<deal id>" -H "Authorization: Bearer $TELLER_LINK_TOKEN"
+```
+
+The token only gets an email into the same pipeline as IMAP: the DKIM signature, the on-chain
+registry, the recipient binding and the proof still decide everything, so a forged email posted
+here is rejected like any other. Without the exact token both endpoints answer 404; bodies over
+256 KiB are refused. This is how TestBank reaches the hosted cloud desk below.
+
 Tested: the image builds from a clean checkout and boots with `/healthz` answering, the link
 endpoint refuses requests without the token and passes them with it (`apps/teller/test/link-access.test.ts`),
 and the merchant browser test sets a dashboard-made key on a real testnet ad (`e2e/merchant.spec.ts`).
-Not yet tested: a full deploy on Render or Railway, because that needs a merchant's own paid account.
+**Deployed and tested on Railway (2026-12-23): the "NFA Cloud Desk".** A second demo merchant (ad 11)
+whose Teller is its own Railway service, built from `apps/teller/Dockerfile` with
+`RAILWAY_DOCKERFILE_PATH=apps/teller/Dockerfile` and the variables above, exactly as a merchant would
+deploy theirs. The API holds none of its keys: a TestBank payment on ad 11 is delivered to the
+Teller's HTTP inbox, and the deal page reads the job steps back from `/jobs`. Setup script:
+`pnpm --filter @nofakealert/scripts cloud-desk` (D-040). Not tested: the Render button, which
+needs a Render account.

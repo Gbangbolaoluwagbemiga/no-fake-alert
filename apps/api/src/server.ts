@@ -17,6 +17,7 @@ import { startIndexer } from "./indexer";
 import { platformService } from "./platforms";
 import { startDemoPlatforms } from "./demo-platforms";
 import { startTelegram } from "./telegram-bot";
+import { cloudTeller } from "./cloud-teller";
 import { errMsg } from "./err";
 
 const env = loadEnv();
@@ -93,6 +94,9 @@ const app = buildApp({
   ops,
   corsOrigins: env.CORS_ORIGINS.split(",").map((s) => s.trim()).filter(Boolean),
   faucetUsdc: env.FAUCET_USDC,
+  ...(env.CLOUD_TELLER_URL && env.CLOUD_TELLER_TOKEN && env.CLOUD_DESK_AD_ID !== undefined
+    ? { cloud: cloudTeller({ url: env.CLOUD_TELLER_URL, token: env.CLOUD_TELLER_TOKEN, adId: env.CLOUD_DESK_AD_ID }) }
+    : {}),
 });
 
 serve({ fetch: app.fetch, port: env.PORT, hostname: "0.0.0.0" }, (i) => log("api up", { port: i.port, postgres: !!env.DATABASE_URL }));

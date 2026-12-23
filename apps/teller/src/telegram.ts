@@ -2,6 +2,7 @@ import { Bot } from "grammy";
 import { handleMessage, jobNotification, type Assistant, type ChatConfig, type ChatReadModel } from "./chat";
 import type { Teller } from "./teller";
 import { SCREENSHOT_REPLY, screenUpload, submitEml } from "./telegram-eml";
+import { errMsg } from "./err";
 
 /**
  * Telegram transport for Teller: pings the merchant when an alert is released, rejected or
@@ -39,7 +40,7 @@ export function startTelegram(opts: {
   bot.on("message:photo", (ctx) => ctx.reply(SCREENSHOT_REPLY));
   bot.catch((e) => opts.log("telegram error", { error: String(e.error).slice(0, 200) }));
   opts.teller.on("done", (_id: string, job) => {
-    void bot.api.sendMessage(opts.cfg.merchantChatId, jobNotification(job, opts.cfg.explorerTx)).catch((e) => opts.log("telegram send failed", { error: String(e).slice(0, 200) }));
+    void bot.api.sendMessage(opts.cfg.merchantChatId, jobNotification(job, opts.cfg.explorerTx)).catch((e) => opts.log("telegram send failed", { error: errMsg(e, 200) }));
   });
   void bot.start({ onStart: (me) => opts.log("telegram bot up", { bot: me.username }) });
   return { stop: () => bot.stop() };

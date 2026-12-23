@@ -1,4 +1,5 @@
 import { ImapFlow } from "imapflow";
+import { errMsg } from "./err";
 
 /**
  * Inbox source 2 (CLAUDE.md 4.4): IMAP with an app password, filtered by sender.
@@ -111,7 +112,7 @@ export async function watchImap(cfg: ImapConfig, submit: (eml: string, id: strin
   };
 
   await start();
-  const timer = setInterval(() => { void check().catch((e) => log("imap check failed", { error: String(e).slice(0, 200) })); }, cfg.pollSecs * 1000);
+  const timer = setInterval(() => { void check().catch((e) => log("imap check failed", { error: errMsg(e, 200) })); }, cfg.pollSecs * 1000);
   timer.unref();
 
   return {

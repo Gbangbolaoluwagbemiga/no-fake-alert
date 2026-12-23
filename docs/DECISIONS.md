@@ -277,3 +277,9 @@ Every non-obvious choice, with the date, the options considered and why. Newest 
 - **Still generators:** /testbank and /verify keep signing alerts without a balance, because merchants use them to test their own Teller and the prover. The README says so.
 - **Problem 2:** a production run showed a relayed transaction that never landed. It was sent at the minimum 100-stroop inclusion fee, and the relayer reported success after polling for 30 s.
 - **Fix:** the relayer bids 1.5 × the network's p90 inclusion fee (bounded to 1,000–100,000 stroops), waits until the transaction succeeds, fails or expires (60 s bound), retries once on expiry, and reports a hash only once it has landed.
+
+## D-040 A hosted cloud desk whose Teller is its own service (2026-12-23)
+- **Why:** D-038 lets every merchant deploy their own always-on Teller, but no full cloud deploy had been tested, and the demo desk's Teller runs inside the API. The owner asked for a deployed test Teller if it makes the app stronger.
+- **Choice:** a second demo merchant, the "NFA Cloud Desk" (ad 11, `scripts/cloud-desk.ts`), with its own testnet identity and scoped Teller key. Its Teller is a separate Railway service (`teller-cloud`), built from `apps/teller/Dockerfile` the way a merchant would build theirs. The API holds none of its keys.
+- **How alerts reach it:** a cloud Teller reads IMAP, but TestBank alerts are in no mailbox. So Teller gained an HTTP inbox (`POST /inbox`, `GET /jobs?deal=`) behind the existing `TELLER_LINK_TOKEN`. The token only gets an email into the same deterministic pipeline: DKIM, registry, recipient binding and proof still decide everything, so a forged email posted there is rejected like any other (T3, T32). The API delivers TestBank payments on ad 11 there and reads job steps back.
+- **Rejected:** hosting every merchant's Teller on NFA's server, because real bank emails would pass through it (CLAUDE.md: never send a real email to a remote prover).

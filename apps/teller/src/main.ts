@@ -29,7 +29,8 @@ import { Keypair } from "@stellar/stellar-sdk";
 import { startWhatsApp } from "./whatsapp";
 import { claudeAssistant } from "./assistant";
 import { parseAdIds } from "./ad-ids";
-import { linkAccess, pathOf } from "./link-access";
+import { MAX_ALERT_BYTES, bearerOf, linkAccess, pathOf, readBody, tokenMatches } from "./link-access";
+import { errMsg } from "./err";
 
 const root = resolve(import.meta.dirname, "../../..");
 
@@ -64,7 +65,8 @@ const Env = z.object({
   NFA_API_URL: z.string().url().optional(),
   /**
    * A cloud-deployed Teller can't be reached from localhost: with this set (24+ random
-   * characters), GET /telegram-link?token=<it> also returns a fresh private-chat link.
+   * characters), GET /telegram-link?token=<it> also returns a fresh private-chat link, and
+   * POST /inbox (Authorization: Bearer <it>) accepts an alert over HTTP.
    */
   TELLER_LINK_TOKEN: z.string().min(24, "TELLER_LINK_TOKEN must be at least 24 random characters").optional(),
   /** Opt-in: the email passes through Telegram's servers. Off unless exactly "true". */
@@ -179,11 +181,11 @@ const shared = !env.TELEGRAM_BOT_TOKEN && env.NFA_API_URL && env.AD_IDS.length >
 if (shared) {
   teller.on("done", (_id: string, job) => {
     if (job.outcome === "released") return;
-    shared.notify(jobNotification(job, (h) => txUrl(TESTNET, h))).catch((e) => log("shared bot notify failed", { error: String(e).slice(0, 200) }));
+    shared.notify(jobNotification(job, (h) => txUrl(TESTNET, h))).catch((e) => log("shared bot notify failed", { error: errMsg(e, 200) }));
   });
   shared.link()
     .then((url) => log("open this once to make it your private Telegram chat (one use, 10 min; GET /telegram-link for a new one)", { url }))
-    .catch((e) => log("shared bot link failed", { error: String(e).slice(0, 200) }));
+    .catch((e) => log("shared bot link failed", { error: errMsg(e, 200) }));
 }
 const whatsapp = env.WHATSAPP_TOKEN && env.WHATSAPP_PHONE_NUMBER_ID && env.WHATSAPP_MERCHANT_NUMBER && env.WHATSAPP_VERIFY_TOKEN && env.WHATSAPP_APP_SECRET
   ? startWhatsApp({
@@ -206,7 +208,31 @@ createServer((req, res) => {
     shared.link().then((url) => {
       if (browser) res.writeHead(302, { location: url, "cache-control": "no-store" }).end();
       else { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }); res.end(JSON.stringify({ url })); }
-    }, (e) => { res.writeHead(502, { "content-type": "application/json" }); res.end(JSON.stringify({ error: String(e).slice(0, 200) })); });
+    }, (e) => { res.writeHead(502, { "content-type": "application/json" }); res.end(JSON.stringify({ error: errMsg(e, 200) })); });
+  } else if (pathOf(req.url) === "/inbox" || pathOf(req.url) === "/jobs") {
+    // The HTTP inbox: a cloud Teller has no folder to drop alerts in, so TestBank (or the merchant's
+    // own tooling) can POST an alert here with TELLER_LINK_TOKEN as a bearer token. The token only
+    // gets an email into the same deterministic pipeline: DKIM, registry and proof checks still
+    // decide everything, so a forged email posted here is rejected like any other (T3, T32).
+    const origin = env.DASHBOARD_URL ? new URL(env.DASHBOARD_URL).origin : "";
+    const cors = { "access-control-allow-origin": origin, "access-control-allow-headers": "authorization, content-type", "access-control-allow-methods": "GET, POST", vary: "origin" };
+    const json = (code: number, body: unknown) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", ...cors }); res.end(JSON.stringify(body)); };
+    if (req.method === "OPTIONS") { res.writeHead(204, cors).end(); return; }
+    if (!tokenMatches(bearerOf(req.headers.authorization), env.TELLER_LINK_TOKEN)) { json(404, { error: "not found" }); return; }
+    const q = new URL(req.url ?? "/", "http://teller").searchParams;
+    const deal = /^\d{1,19}$/.test(q.get("deal") ?? "") ? q.get("deal")! : undefined;
+    if (pathOf(req.url) === "/jobs" && req.method === "GET") {
+      if (!deal) { json(400, { error: "?deal=<id> is required" }); return; }
+      json(200, { jobs: teller.jobsForDeal(deal).map((j) => ({ id: j.id, outcome: j.outcome, done: j.steps.some((s) => ["submitted", "held", "rejected", "failed"].includes(s.step)), tx: j.tx, steps: j.steps })) });
+    } else if (pathOf(req.url) === "/inbox" && req.method === "POST") {
+      void readBody(req).then((eml) => {
+        if (eml === null) return json(413, { error: `An alert is at most ${MAX_ALERT_BYTES / 1024} KiB.` });
+        if (!/^dkim-signature:/im.test(eml)) return json(400, { error: "That isn't a signed email (no DKIM-Signature header)." });
+        const jobId = teller.submit(eml, deal ? { dealId: deal, tampered: q.get("tampered") === "1" } : undefined);
+        log("http inbox alert", { job: jobId, deal: deal ?? null });
+        json(202, { jobId });
+      }, () => json(400, { error: "couldn't read the alert" }));
+    } else json(405, { error: "method not allowed" });
   } else if (pathOf(req.url) === "/healthz") {
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify({ ok: true, teller: chain.tellerAddress, merchant: env.MERCHANT_ADDRESS, metrics: teller.metrics }));
