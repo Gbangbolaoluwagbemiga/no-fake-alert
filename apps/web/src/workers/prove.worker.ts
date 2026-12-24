@@ -15,10 +15,10 @@
  */
 import { Noir, type CompiledCircuit, type InputMap } from "@noir-lang/noir_js";
 import { Barretenberg, UltraHonkBackend } from "@aztec-foundation/bb.js";
-import { GTBANK_CREDIT, TESTBANK_CREDIT, TESTBANK_DEBIT, type BankTemplate } from "@nofakealert/bank-templates";
+import { GTBANK_CREDIT, OPAY_DEBIT, TESTBANK_CREDIT, TESTBANK_DEBIT, type BankTemplate } from "@nofakealert/bank-templates";
 import { buildAlertInputs, decodePublicOutputs, decodeReference, hexToBytes, initHasher, modulusFromKey } from "@nofakealert/prover/browser";
 
-export type ProverBank = "TESTBANK" | "GTBANK";
+export type ProverBank = "TESTBANK" | "GTBANK" | "OPAY";
 export type ProveRequest = { eml: string; salts: { to: string; name: string }; kind?: "credit" | "debit"; bank?: ProverBank };
 export type ProveMessage =
   | { type: "stage"; stage: "loading" | "parsing" | "witness" | "proving"; at: number }
@@ -58,6 +58,7 @@ const SETUP: Record<ProverBank, Partial<Record<"credit" | "debit", { circuit: st
   },
   // GTBank: credit alerts only, a body proof (the amount is only in the signed HTML body).
   GTBANK: { credit: { circuit: "/circuits/gtbank_credit.json", pem: "/circuits/gtbank-mail4.pem", template: GTBANK_CREDIT, srsSize: 2 ** 20 } },
+  OPAY: { debit: { circuit: "/circuits/opay_debit.json", pem: "/circuits/opay-nc2048.pem", template: OPAY_DEBIT, srsSize: 2 ** 20 } },
 };
 const circuits = new Map<string, CompiledCircuit>();
 const pems = new Map<string, string>();
@@ -70,7 +71,7 @@ self.onmessage = async (ev: MessageEvent<ProveRequest>) => {
     const kind = ev.data.kind ?? "credit";
     const bank = ev.data.bank ?? "TESTBANK";
     const setup = SETUP[bank][kind];
-    if (!setup) throw new Error(`${bank === "GTBANK" ? "GTBank" : bank} ${kind} alerts can't be proven yet.`);
+    if (!setup) throw new Error(`${({ GTBANK: "GTBank", OPAY: "Opay", TESTBANK: "TestBank" } as const)[bank]} ${kind} alerts can't be proven yet.`);
     if (!circuits.has(setup.circuit)) circuits.set(setup.circuit, (await (await fetch(setup.circuit)).json()) as CompiledCircuit);
     if (!pems.has(setup.pem)) pems.set(setup.pem, await (await fetch(setup.pem)).text());
     const circuit = circuits.get(setup.circuit)!;

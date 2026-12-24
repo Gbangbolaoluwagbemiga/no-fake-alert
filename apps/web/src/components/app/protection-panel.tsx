@@ -10,6 +10,7 @@ import { Buffer } from "buffer";
 import { formatAsset, formatDuration, shortAddress, type DealView } from "@nofakealert/sdk";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { chain } from "@/lib/chain";
 import { api } from "@/lib/api";
@@ -78,6 +79,53 @@ function Shell({ icon: Icon, tone, title, children }: { icon: typeof ShieldCheck
 /* --------- 1. Payer protection: prove the debit --------- */
 
 function PayerProtection({ deal }: { deal: DealView }) {
+  // A real bank account: the payer brings their own bank's debit alert (D-042).
+  if (deal.recipient.bank_id !== "TESTBANK") return <RealBankClaim deal={deal} />;
+  return <TestbankClaim deal={deal} />;
+}
+
+/**
+ * The payer's own bank's debit alert, proven in this browser. Supported payer banks: Opay
+ * (circuit `opay_db`). The merchant's name code is the salt of their name commitment, shared
+ * with the bank details: a payment from another bank must match both the account's last 4
+ * digits and the account name (T31).
+ */
+function RealBankClaim({ deal }: { deal: DealView }) {
+  const w = useWallet();
+  const prover = useProver();
+  const { busy, run } = useRun();
+  const [eml, setEml] = useState<string | null>(null);
+  const [nameCode, setNameCode] = useState("");
+
+  const claim = () => run("Proving your debit and claiming", async () => {
+    if (!eml) throw new Error("Choose your bank's debit alert first.");
+    if (!/^(0x[0-9a-fA-F]{1,64}|[0-9]{1,78})$/.test(nameCode.trim())) throw new Error("Enter the merchant's name code (they share it with their bank details).");
+    const r = await prover.prove(eml, { to: 1n, name: BigInt(nameCode.trim()) }, "debit", "OPAY");
+    const inputs: Buffer[] = [];
+    for (let i = 0; i < r.publicInputs.length; i += 32) inputs.push(Buffer.from(r.publicInputs.subarray(i, i + 32)));
+    await w.submit(await writer().claim_paid({ deal_id: deal.id, circuit_id: "opay_db", proof: Buffer.from(r.proof), public_inputs: inputs }));
+  }, "Payment claimed with proof. The default timer is running.");
+
+  return (
+    <Shell icon={LifeBuoy} tone="stellar" title="Paid, but nothing released?">
+      <p className="mb-4 text-sm text-muted-foreground">
+        Prove your bank&apos;s <b>debit</b> alert: it shows you sent exactly this amount to the merchant&apos;s account. Supported for payments from <b>Opay</b>. Download the alert from your email as a <span className="font-mono">.eml</span> file (Gmail: ⋮ → Download message). It is proven in this browser and never uploaded.
+      </p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <Input type="file" accept=".eml,message/rfc822" aria-label="Your bank's debit alert (.eml)" data-testid="real-debit-file"
+          onChange={async (e) => { const f = e.target.files?.[0]; setEml(f ? await f.text() : null); }} />
+        <Input placeholder="Merchant's name code" value={nameCode} onChange={(e) => setNameCode(e.target.value)} aria-label="Merchant's name code" />
+      </div>
+      <Button className="mt-2 w-full gap-2" disabled={!!busy || !eml} onClick={claim}>
+        {busy?.startsWith("Proving") ? <Loader2 className="animate-spin" /> : <ShieldCheck />} Prove it and claim
+      </Button>
+      {prover.state.status === "running" && <p className="mt-3 flex items-center gap-2 text-xs text-stellar"><Loader2 className="size-3.5 animate-spin" /> {prover.state.stage}… (in this browser; your email isn&apos;t uploaded)</p>}
+      {prover.state.status === "error" && <p className="mt-3 text-xs text-forged">{prover.state.message}</p>}
+    </Shell>
+  );
+}
+
+function TestbankClaim({ deal }: { deal: DealView }) {
   const w = useWallet();
   const prover = useProver();
   const { busy, run } = useRun();

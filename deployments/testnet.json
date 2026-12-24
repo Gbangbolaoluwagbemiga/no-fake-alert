@@ -4,8 +4,8 @@
   "usdc": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
   "verifier": "CADD6P54E7J6EUXZKF3MCWZZB5ZH7ZXPS6W252SHMOEZFM6U5RBFEHLD",
   "registry": "CCAGVCWZSVJK7HBS7GTKBGEYH22ZTA7TPUHIDMR76KPRQGW4AVCSQZVF",
-  "escrow": "CCNJTA6N7TOYG2BHY72F2DBQZKJZLIMTUHMULSLTS66JBQ7ZPVYFW3Q6",
-  "arbitration": "CAZJPYNKPPNJUBDRY6NQQQDJNP6H5QROMOHCE6CSJZS73C4GEMDIVAS2",
+  "escrow": "CDPKONTYQTU46NOSPXVDJWS6ASNX5JZFI7VIQI4BTLBFFZSWAQQF4YVP",
+  "arbitration": "CAYT3ZCXBIWTZUDGLHQSL6PG2WI2G6NGDBQ2LNN537GKH776BNUPFFDR",
   "timelock_secs": 300,
   "pending": {
     "registry_testbank_proposal": null,
@@ -16,7 +16,9 @@
   "release": "v0.4.2",
   "attest": "CDUENQ5PV2FXEGQ5TE4SKNSJWAKNFUMSME2D62MLFACNDAZEIK5TEMMZ",
   "releases": {
-    "attest": "v0.5.0"
+    "attest": "v0.5.0",
+    "escrow": "v0.6.0",
+    "arbitration": "v0.6.0"
   },
   "banks": {
     "GTBANK": {
@@ -24,6 +26,14 @@
       "registry_proposal": 1,
       "verifier_proposal": 2,
       "key": "gtbank.com s=mail4 RSA-1024"
+    },
+    "OPAY": {
+      "circuit": "opay_db",
+      "registry_proposal": 2,
+      "verifier_proposal": 3,
+      "key": "opay-nigeria.com s=nc2048 RSA-2048",
+      "kinds": "debit"
     }
-  }
+  },
+  "previous_escrow": "CCNJTA6N7TOYG2BHY72F2DBQZKJZLIMTUHMULSLTS66JBQ7ZPVYFW3Q6"
 }

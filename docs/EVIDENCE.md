@@ -10,8 +10,8 @@ Current ids are in [`deployments/testnet.json`](../deployments/testnet.json).
 |---|---|
 | nfa_verifier | `CADD6P54E7J6EUXZKF3MCWZZB5ZH7ZXPS6W252SHMOEZFM6U5RBFEHLD` (release v0.4.2, since 2026-12-17 13:09; zero-knowledge UltraHonk) |
 | nfa_registry | `CCAGVCWZSVJK7HBS7GTKBGEYH22ZTA7TPUHIDMR76KPRQGW4AVCSQZVF` (release v0.4.2) |
-| nfa_escrow | `CCNJTA6N7TOYG2BHY72F2DBQZKJZLIMTUHMULSLTS66JBQ7ZPVYFW3Q6` (release v0.4.2: staking tiers, EURC) |
-| nfa_arbitration | `CAZJPYNKPPNJUBDRY6NQQQDJNP6H5QROMOHCE6CSJZS73C4GEMDIVAS2` (release v0.4.2) |
+| nfa_escrow | `CDPKONTYQTU46NOSPXVDJWS6ASNX5JZFI7VIQI4BTLBFFZSWAQQF4YVP` (release v0.6.0: debit proofs from the payer's own bank, D-042; v0.4.2 `CCNJTA6N…W3Q6` before it) |
+| nfa_arbitration | `CAYT3ZCXBIWTZUDGLHQSL6PG2WI2G6NGDBQ2LNN537GKH776BNUPFFDR` (release v0.6.0, bound to the new escrow; v0.4.2 `CAZJPYNK…VAS2` before it) |
 | nfa_match_fund | `CB7TTIXHNS56377P7WL77HCMHHEWMMJ2TTQYCEOOWEC7X7N6P5PEIAHK` (release v0.4.2) |
 | nfa_attest | `CDUENQ5PV2FXEGQ5TE4SKNSJWAKNFUMSME2D62MLFACNDAZEIK5TEMMZ` (release v0.5.0, CI-built and attested; deployed 2026-12-17 by `scripts/deploy-attest.sh v0.5.0`, D-031) |
 | nfa_attest v2 (retired 2026-12-17 for the v0.5.0 build) | `CBEYDDBG6G73MULA4F5RWWDYX4W5HMO7TINMPDYI3NFG5CAWGYJ3RST3`: same source, built locally. Removed as a verifier consumer in `c27a6e2f95dfee62f184bcecbe9ff782366c3509527b18701487d21c70e49a35` |
