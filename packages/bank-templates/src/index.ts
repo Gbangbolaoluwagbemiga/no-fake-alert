@@ -5,6 +5,7 @@
  */
 
 import { GTBANK_CREDIT } from "./gtbank";
+import { OPAY_DEBIT } from "./opay";
 
 export type AlertKind = "credit" | "debit";
 /** How a proof shows who was paid (CLAUDE.md 1.1a): the signed To: address, or account digits in the signed body. */
@@ -94,7 +95,7 @@ export const TESTBANK_DEBIT: BankTemplate = {
   },
 };
 
-export const TEMPLATES: BankTemplate[] = [TESTBANK_CREDIT, TESTBANK_DEBIT, GTBANK_CREDIT];
+export const TEMPLATES: BankTemplate[] = [TESTBANK_CREDIT, TESTBANK_DEBIT, GTBANK_CREDIT, OPAY_DEBIT];
 
 /** The template whose subject this alert matches, or null. */
 export function templateFor(subject: string): BankTemplate | null {
@@ -114,3 +115,4 @@ export function koboToNaira(kobo: bigint): string {
 }
 export * from "./names";
 export * from "./gtbank";
+export * from "./opay";

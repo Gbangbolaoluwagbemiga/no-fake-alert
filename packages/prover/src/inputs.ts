@@ -49,6 +49,8 @@ export interface AlertFacts {
   kind: "credit" | "debit";
   /** Debit only. */
   recipientLast4?: string;
+  /** Debit only, when the alert shows it: hashed with the deal's name salt (T31). */
+  recipientName?: string;
   /** Debit only: stays off-chain except as a hash; the payer shows it to the arbiter. */
   sessionId?: string;
 }

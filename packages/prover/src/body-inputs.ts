@@ -7,6 +7,7 @@ import { addressSeq, at, buildCreditInputs, lineSeq, pickBankSignature, tagSeq, 
 import { bytesToBigint, hex, toLimbs } from "./limbs";
 import { keyLimbs } from "./pubkey";
 import { SHA256_IV, sha256FromState, sha256Midstate } from "./sha256-state";
+import { buildOpayDebitInputs, type OpayDebitCircuitInputs } from "./opay-inputs";
 
 /** Inputs for a body-proof credit circuit (circuits/gtbank_credit). */
 export interface BodyCreditCircuitInputs {
@@ -153,14 +154,15 @@ export function bodyHeaderInputs(text: string, lines: string[], template: BankTe
 
 /**
  * Inputs for any supported template: header-only templates (TestBank, credit and debit) or
- * body-proof templates (GTBank). Callers pass the result to the template's circuit.
+ * body-proof templates (GTBank credit, Opay debit). Callers pass the result to the template's circuit.
  */
 export function buildAlertInputs(
   eml: string,
   template: BankTemplate,
   modulus: bigint,
   salts: { to: bigint; name: bigint },
-): { inputs: CreditCircuitInputs | BodyCreditCircuitInputs; facts: AlertFacts } {
+): { inputs: CreditCircuitInputs | BodyCreditCircuitInputs | OpayDebitCircuitInputs; facts: AlertFacts } {
+  if (template.circuit === "opay_debit") return buildOpayDebitInputs(eml, modulus, salts, template);
   return template.proof === "body"
     ? buildBodyCreditInputs(eml, template, modulus, { to: salts.to })
     : buildCreditInputs(eml, template, modulus, salts);

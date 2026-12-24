@@ -14,7 +14,7 @@ global MONTHS: [[u8; 3]; 12] = [
 
 /// Days since 1970-01-01 for a proleptic Gregorian date (Howard Hinnant's algorithm),
 /// valid for 1970 <= year < 2200.
-fn days_from_civil(year: u64, month: u64, day: u64) -> u64 {
+pub fn days_from_civil(year: u64, month: u64, day: u64) -> u64 {
     let y = if month <= 2 { year - 1 } else { year };
     let era = y / 400;
     let yoe = y - era * 400;

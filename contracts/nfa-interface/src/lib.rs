@@ -217,7 +217,11 @@ pub fn verify_naira_payment(
         Ok(Ok(f)) => f,
         _ => return Err(PaymentError::ProofRejected),
     };
-    if facts.bank_id != expected.bank_id {
+    // A debit alert comes from the payer's bank, which is often not the recipient's: an Opay
+    // customer paying a GTBank account proves Opay's alert. Credits always come from the
+    // recipient's own bank.
+    let cross_bank = facts.bank_id != expected.bank_id;
+    if cross_bank && !(facts.kind == AlertKind::Debit && expected.kind == AlertKind::Debit) {
         return Err(PaymentError::WrongBank);
     }
     if facts.kind != expected.kind {
@@ -243,7 +247,7 @@ pub fn verify_naira_payment(
     if facts.timestamp < expected.not_before {
         return Err(PaymentError::TooEarly);
     }
-    check_recipient(&facts, expected)?;
+    check_recipient(&facts, expected, cross_bank)?;
     if !is_zero(&facts.reference) && facts.reference != expected.reference {
         return Err(PaymentError::WrongReference);
     }
@@ -251,7 +255,16 @@ pub fn verify_naira_payment(
 }
 
 /// Recipient binding (T30 for credits, T31 for debits).
-fn check_recipient(facts: &PaymentFacts, expected: &Expected) -> Result<(), PaymentError> {
+///
+/// A debit from another bank must show **both** the recipient's last 4 digits and their name:
+/// across every Nigerian bank, an account ending in the same 4 digits is easy to find or open,
+/// so digits alone would let a payer prove a transfer to a friend (T31). Within one bank,
+/// either one is enough, as before.
+fn check_recipient(
+    facts: &PaymentFacts,
+    expected: &Expected,
+    cross_bank: bool,
+) -> Result<(), PaymentError> {
     match facts.kind {
         // A ToAddress template that also shows the credited account's digits must show the
         // right ones too (defence in depth).
@@ -280,7 +293,16 @@ fn check_recipient(facts: &PaymentFacts, expected: &Expected) -> Result<(), Paym
                 facts.recipient_last4 != 0 && facts.recipient_last4 == expected.recipient_last4;
             let by_name = !is_zero(&facts.recipient_name_hash)
                 && expected.recipient_name_hash.as_ref() == Some(&facts.recipient_name_hash);
-            if by_digits || by_name {
+            let shows_both = facts.recipient_last4 != 0 && !is_zero(&facts.recipient_name_hash);
+            if cross_bank && !shows_both {
+                Err(PaymentError::RecipientNotBound)
+            } else if cross_bank {
+                if by_digits && by_name {
+                    Ok(())
+                } else {
+                    Err(PaymentError::WrongRecipient)
+                }
+            } else if by_digits || by_name {
                 Ok(())
             } else if facts.recipient_last4 == 0 && is_zero(&facts.recipient_name_hash) {
                 Err(PaymentError::RecipientNotBound)

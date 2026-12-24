@@ -160,6 +160,10 @@ fn bank() -> Symbol {
     symbol_short!("TESTBANK")
 }
 
+fn payer_bank() -> Symbol {
+    symbol_short!("OPAY")
+}
+
 fn merchant_recipient(env: &Env) -> NairaRecipient {
     NairaRecipient {
         bank_id: bank(),
@@ -201,6 +205,23 @@ fn setup() -> T {
             valid_from: 0,
             valid_until: 0,
             kind_mask: 3,
+            revoked: false,
+        },
+    );
+    registry.execute_key(&pid);
+    // A second bank that only sends debit alerts: the payer's bank in cross-bank tests.
+    let pid = registry.propose_key(
+        &payer_bank(),
+        &KeyEntry {
+            dkim_domain_hash: b32(&env, 0xD3),
+            from_domain_hash: b32(&env, 0xD4),
+            selector: String::from_str(&env, "nc2048"),
+            key_hash: b32(&env, 0x4C),
+            key_bits: 2048,
+            binding: BindingMethod::BodyAccount,
+            valid_from: 0,
+            valid_until: 0,
+            kind_mask: 2,
             revoked: false,
         },
     );
@@ -1010,6 +1031,76 @@ fn t31_debit_to_other_recipient_rejected() {
     f.recipient_last4 = 0;
     f.recipient_name_hash = b32(&t.env, 0xA1); // bound by name instead
     t.claim(deal, &f).unwrap();
+}
+
+/// A debit alert from the payer's own bank (an Opay customer paying a TestBank account).
+fn cross_bank_debit(t: &T, deal: u64) -> PaymentFacts {
+    let mut f = t.facts(deal, AlertKind::Debit);
+    f.bank_id = payer_bank();
+    f.binding = BindingMethod::BodyAccount;
+    f.key_hash = b32(&t.env, 0x4C);
+    f.dkim_domain_hash = b32(&t.env, 0xD3);
+    f.from_domain_hash = b32(&t.env, 0xD4);
+    f.recipient_name_hash = t.escrow.get_deal(&deal).recipient.name_hash;
+    f
+}
+
+#[test]
+fn t31_cross_bank_debit_with_digits_and_name_accepted() {
+    let t = setup();
+    let ad = t.buy_ad(true);
+    let deal = t.take(ad);
+    t.claim(deal, &cross_bank_debit(&t, deal)).unwrap();
+    assert_eq!(t.state(deal), DealState::PaidClaimed);
+}
+
+#[test]
+fn t31_cross_bank_debit_needs_both_digits_and_name() {
+    let t = setup();
+    let ad = t.buy_ad(true);
+    let deal = t.take(ad);
+    // digits only: any bank has an account ending in the same 4 digits
+    let mut f = cross_bank_debit(&t, deal);
+    f.recipient_name_hash = zero(&t.env);
+    assert_eq!(t.claim(deal, &f), Err(Error::RecipientNotBound));
+    // name only
+    let mut f = cross_bank_debit(&t, deal);
+    f.recipient_last4 = 0;
+    assert_eq!(t.claim(deal, &f), Err(Error::RecipientNotBound));
+    // right digits, a friend's name
+    let mut f = cross_bank_debit(&t, deal);
+    f.recipient_name_hash = b32(&t.env, 0xF1);
+    assert_eq!(t.claim(deal, &f), Err(Error::WrongRecipient));
+    // right name, a friend's account at another bank
+    let mut f = cross_bank_debit(&t, deal);
+    f.recipient_last4 = 1111;
+    assert_eq!(t.claim(deal, &f), Err(Error::WrongRecipient));
+    assert_eq!(t.state(deal), DealState::Funded);
+}
+
+#[test]
+fn t6_cross_bank_credit_rejected() {
+    // A credit alert must come from the recipient's own bank.
+    let t = setup();
+    let ad = t.buy_ad(true);
+    let deal = t.take(ad);
+    let mut f = cross_bank_debit(&t, deal);
+    f.kind = AlertKind::Credit;
+    assert_eq!(t.release(deal, &f), Err(Error::WrongBank));
+}
+
+#[test]
+fn t6_cross_bank_debit_needs_that_banks_key() {
+    // The payer's bank key is checked in the registry under the payer's bank.
+    let t = setup();
+    let ad = t.buy_ad(true);
+    let deal = t.take(ad);
+    let mut f = cross_bank_debit(&t, deal);
+    f.key_hash = t.key_hash.clone(); // TestBank's key, claimed as Opay's
+    assert_eq!(t.claim(deal, &f), Err(Error::KeyNotValid));
+    let mut f = cross_bank_debit(&t, deal);
+    f.bank_id = symbol_short!("NOBANK");
+    assert_eq!(t.claim(deal, &f), Err(Error::KeyNotValid));
 }
 
 #[test]

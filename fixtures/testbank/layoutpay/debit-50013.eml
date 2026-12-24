@@ -1,0 +1,140 @@
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=layoutpay.test; s=nc2048; h=content-transfer-encoding:content-type:mime-version:subject:from:to:from:to:subject; bh=SPOAc+v+BzDiz4m7bMVZmXnpsxoIiWNFMFXKk1WL8wk=; b=Bmcfxb1pMSLyomNpwVjti0Ahwmh8hITxKH4y4RD4s6OiuEWPz3E04TIyIfDFy10FViCfI/oRqmi6QLIbQg49CcID6YwdzTMR9YwsYY1PGS3W2wrtYd28dkEw8kViWxFV+ZgFrcMKGfGrZLCOSueatLS+QvMvOfp080sLyGry8Pk6Dgw68J54L0pRx9QfKNEUmakKbTcBEmg2tpk7iEyxv1is0JRM/Xd/FDSZ1kvp7TbcS8xepcuvJYA3sRFVz6S24lsHCv6nzoFS/8iaIHZPxnh3lsHaLEsSyQ6V3JzLUJTrJ97SZWm4F/ZkeMua7Z7XtevbB0IX90zEXyKpw6UHpA==
+Subject: =?UTF-8?B?VHJhbnNmZXIgU3VjY2Vzc2Z1bA==?=
+From: LayoutPay <no-reply@layoutpay.test>
+To: payer@example.com
+Date: Thu, 24 Dec 2026 12:36:40 +0000
+MIME-Version: 1.0
+Content-Type: text/html; charset=UTF-8
+Content-Transfer-Encoding: quoted-printable
+
+<html><body>
+ <table>
+ <tr><td>Dear ADA FICTIONAL PAYER,</td></tr>
+ <tr><td>Your transfer of =E2=82=A650,013.00 is successful.</td></tr>
+ <tr>
+ <td class=3D"align_left black">
+ <span style=3D"width: 150px; color: rgb=
+a(0, 0, 0, 0.65); font-size: 14px; display: block; float: left;" class=3D"l=
+eft_span">Name: </span>
+ <em style=3D"color: rgba(0, 0, 0, 0.85)=
+; font-size: 14px; font-weight: 700; font-style: normal; float: left; min-w=
+idth: 300px;" class=3D"left_em"><span>ADA FICTIONAL MERCHANT</span></em>
+ </td>
+ </tr>
+
+ <tr>
+ <td class=3D"align_left black">
+ <span style=3D"width: 150px; color: rgb=
+a(0, 0, 0, 0.65); font-size: 14px; display: block; float: left;" class=3D"l=
+eft_span">Bank: </span>
+ <em style=3D"color: rgba(0, 0, 0, 0.85)=
+; font-size: 14px; font-weight: 700; font-style: normal; float: left; min-w=
+idth: 300px;"class=3D"left_em"><span>Guaranty Trust Bank</span></em>
+ </td>
+ </tr>
+ <tr>
+ <td class=3D"align_left black">
+ <span style=3D"width: 150px; color: rgb=
+a(0, 0, 0, 0.65); font-size: 14px; display: block; float: left;" class=3D"l=
+eft_span">Account Number: </span>
+ <em style=3D"color: rgba(0, 0, 0, 0.85)=
+; font-size: 14px; font-weight: 700; font-style: normal; float: left; min-w=
+idth: 300px;" class=3D"left_em"><span>0123453456</span></em>
+ </td>
+ </tr>
+=20=20=20=20=20=20=20=20=20=20=20=20=20=20=20=20=20=20=20=20=20=20=20=20=20=
+=20=20
+ <tr>
+ <td class=3D"align_left black">
+ <span style=3D"width: 150px; color: rgb=
+a(0, 0, 0, 0.65); font-size: 14px; display: block; float: left;" class=3D"l=
+eft_span">Amount: </span>
+ <em style=3D"color: rgba(0, 0, 0, 0.85)=
+; font-size: 14px; font-weight: 700; font-style: normal; float: left; min-w=
+idth: 300px;" class=3D"left_em"><span>=E2=82=A650,013.00</span></em>
+ </td>
+ </tr>
+ <tr>
+ <td class=3D"align_left black">
+ <span style=3D"width: 150px; color: rgb=
+a(0, 0, 0, 0.65); font-size: 14px; display: block; float: left;" class=3D"l=
+eft_span">Transaction No.: </span>
+ <em style=3D"color: rgba(0, 0, 0, 0.85)=
+; font-size: 14px; font-weight: 700; font-style: normal; float: left; min-w=
+idth: 300px;" class=3D"left_em"><span>123456789012345678901234</span></em>
+ </td>
+ </tr>
+ <tr>
+ <td class=3D"align_left black">
+ <span style=3D"width: 150px; color: rgb=
+a(0, 0, 0, 0.65); font-size: 14px; display: block; float: left;" class=3D"l=
+eft_span">Transaction Date: </span>
+ <em style=3D"color: rgba(0, 0, 0, 0.85)=
+; font-size: 14px; font-weight: 700; font-style: normal; float: left; min-w=
+idth: 300px;" class=3D"left_em"><span>Dec 24th, 2026 10:15:00</span></em>
+ </td>
+ </tr>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>Thank you for choosing LayoutPay (a fictional bank used in tests).</p>
+ <p>xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</p>
+</body></html>

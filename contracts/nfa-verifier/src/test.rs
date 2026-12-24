@@ -293,6 +293,69 @@ fn budget_verify_gtbank_credit_body_proof() {
     assert!(cpu < 150_000_000, "verification too expensive: {cpu}");
 }
 
+// Opay's debit body-proof circuit (2^20 gates: RSA-2048 + SHA-256 over ~7 KB of signed body).
+// The fixture is the fictional LayoutPay alert (Opay's rows, a committed test key); no real
+// email is in the repo. Regenerate: scripts layout-fixture, then prove-alert.
+const OPAY_VK: &[u8] = include_bytes!("../../fixtures/opay_debit/vk");
+const OPAY_PROOF: &[u8] = include_bytes!("../../fixtures/opay_debit/proof");
+const OPAY_PUBLIC_INPUTS: &[u8] = include_bytes!("../../fixtures/opay_debit/public_inputs");
+
+fn register_opay(s: &Setup) -> Symbol {
+    let id = symbol_short!("opay_db");
+    let pid = s.client.propose_circuit(
+        &id,
+        &symbol_short!("OPAY"),
+        &AlertKind::Debit,
+        &BindingMethod::BodyAccount,
+        &ProofSystem::UltraHonkKeccakZk,
+        &Bytes::from_slice(&s.env, OPAY_VK),
+    );
+    s.env.ledger().with_mut(|l| l.timestamp += TIMELOCK);
+    s.client.execute_circuit(&pid);
+    id
+}
+
+#[test]
+fn budget_verify_opay_debit_body_proof() {
+    let s = setup();
+    let id = register_opay(&s);
+    let proof = Bytes::from_slice(&s.env, OPAY_PROOF);
+    let pi = inputs(&s.env, OPAY_PUBLIC_INPUTS);
+    s.env.cost_estimate().budget().reset_unlimited();
+    let facts = s.client.verify(&id, &proof, &pi);
+    let cpu = s.env.cost_estimate().budget().cpu_instruction_cost();
+    let mem = s.env.cost_estimate().budget().memory_bytes_cost();
+    std::println!("BUDGET verify opay_debit: cpu_insns={cpu} mem_bytes={mem}");
+    assert_eq!(facts.bank_id, symbol_short!("OPAY"));
+    assert_eq!(facts.kind, AlertKind::Debit);
+    assert_eq!(facts.amount_kobo, 5_001_300);
+    assert_eq!(facts.recipient_last4, 3456);
+    assert_eq!(facts.account_last4, 0);
+    assert_ne!(
+        facts.recipient_name_hash,
+        BytesN::from_array(&s.env, &[0u8; 32])
+    );
+    assert_ne!(
+        facts.session_id_hash,
+        BytesN::from_array(&s.env, &[0u8; 32])
+    );
+    assert!(cpu < 150_000_000, "verification too expensive: {cpu}");
+}
+
+#[test]
+fn opay_proof_with_an_edited_recipient_is_rejected() {
+    let s = setup();
+    let id = register_opay(&s);
+    let proof = Bytes::from_slice(&s.env, OPAY_PROOF);
+    let mut raw = OPAY_PUBLIC_INPUTS.to_vec();
+    raw[10 * 32 + 31] ^= 1; // recipient_last4
+    let pi = inputs(&s.env, &raw);
+    assert_eq!(
+        s.client.try_verify(&id, &proof, &pi),
+        Err(Ok(VerifierError::InvalidProof))
+    );
+}
+
 #[test]
 fn gtbank_proof_with_an_edited_amount_is_rejected() {
     let s = setup();

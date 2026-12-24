@@ -1,7 +1,7 @@
 /**
  * Proves a bank alert natively with bb (any supported template) and writes proof, public
  * inputs and vk to an output folder. Runs entirely on this machine: the email is read from
- * disk and never sent anywhere. Prints timings, sizes and the public outputs only.
+ * disk and never sent anywhere. Prints timings, sizes, the alert's kind and time only.
  *
  *   pnpm --filter @nofakealert/scripts prove-alert --template gtbank_credit \
  *     --eml ~/nfa-private/gtbank-credit.eml --key ../fixtures/banks/gtbank.com-mail4.public.pem \
@@ -15,7 +15,7 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { CompiledCircuit, InputMap } from "@noir-lang/noir_js";
 import { TEMPLATES } from "@nofakealert/bank-templates";
-import { buildBodyCreditInputs, buildCreditInputs, initHasher, modulusFromKey, proveNative, writeVk } from "@nofakealert/prover";
+import { buildAlertInputs, initHasher, modulusFromKey, proveNative, writeVk } from "@nofakealert/prover";
 
 const { values } = parseArgs({
   options: {
@@ -42,9 +42,7 @@ const circuit = JSON.parse(readFileSync(join(root, `circuits/target/${template.c
 const eml = readFileSync(resolve(values.eml), "utf8");
 const modulus = modulusFromKey(readFileSync(resolve(values.key), "utf8"));
 const toSalt = BigInt(values["to-salt"]!);
-const built = template.proof === "body"
-  ? buildBodyCreditInputs(eml, template, modulus, { to: toSalt })
-  : buildCreditInputs(eml, template, modulus, { to: toSalt, name: BigInt(values["name-salt"]!) });
+const built = buildAlertInputs(eml, template, modulus, { to: toSalt, name: BigInt(values["name-salt"]!) });
 
 const p = await proveNative(circuit, built.inputs as unknown as InputMap);
 const vk = await writeVk(circuit);
@@ -59,6 +57,7 @@ console.log(JSON.stringify({
   proveMs: Math.round(p.proveMs),
   proofBytes: p.proof.length,
   vkBytes: vk.length,
-  outputs: { kind: p.outputs.kind.toString(), amountKobo: p.outputs.amountKobo.toString(), accountLast4: p.outputs.accountLast4.toString(), timestamp: p.outputs.timestamp.toString() },
+  // Kind and time only: amounts and account digits of a real alert stay in --out.
+  outputs: { kind: p.outputs.kind.toString(), timestamp: p.outputs.timestamp.toString(), recipientBound: p.outputs.recipientLast4 !== 0n || p.outputs.recipientNameHash !== 0n },
   out,
 }, null, 2));
