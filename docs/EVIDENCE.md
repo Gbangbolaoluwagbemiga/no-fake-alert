@@ -244,6 +244,24 @@ GTBank passed Gate 0 (docs/BANKS.md) and its credit circuit `gtbank_credit` is r
 
 Check it yourself: `verifier.circuit("gtb_credit")` returns bank `GTBANK`, proof system 1 (ZK), and `registry.keys("GTBANK")` returns the active `mail4` key.
 
+## Opay debit alerts and release v0.6.0 (2026-12-24; D-042)
+
+Opay passed Gate 0 for **debit** alerts (docs/BANKS.md): `d=opay-nigeria.com`, `s=nc2048`, RSA-2048, no `l=`. The `opay_debit` body circuit proves the recipient's 10-digit account (last 4) and name, the amount, the transaction number (as `session_id_hash`) and the time. Escrow v0.6.0 accepts a debit proof from the payer's own bank when it matches **both** the recipient's last 4 digits and name hash (the naira usually leaves a different bank than the one it lands in).
+
+| Step | Tx |
+|---|---|
+| Registry: Opay key proposed (`opay-nigeria.com`, `s=nc2048`, RSA-2048, BodyAccount, debit) | [`4f3ac582…5d31`](https://stellar.expert/explorer/testnet/tx/4f3ac582de9f55d0bee13bb36fb18f2f5392a4bcc7ba96bdbb2080d627315d31) |
+| Registry: key executed after the timelock | [`a1425534…42ea`](https://stellar.expert/explorer/testnet/tx/a1425534228e2c690857ce01e9ec115ecc459feb3767ed64a9e33ab5a0ab42ea) |
+| Verifier: circuit `opay_db` proposed (VK sha256 `24b093f4f4c4c222…`) | [`25f1f86e…0b01`](https://stellar.expert/explorer/testnet/tx/25f1f86e1a4c60f7972d74e1eb5ca637fbaaafaef533c770b37ec66575350b01) |
+| Verifier: circuit executed after the timelock | [`34f4408b…ee8f`](https://stellar.expert/explorer/testnet/tx/34f4408b61f0be5793ea169a90d325558a5802916d4a74deb7dace59fa13ee8f) |
+| Escrow and arbitration v0.6.0 deployed from the attested release wasm (`scripts/deploy-escrow.sh`); arbitration admin → 2-of-3 governance | [`a0baf197…f480`](https://stellar.expert/explorer/testnet/tx/a0baf1971f5129fa2cb857d2d40f8e0488e984d318f695bdd48ed0159da6f480) |
+| Escrow admin → 2-of-3 governance | [`e8cd29b3…cf34`](https://stellar.expert/explorer/testnet/tx/e8cd29b3f551c500c35a0c40a3c030dbf53f731ffa81aff823e2e9d12b1dcf34) |
+| Verifier consumer allowlist: new escrow added, old escrow revoked | [`26f1c025…baa7`](https://stellar.expert/explorer/testnet/tx/26f1c0252a59e64851adcc5b26c84fd07bf03a8f6d296e80ef9e3bcd0cb3baa7), [`43fe3620…b41f`](https://stellar.expert/explorer/testnet/tx/43fe362093cc01eae066612af30eb9646bbb52c641a8faa08789438418deb41f) |
+| Cloud desk migrated: liquidity and reserve withdrawn from its ad on the old escrow | [`4b88391d…67d3`](https://stellar.expert/explorer/testnet/tx/4b88391d155efcd91ce3ad87a7c753e3171bbef6f9ff30c39bfd703e14b667d3), [`f3093d56…bd72`](https://stellar.expert/explorer/testnet/tx/f3093d56dd7162988e1fea6c306f7203e101e03af3fde63c7f493cd87834bd72) |
+| Cloud desk ad 0 on the new escrow: created, liquidity, bond reserve | [`69900694…a264`](https://stellar.expert/explorer/testnet/tx/69900694be88162098b2be37eac6ce3a5831a2fcf2149c86808ff7952235a264), [`985f56c3…7e79`](https://stellar.expert/explorer/testnet/tx/985f56c3c126c649aa366f44a0cee1b5a3f0433130190a99d5512c3d30b47e79), [`bbd7941c…2b67`](https://stellar.expert/explorer/testnet/tx/bbd7941c41c3d8cda433b557158bde8e4bb7d06cd534a41b1e6667dd7a502b67) |
+
+A real Opay debit alert (it stays in `~/nfa-private/`) proves natively in 7–9.4 s, and a simulated `nfa_verifier.verify("opay_db", …)` with that proof returns bank `OPAY`, kind debit, recipient bound. On-chain cost per verification: 84.4M CPU (docs/BENCHMARKS.md). Not done yet: a live `claim_paid` on testnet with a real Opay debit against a GTBank deal (needs a fresh transfer).
+
 ## Real bank proof
 
 **Done (2026-12-22).** A real ₦119 bank transfer into a GTBank account, proven from GTBank's own DKIM-signed alert and verified on Stellar testnet. No TestBank, no mock: real naira, the bank's real email, GTBank's public DNS key.
