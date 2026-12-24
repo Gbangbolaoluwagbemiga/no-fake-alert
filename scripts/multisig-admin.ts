@@ -5,7 +5,7 @@
  * Soroban checks it natively: the account's authorization carries two ed25519 signatures.
  *
  *   pnpm --filter @nofakealert/scripts multisig setup      # governance account + 3 signer keys
- *   pnpm --filter @nofakealert/scripts multisig transfer   # admin of registry, verifier, escrow, arbitration -> governance
+ *   pnpm --filter @nofakealert/scripts multisig transfer [escrow,arbitration]   # admins -> governance (default: all four)
  *   pnpm --filter @nofakealert/scripts multisig demo       # one signature is refused, two are accepted (on-chain)
  *   pnpm --filter @nofakealert/scripts multisig call <contract> <fn> '<json args>' [signer indexes, e.g. 0,2]
  *   pnpm --filter @nofakealert/scripts multisig propose-circuit <circuit_id> <bank_id> <package> <kind 0|1> <binding 0|1>
@@ -159,12 +159,15 @@ async function invoke(contractId: string, fn: string, args: xdr.ScVal[], use: nu
 
 const addr = (a: string) => new Address(a).toScVal();
 
-async function transfer() {
+async function transfer(only = "registry,verifier,escrow,arbitration") {
   const gov = loadGov();
+  const pick = new Set(only.split(","));
   for (const [name, id] of [["registry", DEP.registry], ["verifier", DEP.verifier], ["arbitration", DEP.arbitration]] as const) {
+    if (!pick.has(name)) continue;
     const h = await invoke(id!, "transfer_admin", [addr(gov.account)], [0, 1], "deployer");
     console.log(`${name} admin -> governance: ${explorer(h)}`);
   }
+  if (!pick.has("escrow")) return;
   // Escrow: set_config with the new admin (only the current admin signs; nothing else changes).
   const esc = await contract.Client.from({ contractId: DEP.escrow!, rpcUrl: RPC, networkPassphrase: PASS });
   const cfg = (await (esc as unknown as { config(): Promise<{ result: { unwrap(): Record<string, unknown> } }> }).config()).result.unwrap();
@@ -234,7 +237,7 @@ async function execute(which: string, id: string) {
 
 const [cmd, ...rest] = process.argv.slice(2);
 if (cmd === "setup") await setup();
-else if (cmd === "transfer") await transfer();
+else if (cmd === "transfer") await transfer(process.argv[3]);
 else if (cmd === "demo") await demo();
 else if (cmd === "call") await call(rest[0]!, rest[1]!, rest[2] ?? "{}", rest[3] ?? "0,1");
 else if (cmd === "propose-circuit") await proposeCircuit(rest[0]!, rest[1]!, rest[2]!, Number(rest[3]), Number(rest[4]));

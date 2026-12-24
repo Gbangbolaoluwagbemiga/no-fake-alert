@@ -9,6 +9,9 @@
  * Creates (once) a testnet identity `nfa-cloud-merchant`, a scoped Teller key, a buy-USDC
  * TestBank ad with that key as `teller_signer`, and its liquidity and bond reserve. The Teller key,
  * salts and inbox token are written to ~/nfa-private/cloud-teller.json (mode 600) and never printed.
+ *
+ * After an escrow redeploy (scripts/deploy-escrow.sh) it moves the merchant's free USDC out of
+ * its ad on the previous escrow and creates the ad again on the new one, with the same keys.
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -22,7 +25,7 @@ import { commitments, initHasher } from "@nofakealert/prover";
 const CLOUD = { name: "NFA CLOUD DESK", alertAddress: "cloud@merchant.testbank.nfa", last4: 7788 };
 
 const root = join(import.meta.dirname, "..");
-const dep = JSON.parse(readFileSync(join(root, "deployments/testnet.json"), "utf8")) as { escrow: string; usdc: string };
+const dep = JSON.parse(readFileSync(join(root, "deployments/testnet.json"), "utf8")) as { escrow: string; usdc: string; previous_escrow?: string };
 const USDC_ASSET = "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5";
 const NET = ["--network", "testnet"];
 const UNIT = 10_000_000n;
@@ -34,12 +37,13 @@ function cli(args: string[]): { out: string; tx?: string } {
   if (r.status !== 0) throw new Error(`stellar ${args.slice(0, 3).join(" ")} … failed:\n${r.stderr.slice(-1500)}`);
   return { out: r.stdout.trim(), tx: /tx\/([0-9a-f]{64})/.exec(r.stderr)?.[1] };
 }
-const call = (fn: string, args: string[], send = true) =>
-  cli(["contract", "invoke", ...NET, "--source", ALIAS, "--id", dep.escrow, ...(send ? [] : ["--send=no"]), "--", fn, ...args]);
+const call = (fn: string, args: string[], send = true, escrow = dep.escrow) =>
+  cli(["contract", "invoke", ...NET, "--source", ALIAS, "--id", escrow, ...(send ? [] : ["--send=no"]), "--", fn, ...args]);
 const usdc = (addr: string) => BigInt(JSON.parse(cli(["contract", "invoke", ...NET, "--source", ALIAS, "--id", dep.usdc, "--send=no", "--", "balance", "--id", addr]).out));
 const log = (k: string, v: unknown) => console.log(k.padEnd(22), typeof v === "string" ? v : JSON.stringify(v));
 
-interface Private { tellerSecret: string; toSalt: string; nameSalt: string; inboxToken: string; adId?: string }
+/** `escrow` is where `adId` lives; older files without it predate the escrow redeploy. */
+interface Private { tellerSecret: string; toSalt: string; nameSalt: string; inboxToken: string; adId?: string; escrow?: string }
 const field = () => "0x" + randomBytes(31).toString("hex"); // < the BN254 field modulus
 const priv: Private = existsSync(file)
   ? (JSON.parse(readFileSync(file, "utf8")) as Private)
@@ -57,6 +61,18 @@ log("teller_signer", teller);
 // The Teller key pays its own heartbeat fees, so it needs a funded account.
 const fb = await fetch(`https://friendbot.stellar.org/?addr=${teller}`);
 log("teller funded", fb.ok ? "yes" : "already (or friendbot busy)");
+
+const adEscrow = priv.escrow ?? dep.previous_escrow;
+if (priv.adId && adEscrow && adEscrow !== dep.escrow) {
+  // The ad is on a replaced escrow: take back what isn't locked in a deal, then start over.
+  const old = JSON.parse(call("get_ad", ["--ad_id", priv.adId], false, adEscrow).out) as { liquidity: string; bond_reserve: string; active: boolean };
+  if (BigInt(old.liquidity) > 0n) log("withdraw old liquidity", call("withdraw_liquidity", ["--ad_id", priv.adId, "--amount", old.liquidity], true, adEscrow).tx ?? "?");
+  if (BigInt(old.bond_reserve) > 0n) log("withdraw old reserve", call("withdraw_bond_reserve", ["--ad_id", priv.adId, "--amount", old.bond_reserve], true, adEscrow).tx ?? "?");
+  if (old.active) call("set_ad_active", ["--ad_id", priv.adId, "--active", "false"], true, adEscrow);
+  log("old ad retired", `${priv.adId} on ${adEscrow}`);
+  delete priv.adId;
+  save();
+}
 
 if (!priv.adId) {
   cli(["tx", "new", "change-trust", ...NET, "--source", ALIAS, "--line", USDC_ASSET]);
@@ -77,6 +93,7 @@ if (!priv.adId) {
     "--recipient", JSON.stringify(recipient), "--teller_signer", JSON.stringify(teller),
   ]);
   priv.adId = ad.out.replace(/"/g, "");
+  priv.escrow = dep.escrow;
   save();
   log("create_ad tx", ad.tx ?? "?");
   log("deposit_liquidity tx", call("deposit_liquidity", ["--ad_id", priv.adId, "--amount", String(5n * UNIT)]).tx ?? "?");

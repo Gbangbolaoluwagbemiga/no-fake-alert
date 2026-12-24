@@ -6,6 +6,12 @@
  * goes to the buyer. The alert address, salt and account digits come from .env and are never printed.
  *
  *   pnpm --filter @nofakealert/scripts real-deal [--ad <existing ad id>] [--usdc <deal size, default 0.1>] [--dry]
+ *     [--name-from <a payer bank's debit alert to this account>]
+ *
+ * `--name-from` sets the ad's salted name commitment to the account name exactly as a payer's
+ * bank prints it (read from an Opay debit alert to this account, locally, never printed). A
+ * payer at another bank can then claim "I've paid" with their debit alert: cross-bank debit
+ * proofs must match both the account's last 4 digits and this name (D-042).
  *
  * Identities (testnet, by alias only): nfa-gtb-merchant (the ad), nfa-gtb-buyer (the taker; a test
  * account, not a person). Both are funded by friendbot; the merchant buys testnet USDC on the DEX.
@@ -15,14 +21,15 @@ import { appendFileSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { Keypair } from "@stellar/stellar-sdk";
-import { commitments, decodeReference, initHasher } from "@nofakealert/prover";
+import { commitments, decodeReference, initHasher, parseMessage, relaxedBody } from "@nofakealert/prover";
+import { parseOpayDebitBody } from "@nofakealert/bank-templates";
 
 const root = join(import.meta.dirname, "..");
 const dep = JSON.parse(readFileSync(join(root, "deployments/testnet.json"), "utf8")) as { escrow: string; usdc: string };
 const env = Object.fromEntries(
   readFileSync(join(root, "apps/teller/.env"), "utf8").split("\n").filter((l) => /^[A-Z_0-9]+=/.test(l)).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]),
 ) as Record<string, string>;
-for (const k of ["ALERT_ADDRESS", "TO_SALT", "ACCOUNT_LAST4", "BANK", "TELLER_SECRET"]) if (!env[k]) throw new Error(`apps/teller/.env has no ${k}`);
+for (const k of ["ALERT_ADDRESS", "TO_SALT", "NAME_SALT", "ACCOUNT_LAST4", "BANK", "TELLER_SECRET"]) if (!env[k]) throw new Error(`apps/teller/.env has no ${k}`);
 
 const USDC_ASSET = "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5";
 const NET = ["--network", "testnet"];
@@ -54,6 +61,15 @@ log("merchant", merchant);
 log("buyer (test account)", buyer);
 log("teller_signer", tellerPub);
 
+const nameFrom = arg("name-from");
+let recipientName: string | undefined;
+if (nameFrom) {
+  const f = parseOpayDebitBody(relaxedBody(parseMessage(readFileSync(nameFrom, "utf8")).body));
+  if (!f) throw new Error("--name-from: not an Opay transfer alert");
+  if (f.recipientAccount.slice(6) !== env.ACCOUNT_LAST4) throw new Error("--name-from: that alert paid a different account");
+  recipientName = f.recipientName;
+}
+
 let adId = arg("ad");
 const txs: Record<string, string | undefined> = {};
 if (!adId) {
@@ -67,8 +83,10 @@ if (!adId) {
     bank_id: env.BANK,
     email_hash: commitments.toAddress(env.ALERT_ADDRESS!, BigInt(env.TO_SALT!)).toString(16).padStart(64, "0"),
     last4: Number(env.ACCOUNT_LAST4),
-    name_hash: "0".repeat(64), // GTBank alerts are bound by the signed To: address, not a name
+    // Credits bind by the signed To: address; the name is for payers' debit alerts (D-042).
+    name_hash: recipientName ? commitments.name(recipientName, BigInt(env.NAME_SALT!)).toString(16).padStart(64, "0") : "0".repeat(64),
   };
+  log("name commitment", recipientName ? "set (cross-bank debit claims possible)" : "none (same-bank debit claims only)");
   const ad = call("nfa-gtb-merchant", "create_ad", [
     "--merchant", merchant, "--side", "0", "--asset", dep.usdc, "--rate_kobo", String(RATE_KOBO),
     "--min_amount", String(UNIT / 100n), "--max_amount", String(UNIT),
