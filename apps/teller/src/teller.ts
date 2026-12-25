@@ -105,8 +105,11 @@ export class Teller extends EventEmitter {
     for (const d of deals) {
       const id = d.id.toString();
       if (this.flagged.has(id) || nowSecs < d.paidClaimedAt + BigInt(autoFlagAfter)) continue;
-      // A matching credit is in flight or done: never flag a deal Teller is releasing.
-      if (this.jobsForDeal(id).some((j) => j.outcome === "released" || j.steps.some((s) => s.step === "matched"))) continue;
+      // Skip a deal whose credit Teller released or is proving (a matched credit whose submission
+      // failed still means the payer paid). A credit Teller *held* (it also matched a platform
+      // order, or the sender's name didn't match) settled nothing here, so the deal is flagged:
+      // one naira payment can't settle an order and win a default on an escrow deal too (T53).
+      if (this.jobsForDeal(id).some((j) => j.outcome === "released" || (j.steps.some((s) => s.step === "matched") && !j.steps.some((s) => s.step === "held")))) continue;
       this.flagged.add(id);
       try {
         const tx = await chain.flagNotReceived(d.id);

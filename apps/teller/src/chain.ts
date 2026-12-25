@@ -48,7 +48,40 @@ export function oneAtATime(attempts = 3, waitMs = 2000) {
  * key heartbeat and flag; release_with_proof needs no special key at all (anyone may relay a
  * valid proof), so a stolen Teller key can never move funds (T32).
  */
-export function rpcChain(net: NfaNetwork, merchant: string, tellerSecret: string, attestRecipient?: AttestRecipient): TellerChain & { heartbeat(adId: number): Promise<string>; flagNotReceived(dealId: bigint): Promise<string>; tellerAddress: string } {
+/** A deal as auto-flag needs it. */
+export type DealSummary = { id: bigint; ad_id: number; merchant: string; state: number; paid_claimed_at: bigint };
+
+/** Deal states that never change again (Released, Refunded, Resolved). */
+const FINAL = new Set([3, 4, 5]);
+
+/**
+ * The deals auto-flag must watch (T25, T53): this merchant's deals on this Teller's own ads that a
+ * payer moved to PaidClaimed (state 1) with a debit proof. Other ads' deals are left alone: this
+ * Teller's key can only flag deals on ads that name it as `teller_signer`.
+ */
+export function pickPaidClaimed(deals: DealSummary[], merchant: string, adIds: number[]) {
+  return deals
+    .filter((d) => d.state === 1 && d.merchant === merchant && adIds.includes(d.ad_id))
+    .map((d) => ({ id: d.id, paidClaimedAt: d.paid_claimed_at }));
+}
+
+/**
+ * Reads the newest `window` deals, skipping ones already seen in a final state, so a steady tick
+ * re-reads only open deals instead of the whole window each time.
+ */
+export function dealScanner(count: () => Promise<number>, deal: (id: number) => Promise<DealSummary>, window = 200) {
+  const final = new Set<number>();
+  return async (): Promise<DealSummary[]> => {
+    const n = await count();
+    const ids: number[] = [];
+    for (let i = Math.max(0, n - window); i < n; i++) if (!final.has(i)) ids.push(i);
+    const deals = await Promise.all(ids.map(deal));
+    for (const d of deals) if (FINAL.has(d.state)) final.add(Number(d.id));
+    return deals;
+  };
+}
+
+export function rpcChain(net: NfaNetwork, merchant: string, tellerSecret: string, attestRecipient?: AttestRecipient): TellerChain & { heartbeat(adId: number): Promise<string>; flagNotReceived(dealId: bigint): Promise<string>; paidClaimedDeals(adIds: number[]): Promise<Array<{ id: bigint; paidClaimedAt: bigint }>>; autoFlagAfter(): Promise<number>; tellerAddress: string } {
   const kp = Keypair.fromSecret(tellerSecret);
   const signer = basicNodeSigner(kp, net.networkPassphrase);
   const { escrow, attest, verifier } = clients(net, { publicKey: kp.publicKey(), ...signer });
@@ -66,8 +99,16 @@ export function rpcChain(net: NfaNetwork, merchant: string, tellerSecret: string
       return send(async () => ({ signAndSend: () => invokeWithFeeBump(net, kp, c.options.contractId, fn, c.spec.funcArgsToScVals(fn, args)) }));
     }
   };
+  const scan = dealScanner(async () => Number(await read.dealCount()), (id) => read.deal(id));
+  let flagAfter = { v: 0, at: 0 };
   return {
     tellerAddress: kp.publicKey(),
+    async paidClaimedDeals(adIds: number[]) { return pickPaidClaimed(await scan(), merchant, adIds); },
+    /** The escrow's `auto_flag_after`, re-read every 5 minutes. */
+    async autoFlagAfter() {
+      if (Date.now() - flagAfter.at > 5 * 60_000) flagAfter = { v: Number((await escrow.config()).result.unwrap().auto_flag_after), at: Date.now() };
+      return flagAfter.v;
+    },
     async openDealForAmount(nairaKobo: bigint): Promise<OpenDeal | null> {
       const id = (await escrow.open_deal_for_amount({ recipient_owner: merchant, naira_kobo: nairaKobo })).result;
       if (id === undefined || id === null) return null;

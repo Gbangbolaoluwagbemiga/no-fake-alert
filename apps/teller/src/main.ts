@@ -133,6 +133,9 @@ const teller = new Teller(
   log,
 );
 teller.startHeartbeat(() => env.AD_IDS, env.HEARTBEAT_SECS);
+// T25/T53: heartbeats make the escrow treat this Teller as live, which starts the payer's default
+// timer, so the same Teller must flag a debit claim that no credit settled.
+teller.startAutoFlag(() => chain.paidClaimedDeals(env.AD_IDS), () => chain.autoFlagAfter(), 60);
 
 watchInbox(env.INBOX_DIR, (eml) => teller.submit(eml));
 if (env.IMAP_HOST && env.IMAP_USER && env.IMAP_PASS) {
