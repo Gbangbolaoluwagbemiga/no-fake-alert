@@ -57,7 +57,7 @@ The pinned verifier (Nethermind's `rs-soroban-ultrahonk` at `1b40928`) checks th
 | The bank key is in an on-chain registry with a timelock | [`nfa_registry`](https://stellar.expert/explorer/testnet/contract/CCAGVCWZSVJK7HBS7GTKBGEYH22ZTA7TPUHIDMR76KPRQGW4AVCSQZVF) and the change log at [/banks](https://no-fake-alert.vercel.app/banks) |
 | Bigger merchant stake, bigger deal limit (staking tiers), enforced on-chain | `ad_tier` on any ad; a deal over the tier cap is refused with `AboveTierLimit` (#38), then accepted after staking: [tx ca7dea32](https://stellar.expert/explorer/testnet/tx/ca7dea32a9db908b363d7f58bb7fb85624e75f505d8b4dd6f5b99dee87e03e09) → [tx 34da59d8](https://stellar.expert/explorer/testnet/tx/34da59d8a99f7a7f951b81898adf93066699a1ff7ca967d25e7fef24ddf052c4) (`pnpm --filter @nofakealert/scripts e2e:testnet`) |
 | No single key can change bank keys, circuits, arbiters or escrow settings | Every admin is [`GAVA6PZ2…`](https://stellar.expert/explorer/testnet/account/GAVA6PZ2SVXDECRSVCGZ6FUHYTABB3X6HMLUCUIW2DIGSVCDAPFIK6MQ), a 2-of-3 multisig account with its master key disabled. One signature is refused; two are accepted: [tx a1a02eb3](https://stellar.expert/explorer/testnet/tx/a1a02eb3bec653a1f5a01402b594c2f9594fccb7d189f62c995c3182cf0e0d58) |
-| The deployed contracts are exactly this source | `stellar contract fetch --id <contract> -o c.wasm && gh attestation verify c.wasm --repo Gbangbolaoluwagbemiga/no-fake-alert` passes for all six contracts (GitHub build provenance): five from release v0.4.2 and nfa-attest from v0.5.0. Or `scripts/verify-wasm.sh`, which rebuilds each contract at the tag it was deployed from and compares SHA-256 with `stellar contract fetch` (all six match on Linux x86_64, like CI; on macOS arm64 the five v0.4.2 contracts match and nfa-attest differs only in function order, D-031). The wasm was built in GitHub Actions ([release workflow](.github/workflows/release-contracts.yml)) |
+| The deployed contracts are exactly this source | `stellar contract fetch --id <contract> -o c.wasm && gh attestation verify c.wasm --repo Gbangbolaoluwagbemiga/no-fake-alert` passes for all six contracts (GitHub build provenance): nfa-escrow and nfa-arbitration from release v0.6.0, nfa-attest from v0.5.0, the other three from v0.4.2. The deployed escrow and arbitration wasm also equal the v0.6.0 release's `SHA256SUMS`. Or `scripts/verify-wasm.sh`, which rebuilds each contract at the tag it was deployed from (`deployments/testnet.json`) and compares SHA-256 with `stellar contract fetch` (run it on Linux x86_64, like CI; on macOS arm64 nfa-attest differs only in function order, D-031). The wasm was built in GitHub Actions ([release workflow](.github/workflows/release-contracts.yml)) |
 | Every hash and contract in these docs is real | `pnpm --filter @nofakealert/scripts verify-claims` checks every transaction hash cited in the docs (all succeeded on testnet), every contract ID and the live URLs. It runs in CI |
 
 **Who pays and why they'd switch:** a naira P2P platform stops paying for fake-alert losses, appeals and manual payment checks with one integration (an API call to open an order, a webhook or one on-chain read to release). Its merchants stop checking alerts by hand. The pricing is proposed, not live, and **no platform has agreed to integrate**: the platforms on /platforms are fictional. See [docs/BUSINESS.md](docs/BUSINESS.md).
@@ -95,7 +95,7 @@ The pinned verifier (Nethermind's `rs-soroban-ultrahonk` at `1b40928`) checks th
 | Sell USDC (the desk pays naira and proves its debit; you prove your credit) | Live on testnet | [tx 9c31b0e3](https://stellar.expert/explorer/testnet/tx/9c31b0e366c6fca7b10fd7fd84ab6b4f0e0c3a955e093534959a4dea31ed6b64), e2e `sell.spec` |
 | Merchant staking tiers: bond reserve sets the deal cap (Starter 25, Verified 100, Pro 1,000) and the market ranking | Live on testnet | contract tests ×4, [tx ca7dea32](https://stellar.expert/explorer/testnet/tx/ca7dea32a9db908b363d7f58bb7fb85624e75f505d8b4dd6f5b99dee87e03e09), e2e `deal.spec` (Verified badge read from `ad_tier`) |
 | 2-of-3 multisig admin (T13) | Live on testnet | [tx d80531c4](https://stellar.expert/explorer/testnet/tx/d80531c4e75b90f8a492e02e2a65e39fa613a7065fb785267a1459e53ebf9ed4) (account), [tx a1a02eb3](https://stellar.expert/explorer/testnet/tx/a1a02eb3bec653a1f5a01402b594c2f9594fccb7d189f62c995c3182cf0e0d58) (two signatures accepted) |
-| Reproducible, CI-built contracts (v0.4.2 and v0.5.0 for nfa-attest) | Live on testnet | `gh attestation verify` passes for all six; the release workflow's rebuild of v0.5.0 equals the published hashes; `scripts/verify-wasm.sh` (D-031) |
+| Reproducible, CI-built contracts (v0.6.0 for escrow and arbitration, v0.5.0 for nfa-attest, v0.4.2 for the rest) | Live on testnet | `gh attestation verify` passes for all six; the deployed v0.6.0 wasm equals the release's `SHA256SUMS`; `scripts/verify-wasm.sh` (D-031) |
 | Naira Match Fund, a second app on the same proof, with the Pay-with-Naira widget | Live on testnet | e2e `fund.spec`, checkout 7 tests |
 | PDF proof receipt; installable PWA with per-deal push; Pidgin English | Live | e2e `receipt`, `pwa`, `i18n`. The Pidgin strings were reviewed by a native speaker (the owner, 2026-12-23) |
 | Indicative naira rate (CBN official, display only) | Live | API `rate` tests |
@@ -197,9 +197,9 @@ match-fund and TestBank Playwright specs against the local stack all pass.
 
 ```sh
 pnpm install
-pnpm -r test                                    # 150 TypeScript tests (+4 IMAP tests against a real mail server in CI; the SDK's native-proof test needs bb on PATH)
-cd contracts && cargo test --workspace          # 108 contract tests, incl. real-proof tests and property tests
-cd circuits && nargo test --workspace           # 37 circuit tests
+pnpm -r test                                    # 274 TypeScript tests (+4 IMAP tests against a real mail server in CI; the SDK's native-proof test needs bb on PATH)
+cd contracts && cargo test --workspace          # 116 contract tests, incl. real-proof tests and property tests
+cd circuits && nargo test --workspace           # 46 circuit tests
 E2E_BASE_URL=https://no-fake-alert.vercel.app pnpm --filter @nofakealert/web exec playwright test --project=desktop
                                                 # 20 browser tests on real testnet (passkeys included)
 ```
@@ -298,7 +298,7 @@ Anyone can check their own bank locally with `nfa template test` ([docs/ADD_A_BA
 ## What's real, what's mocked, what's not done
 
 **Real:**
-- the six contracts on testnet (five from the attested v0.4.2 release, nfa-attest from the attested v0.5.0 release);
+- the six contracts on testnet, all from attested releases (escrow and arbitration v0.6.0, nfa-attest v0.5.0, the other three v0.4.2);
 - zero-knowledge Noir proofs of DKIM-signed emails verified on Soroban;
 - Circle testnet USDC;
 - passkey smart accounts with sponsored fees;
