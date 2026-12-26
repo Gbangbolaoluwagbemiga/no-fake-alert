@@ -43,7 +43,7 @@ and nothing from it is in this repo. Only structure is recorded here.
   sender. The circuit must read the amount and type only from the bank's fixed table cells, and
   must refuse a value cell that contains `<` or `>`, so a sender can't write a fake
   "Amount" row into the narration.
-- **Amount format:** whole naira. NFA's unique amounts are whole naira too (offset ₦1–₦999 on a
+- **Amount format:** whole naira, digits only, with no thousands comma (checked on a real alert with a five-digit amount, which the circuit accepts; six digits and more not seen yet). NFA's unique amounts are whole naira too (offset ₦1–₦999 on a
   whole-naira base), so they fit.
 - **Recipient binding:** `To:` is signed, so `ToAddress` binding (T30) works; the masked account
   digits in the body are a second check.

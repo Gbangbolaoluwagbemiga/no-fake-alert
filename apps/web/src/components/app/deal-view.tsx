@@ -138,6 +138,10 @@ export function DealView({ id }: { id: string }) {
                         <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-naira" />
                         {t("deal.narration")}
                       </p>
+                      <p className="mt-2 flex items-start gap-2 text-xs text-muted-foreground">
+                        <Timer className="mt-0.5 size-3.5 shrink-0 text-naira" />
+                        Pay early. If no bank alert is proven before the timer ends, this deal can be refunded to the seller, even if your naira arrives later.
+                      </p>
                     </div>
                   </motion.div>
                 )}
