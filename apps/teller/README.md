@@ -78,7 +78,7 @@ alert uploaded as an `.eml` (`TELEGRAM_ACCEPT_EML`).
 
 Telegram (grammY) and WhatsApp (Meta's WhatsApp Cloud API, `src/whatsapp.ts`) answer the
 merchant and buyers with the same commands: deal status, today's trades, earnings. Both ping
-the merchant when Teller releases, holds or rejects an alert. Free-text questions go to Claude,
+the merchant when Teller releases, holds or rejects an alert. Free-text questions go to Groq (`GROQ_API_KEY`, D-044),
 which gets a read-only, email-free snapshot and has no signer. Its reply is only ever text (D-023).
 
 WhatsApp needs `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_MERCHANT_NUMBER`,

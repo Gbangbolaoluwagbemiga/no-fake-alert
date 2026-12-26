@@ -83,7 +83,7 @@ The pinned verifier (Nethermind's `rs-soroban-ultrahonk` at `1b40928`) checks th
 |---|---|---|
 | Payer protection: a debit proof, then default release if the merchant stalls | Live on testnet | [tx 1432158d](https://stellar.expert/explorer/testnet/tx/1432158db24b468d9be770a92fbfa89fea2c4e06f01c6c579c17e85d206f0629) (debit proof, v4), [tx 765ed298](https://stellar.expert/explorer/testnet/tx/765ed29887e2d24a3877247f9368d8210baad7d04757054a5347407c27e2a4c2) (debit proof), default release [tx 5862b02e](https://stellar.expert/explorer/testnet/tx/5862b02e3542f92cf60919daa8916aebf2c13f8653651216f7207c3db81a4e43) (v2), e2e `dispute.spec` |
 | Bonded "not received" disputes, an arbiter ruling with a session-ID check, late credit auto-resolving | Live on testnet | [tx 7b0f94ed](https://stellar.expert/explorer/testnet/tx/7b0f94edc6bdfedbb3ff0e46776683c41d5dbcab3c94e05569a15ea4ed8a3fba) (ruling), [tx ef90f893](https://stellar.expert/explorer/testnet/tx/ef90f893ac9dabee24ff5ad7121342fc504bebf01d941608d5c85dce3ff0644d) (late credit), e2e `dispute.spec` ×2 |
-| Teller: watches a folder, IMAP or the Gmail API (read-only), proves locally, pays the matching escrow deal or platform order, sends heartbeats, auto-flags | Live (hosted desk, any-platform mode on; and the cloud desk, a Teller deployed as its own Railway service that proves deals and other platforms' orders); IMAP tested against a real mail server in CI; Gmail tested against a mocked API | `apps/teller` (81 tests; the IMAP ones run against a real mail server in CI); e2e `platforms.spec`, `deal.spec` |
+| Teller: watches a folder, IMAP or the Gmail API (read-only), proves locally, pays the matching escrow deal or platform order, sends heartbeats, auto-flags | Live (hosted desk, any-platform mode on; and the cloud desk, a Teller deployed as its own Railway service that proves deals and other platforms' orders); IMAP tested against a real mail server in CI; Gmail tested against a mocked API | `apps/teller` (83 tests; the IMAP ones run against a real mail server in CI); e2e `platforms.spec`, `deal.spec` |
 | Bank key registry with a timelock and immediate revoke, governed by a 2-of-3 multisig | Live on testnet | [`nfa_registry`](https://stellar.expert/explorer/testnet/contract/CCAGVCWZSVJK7HBS7GTKBGEYH22ZTA7TPUHIDMR76KPRQGW4AVCSQZVF), [/banks](https://no-fake-alert.vercel.app/banks) |
 | Merchant onboarding: one alert proven end to end before ads unlock | Live | e2e `merchant.spec`, `onboarding.spec` |
 | `verify_naira_payment()` (Rust crate) and `@nofakealert/sdk` | Live on testnet | the match fund's [tx ee77acc0](https://stellar.expert/explorer/testnet/tx/ee77acc0dbf15bacd32e2aa5d5d406e185604e40d5d18f1c681a8066a24abe37); SDK 25 tests (incl. CCTP) |
@@ -110,7 +110,7 @@ The pinned verifier (Nethermind's `rs-soroban-ultrahonk` at `1b40928`) checks th
 | EURC ads (Circle testnet EURC), alongside USDC | Contracts live; the desk's EURC ad **waits for testnet EURC** (no testnet DEX sells it; Circle's faucet is a web form, owner item) | contract test `a_second_asset_trades_on_its_own_ledger` |
 | Deposit from any chain: USDC burned on Ethereum or Base Sepolia arrives in the merchant's Stellar wallet (Circle CCTP V2, Stellar forwarder) | Built; the claim path is live (`POST /cctp/claim`). Not run end to end: needs a Sepolia key with test USDC (owner) | SDK 6 tests on a real Sepolia→Stellar message; live probes: a replayed message is refused (`#6908`) and a corrupted attestation too (`#6002`) |
 | Telegram: one shared bot, [@noFakeAlertBot](https://t.me/noFakeAlertBot), for every user | **Live** on the hosted API. Any wallet links from the wallet menu → *Get Telegram updates* (one-time code, D-037) and gets its deal, dispute and receipt events; a Teller links its private alerts with a signature from its scoped key | API tests (telegram, 14), Teller tests (shared bot) |
-| Teller's own-bot chat and WhatsApp (rule-based commands; the LLM only talks) | Built and tested; the free-form Claude replies need an Anthropic key, WhatsApp needs Meta credentials | Teller tests (WhatsApp: signature check, webhook, commands) |
+| Teller's own-bot chat and WhatsApp (rule-based commands; the LLM only talks) | Built and tested; the free-form AI replies need a Groq key, WhatsApp needs Meta credentials | Teller tests (WhatsApp: signature check, webhook, commands) |
 
 **Not done:** a live on-chain `claim_paid` with a real Opay debit (the circuit, key and verifier are registered and a real alert verifies in simulation); GTBank debit alerts and banks other than GTBank and Opay; USDT0 (Tether has no testnet deployment on Stellar); the stellar.expert verified-source badge (the contracts carry `source_repo` meta and a GitHub attestation, but stellar.expert doesn't show a validation for them yet); live runs of WhatsApp, Gmail and a CCTP burn (owner credentials).
 
@@ -197,7 +197,7 @@ match-fund and TestBank Playwright specs against the local stack all pass.
 
 ```sh
 pnpm install
-pnpm -r test                                    # 274 TypeScript tests (+4 IMAP tests against a real mail server in CI; the SDK's native-proof test needs bb on PATH)
+pnpm -r test                                    # 276 TypeScript tests (+4 IMAP tests against a real mail server in CI; the SDK's native-proof test needs bb on PATH)
 cd contracts && cargo test --workspace          # 116 contract tests, incl. real-proof tests and property tests
 cd circuits && nargo test --workspace           # 46 circuit tests
 E2E_BASE_URL=https://no-fake-alert.vercel.app pnpm --filter @nofakealert/web exec playwright test
@@ -331,7 +331,7 @@ Anyone can check their own bank locally with `nfa template test` ([docs/ADD_A_BA
 
 **Not done yet:**
 - **More real banks.** GTBank credit alerts are done and proven with a real transfer; Opay debit alerts are registered (D-042); GTBank debit alerts and the other banks in the matrix still need a real alert checked.
-- **Telegram AI replies.** The shared bot is live with fixed commands; free-form Claude replies run only in a merchant's own-bot Teller with an Anthropic key, and haven't been run live.
+- **Telegram AI replies.** The shared bot is live with fixed commands; free-form AI replies run only in a merchant's own Teller (own Telegram bot or WhatsApp) with a Groq key, and haven't been run live.
 - **USDT0:** Tether has no testnet deployment on Stellar, so it isn't offered (we don't fake one).
 - **stellar.expert verified-source badge:** not shown yet. The wasm the contracts run is attested by GitHub ([run](https://github.com/Gbangbolaoluwagbemiga/no-fake-alert/actions/runs/50071756674)) and reproducible (`scripts/verify-wasm.sh`), and the release workflow now sends every deployed wasm to StellarExpert's contract-validation endpoint (accepted, HTTP 200, 2026-12-22), but the badge hasn't appeared on stellar.expert yet.
 - **Live runs needing owner credentials:** WhatsApp (Meta Cloud API), Gmail (OAuth client), a CCTP burn (a Sepolia key with test USDC), and testnet EURC for the desk's EURC ad (Circle faucet).

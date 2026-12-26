@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { DealView } from "@nofakealert/sdk";
 import { contextSnapshot, handleMessage, jobNotification, plainReason, type Assistant, type ChatConfig, type ChatReadModel } from "../src/chat";
+import { groqAssistant } from "../src/assistant";
 import type { Job, Metrics } from "../src/teller";
 
 const ref = (s: string) => { const b = new Uint8Array(32); b.set(new TextEncoder().encode(s), 1); return b; };
@@ -79,6 +80,28 @@ describe("T21: the LLM chat can't move money", () => {
     const broken: Assistant = { answer: async () => { throw new Error("529 overloaded"); } };
     expect(await handleMessage("how far?", MERCHANT_CHAT, model(), cfg, broken)).toMatch(/couldn't answer/);
     expect(await handleMessage("how far?", MERCHANT_CHAT, model(), cfg, null)).toMatch(/only understand commands/);
+  });
+});
+
+describe("Groq assistant (D-044)", () => {
+  const groq = (status: number, body: unknown) => vi.fn<typeof fetch>(async () => new Response(JSON.stringify(body), { status }));
+
+  it("T21: sends the question and context with no tools, and returns only the reply's text", async () => {
+    const f = groq(200, { choices: [{ message: { content: " 2 deals released today. " } }] });
+    expect(await groqAssistant("test-key", f).answer("how far?", "2 released")).toBe("2 deals released today.");
+    const [url, init] = f.mock.calls[0]!;
+    expect(url).toBe("https://api.groq.com/openai/v1/chat/completions");
+    const sent = JSON.parse(String(init!.body));
+    expect(sent.tools).toBeUndefined();
+    expect(sent.messages.map((m: { role: string }) => m.role)).toEqual(["system", "user"]);
+    expect(sent.messages[1].content).toContain("2 released");
+    expect(JSON.stringify(sent)).not.toContain("test-key");
+  });
+
+  it("a rate limit falls back to the safe reply, and an empty answer says so", async () => {
+    const limited = groqAssistant("test-key", groq(429, { error: { message: "rate limit" } }));
+    expect(await handleMessage("how far?", MERCHANT_CHAT, model(), cfg, limited)).toMatch(/couldn't answer/);
+    expect(await groqAssistant("test-key", groq(200, { choices: [] })).answer("hi", "")).toMatch(/don't have an answer/);
   });
 });
 

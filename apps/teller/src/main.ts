@@ -27,7 +27,7 @@ import { sharedBot } from "./shared-bot";
 import { jobNotification } from "./chat";
 import { Keypair } from "@stellar/stellar-sdk";
 import { startWhatsApp } from "./whatsapp";
-import { claudeAssistant } from "./assistant";
+import { groqAssistant } from "./assistant";
 import { parseAdIds } from "./ad-ids";
 import { MAX_ALERT_BYTES, bearerOf, jobTag, linkAccess, pathOf, readBody, tokenMatches } from "./link-access";
 import { errMsg } from "./err";
@@ -71,6 +71,8 @@ const Env = z.object({
   TELLER_LINK_TOKEN: z.string().min(24, "TELLER_LINK_TOKEN must be at least 24 random characters").optional(),
   /** Opt-in: the email passes through Telegram's servers. Off unless exactly "true". */
   TELEGRAM_ACCEPT_EML: z.string().default("false").transform((v) => v === "true"),
+  /** Optional free-form chat replies (src/assistant.ts). The model gets no tools and no signer. */
+  GROQ_API_KEY: z.string().min(1).optional(),
   // WhatsApp Cloud API (Meta). All five, or none.
   WHATSAPP_TOKEN: z.string().optional(),
   WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
@@ -147,8 +149,8 @@ if (env.IMAP_HOST && env.IMAP_USER && env.IMAP_PASS) {
 }
 
 const read = reader(TESTNET);
-// The LLM is optional and read-only; without ANTHROPIC_API_KEY (or an `ant auth login` profile) the bots answer commands only.
-const llm = process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN || process.env.ANTHROPIC_PROFILE ? claudeAssistant() : null;
+// The LLM is optional and read-only; without GROQ_API_KEY the bots answer commands only.
+const llm = env.GROQ_API_KEY ? groqAssistant(env.GROQ_API_KEY) : null;
 const readModel = {
   merchant: env.MERCHANT_ADDRESS,
   metrics: () => teller.metrics,

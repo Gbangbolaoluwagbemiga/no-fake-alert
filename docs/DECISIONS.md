@@ -311,3 +311,9 @@ Every non-obvious choice, with the date, the options considered and why. Newest 
   - A shared amount index across `nfa_escrow` and `nfa_attest`: it needs a new release of both contracts after feature freeze.
   - Requiring the deal reference on cross-bank debit claims: Opay's debit alert has no narration row (Name, Bank, Account Number, Amount, Transaction No., Transaction Date), so there is nothing to bind. That stays a stated gap (T53).
 - **Tests:** Teller `autoflag.test.ts` (+4, including the double-match alert run through the real pipeline, and the name-mismatch case that fails on the old rule) and `paid-claimed.test.ts` (3). Teller suite 81 passed + 5 skipped; API 82.
+
+## D-044 Teller's chat answers with Groq instead of Claude (2026-12-26)
+
+- **Owner's choice.** Free-form chat replies use Groq's API (`openai/gpt-oss-120b`, a production model) instead of the Claude API named in CLAUDE.md §3 and D-023. Groq has a free plan: its docs list 10 requests a minute and 100 a day for this model (read 2026-12-26), enough for one merchant's chat.
+- **Nothing else changes (T21).** The model gets no tools, no signer and no email text, only the question and the snapshot of numbers and deal states. Its reply is returned as text and never parsed as a command. An error or a rate limit falls back to the fixed commands.
+- One HTTPS call, so the Anthropic SDK is removed and no new dependency is added. Tested against a stand-in for Groq's API; not run live until `GROQ_API_KEY` is set.
