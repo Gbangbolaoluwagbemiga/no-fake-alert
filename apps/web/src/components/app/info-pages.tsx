@@ -70,7 +70,8 @@ export function ProofsView() {
 const MATRIX: Array<{ bank: string; status: "supported" | "pending"; note: string }> = [
   { bank: "TestBank (fictional)", status: "supported", note: "RSA-2048 · header-only · ToAddress binding · in the on-chain registry" },
   { bank: "GTBank", status: "supported", note: "Credit alerts · RSA-1024 (weaker than 2048) · body proof · ToAddress binding · in the on-chain registry (testnet)" },
-  ...["Opay", "Kuda", "Moniepoint", "Access Bank", "Zenith Bank", "UBA", "First Bank", "PalmPay"].map((bank) => ({
+  { bank: "Opay", status: "supported", note: "Debit alerts (\"I've paid\") · RSA-2048 · body proof · BodyAccount binding · in the on-chain registry (testnet). A real alert passes the verifier in simulation; no live claim yet" },
+  ...["Kuda", "Moniepoint", "Access Bank", "Zenith Bank", "UBA", "First Bank", "PalmPay"].map((bank) => ({
     bank,
     status: "pending" as const,
     note: "Not verified yet: waiting on a real alert's DKIM header check (Gate 0)",
@@ -86,7 +87,7 @@ export function BanksView() {
       </PageHead>
 
       <div className="mt-10 grid gap-5 lg:grid-cols-[1.2fr_1fr]">
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <p className="flex items-center gap-2 font-semibold"><KeyRound className="size-4 text-verified" /> Live keys</p>
           {banks.isLoading && <Skeleton className="h-48 rounded-3xl" />}
           {banks.data?.map(({ bank, keys }) =>
@@ -118,7 +119,7 @@ export function BanksView() {
           </a>
         </div>
 
-        <div>
+        <div className="min-w-0">
           <p className="mb-4 flex items-center gap-2 font-semibold"><Landmark className="size-4 text-naira" /> Bank support matrix</p>
           <div className="overflow-hidden rounded-3xl border bg-card/60">
             {MATRIX.map((m) => (
@@ -129,7 +130,7 @@ export function BanksView() {
             ))}
           </div>
           <p className="mt-3 text-xs text-muted-foreground">
-            A bank is listed as supported only after a real alert&apos;s DKIM header is checked: bank-owned <code>d=</code> (never a shared email service), <code>h=</code> covering from, to, subject and date, and no <code>l=</code>.
+            A bank is listed as supported only after a real alert&apos;s DKIM header is checked: bank-owned <code>d=</code> (never a shared email service), <code>h=</code> covering from, to and subject, a signed date (in the header, or for Opay in the signed body), and no <code>l=</code>.
           </p>
         </div>
       </div>

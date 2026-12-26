@@ -103,4 +103,4 @@ Base: https://api-production-01a06e64.up.railway.app
 - **A screenshot, SMS or pasted text is never proof of payment.** Don't release, or advise releasing, on one.
 - **Money moves only through the contracts' rule-based checks.** An agent can explain a deal, but it can't make a release happen without a valid proof.
 - **No platform has integrated yet.** The platforms on /platforms are fictional demos; never say a real exchange uses this.
-- **Testnet only.** TestBank alerts are demo data. TestBank and GTBank (credit alerts) are registered today; banks are added through the registry's timelock.
+- **Testnet only.** TestBank alerts are demo data. TestBank, GTBank (credit alerts) and Opay (debit alerts) are registered today; banks are added through the registry's timelock.

@@ -95,14 +95,14 @@ export function PlatformsView() {
         )}
 
         <div className="mt-14 grid gap-6 lg:grid-cols-[1.2fr_1fr]">
-          <div className="self-start rounded-3xl border bg-card/70 p-6">
+          <div className="min-w-0 self-start rounded-3xl border bg-card/70 p-6">
             <div className="flex items-center justify-between">
               <h3 className="font-display text-xl font-semibold">The whole integration</h3>
               <Button variant="ghost" size="sm" onClick={() => { void navigator.clipboard.writeText(SNIPPET); toast.success("Copied"); }}><CopyIcon className="size-4" /> Copy</Button>
             </div>
             <pre className="mt-4 overflow-x-auto rounded-2xl bg-secondary p-4 text-xs leading-relaxed"><code>{SNIPPET}</code></pre>
           </div>
-          <div className="space-y-4">
+          <div className="min-w-0 space-y-4">
             <Why icon={Repeat2} title="One alert, one order, on every platform" body="Each proven alert's nullifier is spent in a set shared by every NFA app. A genuine ₦50,000 alert that paid an order on one platform is refused on every other one, and by the escrow and the match fund." />
             <Why icon={ShieldCheck} title="No steering between platforms" body="While one platform has an order open to a merchant for ₦50,248, no platform can open another one for the same merchant and amount. An alert can't be pointed at a look-alike order." />
             <Why icon={BadgeCheck} title="Nothing to trust, including us" body="The contract holds no funds and has no admin. The webhook only tells you to look: is_verified() on-chain is the answer, readable by anyone." />

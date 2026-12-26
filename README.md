@@ -101,15 +101,15 @@ The pinned verifier (Nethermind's `rs-soroban-ultrahonk` at `1b40928`) checks th
 | Indicative naira rate (CBN official, display only) | Live | API `rate` tests |
 | MCP server (platform orders, alert receipts, reference marketplace); `skill.md` and `llms.txt` for agents | Built and tested; the files are live | MCP 19 tests (3 live on testnet), e2e `agents.spec` |
 | Bank template kit (`nfa template test`) | Built and tested; runs locally | 10 tests, [ADD_A_BANK](docs/ADD_A_BANK.md) |
+| EURC ads (Circle testnet EURC), alongside USDC | **Live on testnet** since 2026-12-26: the desk's EURC ad released 1 EURC on a proven alert ([`437133ef…0635`](https://stellar.expert/explorer/testnet/tx/437133ef55308cba00eff857a8cca9d70225b7aaceffe33d759cfab9d1800635)). The desk holds about 16 EURC, topped up by hand from Circle's faucet | contract test `a_second_asset_trades_on_its_own_ledger`, e2e `eurc.spec` |
+| Telegram: one shared bot, [@noFakeAlertBot](https://t.me/noFakeAlertBot), for every user | **Live** on the hosted API. Any wallet links from the wallet menu → *Get Telegram updates* (one-time code, D-037) and gets its deal, dispute and receipt events; a Teller links its private alerts with a signature from its scoped key | API tests (telegram, 14), Teller tests (shared bot) |
 | KYC-backed name match | **Mock provider (labelled MOCK)** in the demo. Didit adapter (ID document + liveness; signed webhooks, decision re-read from Didit) connected with a live Didit key on 2026-12-26: a buyer reaches Didit's real ID check from the deal page, and its webhook signature is checked. **No ID check has been completed through it yet.** With a Didit sandbox key the site labels it as test data | API tests (KYC 2, Didit 11) |
 
 **Built and tested, not run live (each needs an owner item).**
 
 | Feature | Status | Checked by |
 |---|---|---|
-| EURC ads (Circle testnet EURC), alongside USDC | **Live on testnet** since 2026-12-26: the desk's EURC ad released 1 EURC on a proven alert ([`437133ef…0635`](https://stellar.expert/explorer/testnet/tx/437133ef55308cba00eff857a8cca9d70225b7aaceffe33d759cfab9d1800635)). The desk holds about 16 EURC, topped up by hand from Circle's faucet | contract test `a_second_asset_trades_on_its_own_ledger`, e2e `eurc.spec` |
 | Deposit from any chain: USDC burned on Ethereum or Base Sepolia arrives in the merchant's Stellar wallet (Circle CCTP V2, Stellar forwarder) | Built; the claim path is live (`POST /cctp/claim`). Not run end to end: needs a Sepolia key with test USDC (owner) | SDK 6 tests on a real Sepolia→Stellar message; live probes: a replayed message is refused (`#6908`) and a corrupted attestation too (`#6002`) |
-| Telegram: one shared bot, [@noFakeAlertBot](https://t.me/noFakeAlertBot), for every user | **Live** on the hosted API. Any wallet links from the wallet menu → *Get Telegram updates* (one-time code, D-037) and gets its deal, dispute and receipt events; a Teller links its private alerts with a signature from its scoped key | API tests (telegram, 14), Teller tests (shared bot) |
 | Teller's own-bot chat and WhatsApp (rule-based commands; the LLM only talks) | Built and tested; the free-form AI replies need a Groq key, WhatsApp needs Meta credentials | Teller tests (WhatsApp: signature check, webhook, commands) |
 
 **Not done:** a live on-chain `claim_paid` with a real Opay debit (the circuit, key and verifier are registered and a real alert verifies in simulation); GTBank debit alerts and banks other than GTBank and Opay; USDT0 (Tether has no testnet deployment on Stellar); the stellar.expert verified-source badge (the contracts carry `source_repo` meta and a GitHub attestation, but stellar.expert doesn't show a validation for them yet); live runs of WhatsApp, Gmail and a CCTP burn (owner credentials).
@@ -201,7 +201,7 @@ pnpm -r test                                    # 277 TypeScript tests (+4 IMAP 
 cd contracts && cargo test --workspace          # 116 contract tests, incl. real-proof tests and property tests
 cd circuits && nargo test --workspace           # 46 circuit tests
 E2E_BASE_URL=https://no-fake-alert.vercel.app pnpm --filter @nofakealert/web exec playwright test
-                                                # 31 browser tests: 30 on real testnet (passkeys included), 1 with a stubbed API
+                                                # 33 browser tests: 32 on real testnet (passkeys included), 1 with a stubbed API
 ```
 
 Toolchain (pinned, see [docs/VERSIONS.md](docs/VERSIONS.md)):
@@ -311,7 +311,7 @@ Anyone can check their own bank locally with `nfa template test` ([docs/ADD_A_BA
 - the CBN indicative rate;
 - merchant onboarding: ads unlock only after one alert is proven end to end in the browser (D-027);
 - the PDF proof receipt, the installable PWA with per-deal push, and English/Pidgin UI;
-- 29 browser tests that drive all of this on testnet against the production deployment.
+- 33 browser tests: 32 drive all of this on testnet, one uses a stubbed API.
 
 **Mocked or demo-only:**
 - **TestBank** is fictional. Its signing key is a public test key (D-006): anyone can sign TestBank alerts, and that's the point of a test bank. Buyer payments on the deal and Fund pages come out of a TestBank account with faucet test naira (₦200,000 per top-up, up to ₦1,000,000; D-039), but the alert generators on /testbank and /verify still sign alerts without a balance, for trying your own Teller or the prover.

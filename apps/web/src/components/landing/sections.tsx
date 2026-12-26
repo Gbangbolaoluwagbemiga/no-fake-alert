@@ -332,7 +332,7 @@ export function ThreatWall() {
   return (
     <section className="mx-auto max-w-7xl px-4 py-24 sm:px-6">
       <SectionHeading eyebrow="Threat model" title={<>{THREATS.length} attacks. <span className="text-verified">{tested}</span> with passing tests.</>}>
-        Each row in the threat model names the test that defends it. The rest are marked honestly as partial or pending.
+        Each row in the threat model names the test that defends it. Passing tests aren&apos;t an audit: this is testnet, and the verifier&apos;s zero-knowledge code is unaudited.
       </SectionHeading>
       <div className="flex flex-wrap justify-center gap-2">
         {THREATS.map((t, i) => (
@@ -349,11 +349,6 @@ export function ThreatWall() {
             <TooltipContent className="max-w-64"><p className="font-medium">{t.defence}</p><p className="mt-1 opacity-70">Status: {t.status}</p></TooltipContent>
           </Tooltip>
         ))}
-      </div>
-      <div className="mt-6 flex justify-center gap-5 text-xs text-muted-foreground">
-        <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-verified" /> tested</span>
-        <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-naira" /> partial</span>
-        <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-muted-foreground" /> pending</span>
       </div>
     </section>
   );
