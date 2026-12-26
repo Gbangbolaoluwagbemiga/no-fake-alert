@@ -3,6 +3,7 @@ import { createHmac } from "node:crypto";
 import { Address, Keypair, Operation, Transaction, TransactionBuilder, nativeToScVal, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
 import type { NfaNetwork } from "@nofakealert/sdk";
 import { limiter } from "./ratelimit";
+import { MAX_UNPAID_DEALS, type unpaidDealLimit } from "./unpaid-deals";
 
 /**
  * Fee relayer for passkey smart accounts (T22). The client sends a host function and its
@@ -10,7 +11,7 @@ import { limiter } from "./ratelimit";
  * change what is authorised (the signatures cover the call), so the risks are spending its
  * XLM and spam, handled by: an allowlist of contracts and functions, smart-wallet deployment
  * only of the audited account WASM, per-IP / per-account / per-deal rate limits, a fee cap,
- * and one submission at a time.
+ * and one submission at a time. A buyer may hold only a few unpaid deals open (T55).
  */
 
 /** stellar-accounts v0.8.0 smart account, the only WASM the relayer will deploy. */
@@ -174,7 +175,7 @@ function channel(server: rpc.Server, net: NfaNetwork, kp: Keypair) {
   };
 }
 
-export function createRelayer(net: NfaNetwork, seedSecret: string, log: (m: string, d?: Record<string, unknown>) => void, channels = 4) {
+export function createRelayer(net: NfaNetwork, seedSecret: string, log: (m: string, d?: Record<string, unknown>) => void, channels = 4, unpaidDeals?: ReturnType<typeof unpaidDealLimit>) {
   const server = new rpc.Server(net.rpcUrl);
   const perIp = limiter(40, 60 * 60_000);
   const perCaller = limiter(15, 60 * 60_000);
@@ -188,6 +189,11 @@ export function createRelayer(net: NfaNetwork, seedSecret: string, log: (m: stri
       // Two attempts of up to ~75 s each, plus simulation.
       new Promise<never>((_, rej) => setTimeout(() => rej(Object.assign(new Error("relayer timed out talking to the network"), { code: "SIMULATION_FAILED" })), 180_000)),
     ]);
+  };
+
+  const returnedDealId = async (hash: string) => {
+    const r = await server.getTransaction(hash).catch(() => null);
+    return r?.status === "SUCCESS" && r.returnValue ? String(scValToNative(r.returnValue)) : undefined;
   };
 
   return {
@@ -225,7 +231,15 @@ export function createRelayer(net: NfaNetwork, seedSecret: string, log: (m: stri
       const blocked = lims.find((l) => !l.ok);
       if (blocked) return fail(429, "POOL_CAPACITY", `Sponsorship limit reached. Try again in ${blocked.retryAfter}s.`);
       try {
-        const hash = await submit(func, auth);
+        const open = async () => {
+          const hash = await submit(func, auth);
+          // take_ad returns the deal id; the limit counts it before the indexer has stored it.
+          const dealId = v.kind === "take_ad" ? await returnedDealId(hash) : undefined;
+          return { hash, ...(dealId ? { dealId } : {}) };
+        };
+        const done = v.kind === "take_ad" && v.caller && unpaidDeals ? await unpaidDeals.run(v.caller, open) : await open();
+        if (!done) return fail(429, "OPEN_DEAL_LIMIT", `You already have ${MAX_UNPAID_DEALS} unpaid deals. Pay one, or wait for one to expire, before opening another.`);
+        const { hash } = done;
         log("relayed", { kind: v.kind, deal: v.dealId, hash });
         return { status: 200, json: { success: true, data: { hash, status: "SUCCESS" } } };
       } catch (e) {

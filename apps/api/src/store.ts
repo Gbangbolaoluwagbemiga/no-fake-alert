@@ -15,7 +15,8 @@ export interface Store {
   /** Indexer: events and the resumable RPC cursor. */
   cursor(): Promise<string | null>;
   save(events: IndexedEvent[], cursor: string): Promise<void>;
-  events(q: { dealId?: string; contract?: string; topic?: string; limit?: number }): Promise<IndexedEvent[]>;
+  /** `payer` matches the `payer` field of the event (deal_opened). */
+  events(q: { dealId?: string; contract?: string; topic?: string; payer?: string; limit?: number }): Promise<IndexedEvent[]>;
   /** Off-chain evidence bundles; only their SHA-256 goes on-chain. */
   putEvidence(e: { hash: string; dealId: string; by: string; body: unknown }): Promise<void>;
   evidence(dealId: string): Promise<Array<{ hash: string; by: string; body: unknown; created_at: string }>>;
@@ -48,7 +49,7 @@ export async function openStore(url?: string, scope = "default"): Promise<Store>
       async cursor() { return cur; },
       async save(evs, c) { for (const e of evs) if (!evMap.has(e.id)) { evMap.set(e.id, e); } cur = c; },
       async events(q) {
-        return [...evMap.values()].filter((e) => (!q.dealId || e.dealId === q.dealId) && (!q.contract || e.contract === q.contract) && (!q.topic || e.topic === q.topic))
+        return [...evMap.values()].filter((e) => (!q.dealId || e.dealId === q.dealId) && (!q.contract || e.contract === q.contract) && (!q.topic || e.topic === q.topic) && (!q.payer || (e.value as { payer?: unknown }).payer === q.payer))
           .sort((a, b) => b.ledger - a.ledger).slice(0, q.limit ?? 100);
       },
       async putEvidence(e) { ev.push({ ...e, created_at: new Date().toISOString() }); },
@@ -104,6 +105,7 @@ export async function openStore(url?: string, scope = "default"): Promise<Store>
         ${q.dealId ? sql`and deal_id = ${q.dealId}` : sql``}
         ${q.contract ? sql`and contract = ${q.contract}` : sql``}
         ${q.topic ? sql`and topic = ${q.topic}` : sql``}
+        ${q.payer ? sql`and value->>'payer' = ${q.payer}` : sql``}
         order by ledger desc limit ${q.limit ?? 100}`;
       return rows.map((r) => ({ id: r.id, ledger: r.ledger, tx: r.tx, contract: r.contract, topic: r.topic, dealId: r.deal_id, value: r.value, at: new Date(r.at).toISOString() }));
     },

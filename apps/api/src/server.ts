@@ -1,6 +1,6 @@
 import { serve } from "@hono/node-server";
 import { initHasher } from "@nofakealert/prover";
-import { TESTNET } from "@nofakealert/sdk";
+import { TESTNET, getDeal } from "@nofakealert/sdk";
 import { buildApp } from "./app";
 import { startDesk } from "./desk";
 import { startFund } from "./fund";
@@ -13,6 +13,7 @@ import { loadEnv } from "./env";
 import { stellarOps } from "./stellar";
 import { openStore } from "./store";
 import { createRelayer } from "./relayer";
+import { unpaidDealLimit } from "./unpaid-deals";
 import { startIndexer } from "./indexer";
 import { platformService } from "./platforms";
 import { startDemoPlatforms } from "./demo-platforms";
@@ -49,7 +50,11 @@ for (const sig of ["SIGTERM", "SIGINT"] as const) {
 }
 
 const fund = await startFund(env, TESTNET, ops, log);
-const relayer = createRelayer(TESTNET, env.DEMO_MERCHANT_SECRET, log);
+const unpaidDeals = unpaidDealLimit({
+  openedBy: async (payer) => (await store.events({ contract: "escrow", topic: "deal_opened", payer, limit: 50 })).map((e) => ({ dealId: e.dealId!, at: Date.parse(e.at) })),
+  deal: async (id) => { const d = await getDeal(BigInt(id), TESTNET); return { state: Number(d.state), payer: d.payer }; },
+});
+const relayer = createRelayer(TESTNET, env.DEMO_MERCHANT_SECRET, log, 4, unpaidDeals);
 for (const a of relayer.addresses) await ops.ensureFunded(a).catch((e) => log("relayer funding failed", { error: errMsg(e) }));
 log("relayer ready", { channels: relayer.addresses });
 const push = pushService(store, vapidFrom(env.DEMO_MERCHANT_SECRET));

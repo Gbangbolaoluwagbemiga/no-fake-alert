@@ -720,7 +720,7 @@ Record the results (no private data) in `docs/BANKS.md`. Also find the official 
 - **Never weaken a security check to make a test or demo pass.**
 
 ## 12. Final self-check before submission (the grader will use this)
-Score each 0–10 and write the honest result at the top of `PROGRESS.md`:
+Check each area and write what runs and what's missing at the top of `PROGRESS.md`. No self-assigned scores (owner, 2026-12-26):
 - **Working product (30):**
   - A fresh clone, then `docker compose up`, then the full TESTBANK flow works on testnet.
   - The real-bank proof transaction exists.
