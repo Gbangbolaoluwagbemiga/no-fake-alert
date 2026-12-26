@@ -1,6 +1,7 @@
 export * from "./email/parse";
 export * from "./email/canonical";
 export * from "./email/dkim";
+export * from "./email/identify";
 export * from "./limbs";
 export * from "./hash";
 export * from "./pubkey";

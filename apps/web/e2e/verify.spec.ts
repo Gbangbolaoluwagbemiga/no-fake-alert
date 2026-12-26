@@ -1,10 +1,13 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 
 test.describe("Verify an alert (traders on any platform)", () => {
   test("a forged alert is stopped before anything can be proven", async ({ page }) => {
     await page.goto("/verify");
     await page.getByRole("switch").click();
-    await page.getByRole("button", { name: "Get a TestBank alert" }).click();
+    await page.getByRole("button", { name: "Create a demo alert (no upload needed)" }).click();
+    await expect(page.getByTestId("demo-alert-note")).toContainText("No money moved");
     await expect(page.getByTestId("dkim-verdict")).toContainText("FORGED", { timeout: 30_000 });
     await expect(page.getByRole("button", { name: "Make the proof" })).toBeDisabled();
   });
@@ -12,7 +15,7 @@ test.describe("Verify an alert (traders on any platform)", () => {
   test("a payer proves a debit alert in the browser, publishes a receipt, and the receipt re-checks on Stellar", async ({ page }) => {
     test.setTimeout(420_000);
     await page.goto("/verify");
-    await page.getByRole("button", { name: "Get a TestBank alert" }).click();
+    await page.getByRole("button", { name: "Create a demo alert (no upload needed)" }).click();
     await expect(page.getByTestId("dkim-verdict")).toContainText("Signed by TestBank", { timeout: 30_000 });
 
     // From here on, no request may carry the email: only the proof and its public outputs leave.
@@ -37,6 +40,18 @@ test.describe("Verify an alert (traders on any platform)", () => {
     await expect(verdict).toContainText("sent to");
     await expect(verdict).toContainText("****3456");
     await expect(page.getByText("This is the only receipt made from this alert")).toBeVisible();
+  });
+
+  test("an email claiming to be from Opay is recognised, but not without Opay's own signature", async ({ page }) => {
+    // The fictional Opay-layout fixture, relabelled as Opay: signed by our test key, not by Opay's.
+    const eml = readFileSync(join(__dirname, "../../../fixtures/testbank/layoutpay/debit-50013.eml"), "utf8").replaceAll("layoutpay.test", "opay-nigeria.com");
+    await page.goto("/verify");
+    await page.getByRole("tab", { name: "Use my email" }).click();
+    await page.locator('input[type="file"]').setInputFiles({ name: "alert.eml", mimeType: "message/rfc822", buffer: Buffer.from(eml) });
+    await expect(page.getByText("Transfer Successful", { exact: true })).toBeVisible();
+    await expect(page.getByText("signed by opay-nigeria.com")).toBeVisible();
+    await expect(page.getByTestId("dkim-verdict")).toContainText("FORGED");
+    await expect(page.getByRole("button", { name: "Make the proof" })).toBeDisabled();
   });
 
   test("an unknown receipt id says so", async ({ page }) => {

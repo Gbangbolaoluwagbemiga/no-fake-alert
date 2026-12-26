@@ -8,8 +8,8 @@ export interface NfaNetwork {
   contracts: { escrow: string; registry: string; verifier: string; arbitration: string; usdc: string; eurc: string; matchFund: string; attest: string };
   /** The escrow the last release replaced, if any. Its ads can still be paused, emptied and refunded. */
   previousEscrow?: string;
-  /** The circuit id TESTBANK credit proofs are verified under. */
-  circuits: { testbankCredit: string; testbankDebit: string; gtbankCredit: string };
+  /** The circuit id each bank's proofs are verified under. */
+  circuits: { testbankCredit: string; testbankDebit: string; gtbankCredit: string; opayDebit: string };
 }
 
 export const TESTNET: NfaNetwork = {
@@ -32,7 +32,7 @@ export const TESTNET: NfaNetwork = {
     attest: "CDUENQ5PV2FXEGQ5TE4SKNSJWAKNFUMSME2D62MLFACNDAZEIK5TEMMZ",
   },
   previousEscrow: "CDPKONTYQTU46NOSPXVDJWS6ASNX5JZFI7VIQI4BTLBFFZSWAQQF4YVP",
-  circuits: { testbankCredit: "tb_credit", testbankDebit: "tb_debit", gtbankCredit: "gtb_cred2" },
+  circuits: { testbankCredit: "tb_credit", testbankDebit: "tb_debit", gtbankCredit: "gtb_cred2", opayDebit: "opay_db" },
 };
 
 /** Display symbol for an asset contract the escrow allows ("USDC", "EURC"); the id itself otherwise. */

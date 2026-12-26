@@ -74,7 +74,7 @@ The pinned verifier (Nethermind's `rs-soroban-ultrahonk` at `1b40928`) checks th
 |---|---|---|
 | Proof of payment for any platform (`nfa-attest`): open an order, Teller proves the alert, `payment_verified`; one alert per order across all platforms; one open amount per merchant across platforms | Live on testnet | contract tests ×12 (incl. a real proof), [tx 198eb569](https://stellar.expert/explorer/testnet/tx/198eb5692ee81f97114be77b7190d976fb924cf0af1e8131c96badb19c6f0142) (11 s from alert to verified), e2e `platforms.spec`, `e2e:attest` |
 | Platform API: `/v1` order reads from the chain, webhooks registered with the platform's key and HMAC-signed, sponsored fees; SDK `openOrder`, `orders().isVerified`, `verifyWebhook` | Live (API on Railway) | API 8 tests (incl. SSRF guard), SDK 8 tests, e2e `platforms.spec` |
-| **Verify an alert** for traders on any platform: load the bank email, the DKIM check runs in the browser, the proof is made in the browser, and a receipt link (`/r/<id>`) is published; whoever opens it re-checks the proof against Stellar's verifier and the key registry in their own browser. The email never leaves the device | Live (testnet). TestBank and GTBank credit alerts prove in the browser (GTBank: 17.5 s on a laptop, measured with the real ₦639 alert locally; the browser GTBank path has no automated test, since that needs a real alert); Teller proves GTBank natively, verified with a real transfer | API 4 tests, SDK 1 test, e2e `verify.spec` ×3 |
+| **Verify an alert** for traders on any platform: load the bank email, the DKIM check runs in the browser, the proof is made in the browser, and a receipt link (`/r/<id>`) is published; whoever opens it re-checks the proof against Stellar's verifier and the key registry in their own browser. The email never leaves the device | Live (testnet). TestBank alerts, GTBank credit alerts and Opay transfer (debit) alerts prove in the browser (on a laptop, with real alerts, run locally: GTBank 17.5 s, Opay 20.1 s; neither has an automated proving test in the browser, since that needs a real alert); Teller proves GTBank natively, verified with a real transfer | API 4 tests, SDK 1 test, prover 6 (which bank signed it), e2e `verify.spec` ×4 |
 | Forged alert (one digit edited) is stamped FORGED and never reaches the chain | Live on testnet | e2e `testbank.spec` (T1/T3), `deal.spec` |
 | Real alert → zero-knowledge proof on the merchant's machine → `release_with_proof` → USDC to the buyer, 9–15 s on the hosted desk | Live on testnet | [tx e640bb53](https://stellar.expert/explorer/testnet/tx/e640bb53f0f8fad739a8e7b6600037e0a3eabc03cbae8e92c8dd6286dc5b35d7), e2e `deal.spec` |
 | The same proof made in your browser and accepted by `nfa_verifier` | Live on testnet | e2e `testbank.spec` (T20), [/testbank](https://no-fake-alert.vercel.app/testbank) |
@@ -128,7 +128,7 @@ The pinned verifier (Nethermind's `rs-soroban-ultrahonk` at `1b40928`) checks th
 
 **As a platform:** open **https://no-fake-alert.vercel.app/platforms**. On *Demo Platform A* (fictional) press **Open order**, then **Send a forged alert** (rejected before any proof). Get test naira for your TestBank account, then **Send ₦… from TestBank**: the order amount comes out of your balance. The merchant's Teller proves the genuine alert, the order turns *Payment proven* on-chain, and the platform gets a signed webhook. Then press **Reuse the alert on Demo Platform B**: the contract refuses it. No wallet needed. On *Demo Platform B*, pick the **NFA Cloud Desk** merchant instead: its Teller is a separate always-on service that proves that merchant's orders on any platform, the same way a real merchant's own Teller would.
 
-**As a trader on any platform:** open **https://no-fake-alert.vercel.app/verify**, press **Get a TestBank alert** (a debit alert, as the payer), then **Make the proof** (in your browser) and **Publish the receipt**. Open the link: the receipt page checks the proof against Stellar itself and shows the amount, the account it went to and the time. Turn on *Tamper* first to watch a forged alert stop at the DKIM check.
+**As a trader on any platform:** open **https://no-fake-alert.vercel.app/verify**, press **Create a demo alert (no upload needed)** (a debit alert, as the payer), then **Make the proof** (in your browser) and **Publish the receipt**. Open the link: the receipt page checks the proof against Stellar itself and shows the amount, the account it went to and the time. Turn on *Tamper* first to watch a forged alert stop at the DKIM check.
 
 **As a buyer, on the reference marketplace:**
 
@@ -200,11 +200,11 @@ match-fund and TestBank Playwright specs against the local stack all pass.
 
 ```sh
 pnpm install
-pnpm -r test                                    # 295 TypeScript tests (+4 IMAP tests against a real mail server in CI; the SDK's native-proof test needs bb on PATH)
+pnpm -r test                                    # 301 TypeScript tests (+4 IMAP tests against a real mail server in CI; the SDK's native-proof test needs bb on PATH)
 cd contracts && cargo test --workspace          # 120 contract tests, incl. real-proof tests and property tests
 cd circuits && nargo test --workspace           # 51 circuit tests
 E2E_BASE_URL=https://no-fake-alert.vercel.app pnpm --filter @nofakealert/web exec playwright test
-                                                # 33 browser tests: 32 on real testnet (passkeys included), 1 with a stubbed API
+                                                # 34 browser tests: 32 on real testnet (passkeys included), 1 with a stubbed API, 1 page-only
 ```
 
 Toolchain (pinned, see [docs/VERSIONS.md](docs/VERSIONS.md)):
@@ -314,7 +314,7 @@ Anyone can check their own bank locally with `nfa template test` ([docs/ADD_A_BA
 - the CBN indicative rate;
 - merchant onboarding: ads unlock only after one alert is proven end to end in the browser (D-027);
 - the PDF proof receipt, the installable PWA with per-deal push, and English/Pidgin UI;
-- 33 browser tests: 32 drive all of this on testnet, one uses a stubbed API.
+- 34 browser tests: 32 drive all of this on testnet, one uses a stubbed API, and one checks in the page alone that an email claiming to be from Opay is refused without Opay's signature.
 
 **Mocked or demo-only:**
 - **TestBank** is fictional. Its signing key is a public test key (D-006): anyone can sign TestBank alerts, and that's the point of a test bank. Buyer payments on the deal and Fund pages come out of a TestBank account with faucet test naira (₦200,000 per top-up, up to ₦1,000,000; D-039), but the alert generators on /testbank and /verify still sign alerts without a balance, for trying your own Teller or the prover.

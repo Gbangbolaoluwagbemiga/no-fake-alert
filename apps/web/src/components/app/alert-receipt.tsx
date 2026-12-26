@@ -11,6 +11,8 @@ import { api } from "@/lib/api";
 import { NET } from "@/lib/config";
 import { cn } from "@/lib/utils";
 
+const BANK_NAMES: Record<string, string> = { TESTBANK: "TestBank (fictional)", GTBANK: "GTBank", OPAY: "Opay" };
+
 /**
  * A trader's payment receipt. The API only hands over bytes; this page re-checks them against
  * nfa_verifier, nfa_registry and the nullifier set in the viewer's own browser, every time it
@@ -78,7 +80,7 @@ export function AlertReceipt({ id }: { id: string }) {
         <p className="mt-4 font-display text-4xl font-semibold tabular sm:text-5xl">{formatNaira(f.amountKobo)}</p>
         <p className="mt-1 text-muted-foreground">{debit ? "sent to" : "received into"} account <span className="font-mono text-foreground">****{f.accountLast4}</span></p>
         <dl className="mt-6 grid gap-3 text-sm sm:grid-cols-2">
-          <Row k="Bank" v={f.bankId} />
+          <Row k="Bank" v={BANK_NAMES[f.bankId] ?? f.bankId} />
           <Row k="Alert type" v={debit ? "Debit (the payer's alert)" : "Credit (the receiver's alert)"} />
           <Row k="Bank's timestamp" v={when.toLocaleString()} />
           {f.reference && <Row k="Reference" v={f.reference} />}
@@ -116,7 +118,7 @@ export function AlertReceipt({ id }: { id: string }) {
         <Button asChild><Link href="/verify">Prove your own alert</Link></Button>
         <Button asChild variant="outline"><Link href="/platforms">For platforms</Link></Button>
       </div>
-      <p className="mt-6 text-xs text-muted-foreground">Stellar testnet. TestBank is a fictional bank with a real DKIM key in the on-chain registry, so anyone can try the full flow. Real Nigerian banks are added only after their alerts pass the checks in the bank matrix; none has yet.</p>
+      <p className="mt-6 text-xs text-muted-foreground">Stellar testnet. TestBank is a fictional bank with a real DKIM key in the on-chain registry, so anyone can try the full flow. GTBank credit alerts and Opay transfer alerts are supported too; other banks are added once a real alert of theirs passes the checks in the bank matrix.</p>
     </Wrap>
   );
 }

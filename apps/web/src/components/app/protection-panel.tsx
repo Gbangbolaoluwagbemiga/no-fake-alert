@@ -86,7 +86,7 @@ function PayerProtection({ deal }: { deal: DealView }) {
 
 /**
  * The payer's own bank's debit alert, proven in this browser. Supported payer banks: Opay
- * (circuit `opay_db`). The merchant's name code is the salt of their name commitment, shared
+ * (circuit `NET.circuits.opayDebit`). The merchant's name code is the salt of their name commitment, shared
  * with the bank details: a payment from another bank must match both the account's last 4
  * digits and the account name (T31).
  */
@@ -103,7 +103,7 @@ function RealBankClaim({ deal }: { deal: DealView }) {
     const r = await prover.prove(eml, { to: 1n, name: BigInt(nameCode.trim()) }, "debit", "OPAY");
     const inputs: Buffer[] = [];
     for (let i = 0; i < r.publicInputs.length; i += 32) inputs.push(Buffer.from(r.publicInputs.subarray(i, i + 32)));
-    await w.submit(await writer().claim_paid({ deal_id: deal.id, circuit_id: "opay_db", proof: Buffer.from(r.proof), public_inputs: inputs }));
+    await w.submit(await writer().claim_paid({ deal_id: deal.id, circuit_id: NET.circuits.opayDebit, proof: Buffer.from(r.proof), public_inputs: inputs }));
   }, "Payment claimed with proof. The default timer is running.");
 
   return (
