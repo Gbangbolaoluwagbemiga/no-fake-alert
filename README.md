@@ -43,7 +43,7 @@ The pinned verifier (Nethermind's `rs-soroban-ultrahonk` at `1b40928`) checks th
 | **Working product (30)** | [/platforms](https://no-fake-alert.vercel.app/platforms): run the five beats yourself, with no wallet and no bank account. [/verify](https://no-fake-alert.vercel.app/verify): prove an alert in your own browser and open the receipt link. `verify-claims` re-checks every tx hash, contract and URL in these docs (it runs in CI) | **One real bank so far.** A real ₦119 GTBank transfer is verified on testnet ([`f48f8dce…4b83`](https://stellar.expert/explorer/testnet/tx/f48f8dceb49974b2ac54f1904038528e7096034f9030f343bdd76f5c430b4b83)) and a real ₦639 transfer released escrowed USDC ([`96226d8b…e26b`](https://stellar.expert/explorer/testnet/tx/96226d8b4b3de23dad9ac21b17efdd0af89169548f4a4e1f570ae245a511e26b)); Opay debit alerts are registered and a real one passes the verifier in simulation, but no live claim from one has run yet; other banks still need their alerts checked. The public demo uses TestBank so anyone can run it |
 | **Innovation (25)** | A ZK proof of a DKIM-signed bank email, verified on Soroban through Protocol 25's BN254 host functions. One nullifier set shared across platforms ("never twice"). Teller, the agent that proves alerts while the merchant sleeps and whose key can't move funds | The upstream ZK verifier is unaudited |
 | **Market fit (25)** | The first buyer is named: naira P2P platforms and OTC desks ([docs/BUSINESS.md](docs/BUSINESS.md)). About ₦219 per verified order in network fees. Integration is one API call plus a webhook ([/developers](https://no-fake-alert.vercel.app/developers)). Traders on platforms that haven't integrated use [/verify](https://no-fake-alert.vercel.app/verify) | No platform has agreed to integrate, there are no outside users yet, and the pricing is proposed |
-| **Code quality (20)** | 53 threat-model rows, all tested (six with a stated qualification) and each naming its test ([docs/THREAT_MODEL.md](docs/THREAT_MODEL.md)). CI runs fmt, clippy, the contract, circuit and TypeScript tests, `verify-claims`, and a Playwright test against the live site; the other Playwright specs run against production by hand ([PROGRESS.md](PROGRESS.md)). All six deployed contracts pass `gh attestation verify`. SDK, Rust crate and MCP server, each documented and tested | Pidgin strings await a native speaker's review |
+| **Code quality (20)** | 53 threat-model rows, all tested (five with a stated qualification) and each naming its test ([docs/THREAT_MODEL.md](docs/THREAT_MODEL.md)). CI runs fmt, clippy, the contract, circuit and TypeScript tests, `verify-claims`, and a Playwright test against the live site; the other Playwright specs run against production by hand ([PROGRESS.md](PROGRESS.md)). All six deployed contracts pass `gh attestation verify`. SDK, Rust crate and MCP server, each documented and tested | The stellar.expert verified-source badge isn't showing yet |
 
 ### Check every claim yourself
 
@@ -83,10 +83,10 @@ The pinned verifier (Nethermind's `rs-soroban-ultrahonk` at `1b40928`) checks th
 |---|---|---|
 | Payer protection: a debit proof, then default release if the merchant stalls | Live on testnet | [tx 1432158d](https://stellar.expert/explorer/testnet/tx/1432158db24b468d9be770a92fbfa89fea2c4e06f01c6c579c17e85d206f0629) (debit proof, v4), [tx 765ed298](https://stellar.expert/explorer/testnet/tx/765ed29887e2d24a3877247f9368d8210baad7d04757054a5347407c27e2a4c2) (debit proof), default release [tx 5862b02e](https://stellar.expert/explorer/testnet/tx/5862b02e3542f92cf60919daa8916aebf2c13f8653651216f7207c3db81a4e43) (v2), e2e `dispute.spec` |
 | Bonded "not received" disputes, an arbiter ruling with a session-ID check, late credit auto-resolving | Live on testnet | [tx 7b0f94ed](https://stellar.expert/explorer/testnet/tx/7b0f94edc6bdfedbb3ff0e46776683c41d5dbcab3c94e05569a15ea4ed8a3fba) (ruling), [tx ef90f893](https://stellar.expert/explorer/testnet/tx/ef90f893ac9dabee24ff5ad7121342fc504bebf01d941608d5c85dce3ff0644d) (late credit), e2e `dispute.spec` ×2 |
-| Teller: watches a folder, IMAP or the Gmail API (read-only), proves locally, pays the matching escrow deal or platform order, sends heartbeats, auto-flags | Live (hosted desk, any-platform mode on; and the cloud desk, a Teller deployed as its own Railway service that proves deals and other platforms' orders); IMAP tested against a real mail server in CI; Gmail tested against a mocked API | `apps/teller` (74 tests; the IMAP ones run against a real mail server in CI); e2e `platforms.spec`, `deal.spec` |
+| Teller: watches a folder, IMAP or the Gmail API (read-only), proves locally, pays the matching escrow deal or platform order, sends heartbeats, auto-flags | Live (hosted desk, any-platform mode on; and the cloud desk, a Teller deployed as its own Railway service that proves deals and other platforms' orders); IMAP tested against a real mail server in CI; Gmail tested against a mocked API | `apps/teller` (81 tests; the IMAP ones run against a real mail server in CI); e2e `platforms.spec`, `deal.spec` |
 | Bank key registry with a timelock and immediate revoke, governed by a 2-of-3 multisig | Live on testnet | [`nfa_registry`](https://stellar.expert/explorer/testnet/contract/CCAGVCWZSVJK7HBS7GTKBGEYH22ZTA7TPUHIDMR76KPRQGW4AVCSQZVF), [/banks](https://no-fake-alert.vercel.app/banks) |
 | Merchant onboarding: one alert proven end to end before ads unlock | Live | e2e `merchant.spec`, `onboarding.spec` |
-| `verify_naira_payment()` (Rust crate) and `@nofakealert/sdk` | Live on testnet | the match fund's [tx ee77acc0](https://stellar.expert/explorer/testnet/tx/ee77acc0dbf15bacd32e2aa5d5d406e185604e40d5d18f1c681a8066a24abe37); SDK 17 tests (incl. CCTP) |
+| `verify_naira_payment()` (Rust crate) and `@nofakealert/sdk` | Live on testnet | the match fund's [tx ee77acc0](https://stellar.expert/explorer/testnet/tx/ee77acc0dbf15bacd32e2aa5d5d406e185604e40d5d18f1c681a8066a24abe37); SDK 25 tests (incl. CCTP) |
 
 **Also built.**
 
@@ -100,7 +100,7 @@ The pinned verifier (Nethermind's `rs-soroban-ultrahonk` at `1b40928`) checks th
 | PDF proof receipt; installable PWA with per-deal push; Pidgin English | Live | e2e `receipt`, `pwa`, `i18n`. The Pidgin strings were reviewed by a native speaker (the owner, 2026-12-23) |
 | Indicative naira rate (CBN official, display only) | Live | API `rate` tests |
 | MCP server (platform orders, alert receipts, reference marketplace); `skill.md` and `llms.txt` for agents | Built and tested; the files are live | MCP 19 tests (3 live on testnet), e2e `agents.spec` |
-| Bank template kit (`nfa template test`) | Built and tested; runs locally | 8 tests, [ADD_A_BANK](docs/ADD_A_BANK.md) |
+| Bank template kit (`nfa template test`) | Built and tested; runs locally | 10 tests, [ADD_A_BANK](docs/ADD_A_BANK.md) |
 | KYC-backed name match | **Mock provider (labelled MOCK)** in the demo. Didit adapter (ID document + liveness; signed webhooks, decision re-read from Didit) built and tested; goes live when the Didit keys are set | API tests (KYC 2, Didit 10) |
 
 **Built and tested, not run live (each needs an owner item).**
@@ -189,7 +189,7 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/DECISIONS.md](docs/
 
 ```sh
 docker compose up          # web :3000, API :8787 with its own testnet desk, Postgres. No secrets needed.
-docker compose --profile teller up   # plus your own Teller (fill .env.teller from apps/teller/.env.example)
+docker compose --profile merchant up # plus your own Teller (fill .env.teller from apps/teller/.env.example)
 ```
 
 Tested from a fresh clone: build, zero-secret boot (it generates its own testnet keys), then the buy,
@@ -200,8 +200,8 @@ pnpm install
 pnpm -r test                                    # 274 TypeScript tests (+4 IMAP tests against a real mail server in CI; the SDK's native-proof test needs bb on PATH)
 cd contracts && cargo test --workspace          # 116 contract tests, incl. real-proof tests and property tests
 cd circuits && nargo test --workspace           # 46 circuit tests
-E2E_BASE_URL=https://no-fake-alert.vercel.app pnpm --filter @nofakealert/web exec playwright test --project=desktop
-                                                # 20 browser tests on real testnet (passkeys included)
+E2E_BASE_URL=https://no-fake-alert.vercel.app pnpm --filter @nofakealert/web exec playwright test
+                                                # 29 browser tests on real testnet (passkeys included)
 ```
 
 Toolchain (pinned, see [docs/VERSIONS.md](docs/VERSIONS.md)):
@@ -251,8 +251,8 @@ More in [docs/EVIDENCE.md](docs/EVIDENCE.md).
 
 ## Threat model
 
-47 attacks, each with the tests that defend it, are listed in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
-- **All 47 are tested:** removing the defence fails a named test. T13's multisig is also shown on-chain (one signature refused, two accepted).
+53 attacks, each with the tests that defend it, are listed in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
+- **All 53 are tested:** each row names its test, and five carry a stated qualification. T13's multisig is also shown on-chain (one signature refused, two accepted).
 - **T20:** proving is local and the proofs are zero-knowledge (`UltraKeccakZKFlavor`, D-028), so the chain learns only the public outputs. The upstream ZK verifier code is unaudited (below).
 
 Highlights:
@@ -311,7 +311,7 @@ Anyone can check their own bank locally with `nfa template test` ([docs/ADD_A_BA
 - the CBN indicative rate;
 - merchant onboarding: ads unlock only after one alert is proven end to end in the browser (D-027);
 - the PDF proof receipt, the installable PWA with per-deal push, and English/Pidgin UI;
-- 20 browser tests that drive all of this on testnet against the production deployment.
+- 29 browser tests that drive all of this on testnet against the production deployment.
 
 **Mocked or demo-only:**
 - **TestBank** is fictional. Its signing key is a public test key (D-006): anyone can sign TestBank alerts, and that's the point of a test bank. Buyer payments on the deal and Fund pages come out of a TestBank account with faucet test naira (₦200,000 per top-up, up to ₦1,000,000; D-039), but the alert generators on /testbank and /verify still sign alerts without a balance, for trying your own Teller or the prover.
@@ -325,6 +325,7 @@ Anyone can check their own bank locally with `nfa template test` ([docs/ADD_A_BA
 - Auto-release needs email alerts.
 - Bank templates need upkeep when banks change their emails.
 - Disputes involve a human arbiter.
+- Teller's auto-flag watches the newest 200 deals on the escrow. If 200 newer deals opened while an unpaid claim was still waiting, Teller would no longer see that claim, and the merchant would have to flag it by hand. Testnet is well below that volume; a mainnet Teller must track every unfinished deal.
 - The verifier's zero-knowledge code (`rs-soroban-ultrahonk` `develop` @ `1b40928`) is newer than its OpenZeppelin audit and is **unaudited**. Each circuit records its proof system, so a fix or a different system is a timelocked re-registration (D-028).
 - Testnet only.
 
@@ -355,7 +356,7 @@ Every package has its own README.
 | Directory | Contents |
 |---|---|
 | `contracts/` | Soroban: escrow, registry, verifier, arbitration, match fund, interface |
-| `circuits/` | Noir: TestBank credit and debit, plus the shared library |
+| `circuits/` | Noir: TestBank credit and debit, GTBank credit, Opay debit, plus the shared library |
 | `packages/` | sdk, prover, bank-templates, checkout, template-kit |
 | `apps/` | web, api, teller, testbank, mcp |
 | `scripts/` | deploy, e2e, toolchain |

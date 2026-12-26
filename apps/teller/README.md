@@ -14,7 +14,7 @@ An alert that matches both a deal and an order is held for the merchant, never g
 
 ```sh
 cp apps/teller/.env.example .env.teller   # fill in the teller key, merchant address, ad ids, alert address, salt
-pnpm --filter @nofakealert/teller start   # or: docker compose --profile teller up
+pnpm --filter @nofakealert/teller start   # or: docker compose --profile merchant up
 ```
 
 ## The money path is rule-based
