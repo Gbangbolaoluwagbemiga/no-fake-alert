@@ -98,6 +98,11 @@ describe("Groq assistant (D-044)", () => {
     expect(JSON.stringify(sent)).not.toContain("test-key");
   });
 
+  it("shows Markdown from the model as plain text", async () => {
+    const f = groq(200, { choices: [{ message: { content: "## Deal 19\nIt was **released**: **0.625 USDC**, see `/deal 19`. 2 * 3 stays." } }] });
+    expect(await groqAssistant("test-key", f).answer("deal 19?", "")).toBe("Deal 19\nIt was released: 0.625 USDC, see /deal 19. 2 * 3 stays.");
+  });
+
   it("a rate limit falls back to the safe reply, and an empty answer says so", async () => {
     const limited = groqAssistant("test-key", groq(429, { error: { message: "rate limit" } }));
     expect(await handleMessage("how far?", MERCHANT_CHAT, model(), cfg, limited)).toMatch(/couldn't answer/);

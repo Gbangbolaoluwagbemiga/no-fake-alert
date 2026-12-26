@@ -59,7 +59,7 @@ All transactions are listed in [EVIDENCE.md](EVIDENCE.md).
 
 - 120 contract tests, including one per threat-model row ([THREAT_MODEL.md](THREAT_MODEL.md)), a 2,000-case property run and a real proof through the real verifier for both the escrow and `nfa-attest`.
 - 51 circuit tests, including every forgery we could think of: an edited digit, the wrong key, appended text, duplicate headers, a shared email-service signature, a self-transfer.
-- 294 TypeScript tests, including Teller's any-platform mode, webhook signing and the SSRF guard on webhook URLs.
+- 295 TypeScript tests, including Teller's any-platform mode, webhook signing and the SSRF guard on webhook URLs.
 - 29 Playwright tests that drive the production site on testnet (all 29 passed on 2026-12-25): platforms, buy, sell, disputes, passkeys, onboarding, receipt, PWA, agents.
 
 ## What's real and what isn't
