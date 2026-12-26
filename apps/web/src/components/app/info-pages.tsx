@@ -100,13 +100,13 @@ export function BanksView() {
                   </div>
                   <span className={cn("rounded-full border px-2.5 py-1 text-xs", k.revoked ? "border-forged/40 text-forged" : "border-verified/40 text-verified")}>{k.revoked ? "revoked" : "active"}</span>
                 </div>
-                <dl className="mt-5 grid gap-2 font-mono text-xs">
+                <dl className="mt-5 grid grid-cols-1 gap-2 font-mono text-xs">
                   {[
                     ["key_hash", bytesToHex(k.key_hash)],
                     ["dkim_domain_hash", bytesToHex(k.dkim_domain_hash)],
                     ["from_domain_hash", bytesToHex(k.from_domain_hash)],
                   ].map(([a, b]) => (
-                    <div key={a} className="flex items-center gap-3"><dt className="w-36 shrink-0 text-muted-foreground">{a}</dt><dd className="min-w-0 flex-1 truncate">{shortAddress(b!, 12)}</dd><CopyButton value={b!} label={a} className="size-7" /></div>
+                    <div key={a} className="flex items-center gap-3"><dt className="w-32 shrink-0 text-muted-foreground sm:w-36">{a}</dt><dd className="min-w-0 flex-1 truncate">{shortAddress(b!, 12)}</dd><CopyButton value={b!} label={a} className="size-7" /></div>
                   ))}
                   <div className="flex gap-3"><dt className="w-36 text-muted-foreground">binding</dt><dd>{k.binding === 0 ? "ToAddress (signed To: header)" : "BodyAccount"}</dd></div>
                   <div className="flex gap-3"><dt className="w-36 text-muted-foreground">valid</dt><dd>{k.valid_from === 0n ? "from registration" : new Date(Number(k.valid_from) * 1000).toLocaleDateString()} → {k.valid_until === 0n ? "open-ended" : new Date(Number(k.valid_until) * 1000).toLocaleDateString()}</dd></div>
