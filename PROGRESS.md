@@ -13,9 +13,9 @@
 ## Phases
 | # | Phase | Status | How to verify | Tests | Gaps |
 |---|---|---|---|---|---|
-| 0 | Gate 0: bank email check | done (GTBank) | `docs/BANKS.md`; `nfa template test` on a real alert ([docs/ADD_A_BANK.md](docs/ADD_A_BANK.md)) | template kit tests | Opay and the other banks: owner to check their alerts |
+| 0 | Gate 0: bank email check | done (GTBank, Opay) | `docs/BANKS.md`; `nfa template test` on a real alert ([docs/ADD_A_BANK.md](docs/ADD_A_BANK.md)) | template kit tests | Opay passed on 2026-12-24 (debit alerts); the other banks: owner to check their alerts |
 | 1 | Repo scaffold | done | `.github/workflows/ci.yml`; `docs/VERSIONS.md` | CI: fmt, clippy, contract, circuit and TS tests; web lint and build; e2e on main | – |
-| 2 | Gate 1 spike | done | tx [`91fce226…2500`](https://stellar.expert/explorer/testnet/tx/91fce226a713ac61bda6a5ab0ba913cbf909830f0c259c43ed370a2522332500) (`docs/EVIDENCE.md`) | verifier tests incl. real proof + budget | – (real-bank proofs: Runs A and B, `docs/EVIDENCE.md`) |
+| 2 | Gate 1 spike | done | tx [`91fce226…2500`](https://stellar.expert/explorer/testnet/tx/91fce226a713ac61bda6a5ab0ba913cbf909830f0c259c43ed370a2522332500) (`docs/EVIDENCE.md`) | verifier tests incl. real proof + budget | – (real-bank proofs: Runs A to D, `docs/EVIDENCE.md`) |
 | 3 | Contracts core | done | `cd contracts && cargo test --workspace` | 120 (escrow 64, verifier 14, arbitration 13, attest 12, match fund 9, registry 8) | – (2-of-3 multisig admin live since release v4, D-029) |
 | 4 | Circuits complete | done (TestBank, GTBank credit, Opay debit) | `cd circuits && nargo test --workspace`; prover tests | 51 circuit tests + 43 prover tests (credit, debit, T27 selection, GTBank and Opay body proofs) | GTBank debit; more banks |
 | 5 | Provers + benchmarks | done | `docs/BENCHMARKS.md`; `/testbank` proves in the browser | prover 14; e2e T20 | – (peak browser memory measured, BENCHMARKS) |
@@ -28,7 +28,7 @@
 | 12 | One-command run | done | `docker compose up` from a fresh clone (D-020) | buy + fund + TestBank specs pass against the local stack | – |
 | 13 | Market evidence | not started | | | Owner-led: 3–5 Lagos merchants, real quotes only |
 | 14 | Submission | in progress | README, `docs/ARCHITECTURE.md`, `docs/EVIDENCE.md` | | `docs/DEMO.md`, `docs/SUBMISSION.md`, demo video (owner) |
-| 15 | Extended scope (§4.9, §4.10) | in progress | Done: sell direction, KYC name match (mock provider), checkout + match fund, template kit, stats, indicative rate (CBN), SECURITY.md, MAINNET.md, observability, Pidgin, PWA + push, PDF receipt, onboarding wizard (D-027) | see packages; e2e pwa, i18n, receipt, onboarding | Done since: staking tiers, EURC (contracts; desk ad waits for faucet EURC), CCTP deposits (claim path live; no live burn yet), WhatsApp, Gmail API, multisig admin, CI-built release. Left: USDT0 (no Stellar testnet deployment), Didit live, stellar.expert verified-source badge |
+| 15 | Extended scope (§4.9, §4.10) | in progress | Done: sell direction, KYC name match (mock provider), checkout + match fund, template kit, stats, indicative rate (CBN), SECURITY.md, MAINNET.md, observability, Pidgin, PWA + push, PDF receipt, onboarding wizard (D-027) | see packages; e2e pwa, i18n, receipt, onboarding | Done since: staking tiers, EURC (live on testnet), CCTP deposits (claim path live; no live burn yet), WhatsApp, Gmail API, multisig admin, CI-built release. Left: USDT0 (no Stellar testnet deployment), a completed Didit ID check (the live key is connected), stellar.expert verified-source badge |
 | 16 | Platform layer (D-030) | done (testnet; release v0.5.0, attested) | /platforms (two fictional platforms, live); `pnpm --filter @nofakealert/scripts e2e:attest`; `GET /v1/attest` | attest contract 12; API platforms 8 + origin 2 + relayer 1; SDK attest 8; Teller any-platform 5; e2e `platforms.spec` (local and production) | No real platform has integrated. `nfa_attest` is from release v0.5.0 (CI-built, attested); a macOS rebuild differs from CI in function order only (D-031) |
 
 ## Log

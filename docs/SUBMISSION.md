@@ -57,10 +57,11 @@ All transactions are listed in [EVIDENCE.md](EVIDENCE.md).
 
 ## Tested
 
-- 120 contract tests, including one per threat-model row ([THREAT_MODEL.md](THREAT_MODEL.md)), a 2,000-case property run and a real proof through the real verifier for both the escrow and `nfa-attest`.
+- 55 threat-model rows, each naming the test that covers it, seven with a stated limit ([THREAT_MODEL.md](THREAT_MODEL.md)).
+- 120 contract tests, including a 2,000-case property run and a real proof through the real verifier for both the escrow and `nfa-attest`.
 - 51 circuit tests, including every forgery we could think of: an edited digit, the wrong key, appended text, duplicate headers, a shared email-service signature, a self-transfer.
 - 295 TypeScript tests, including Teller's any-platform mode, webhook signing and the SSRF guard on webhook URLs.
-- 29 Playwright tests that drive the production site on testnet (all 29 passed on 2026-12-25): platforms, buy, sell, disputes, passkeys, onboarding, receipt, PWA, agents.
+- 33 Playwright browser tests, all passed against the production site on 2026-12-26 with escrow v0.7.0 (32 on real testnet, one with a stubbed API): platforms, buy, sell, disputes, passkeys, onboarding, receipt, PWA, agents.
 
 ## What's real and what isn't
 
@@ -68,7 +69,7 @@ All transactions are listed in [EVIDENCE.md](EVIDENCE.md).
 - **No outside users yet.** Every order, deal and proof so far came from our own demo desk, demo platforms and test scripts. /stats shows them apart.
 - **No platform has integrated.** The two on /platforms are fictional, run by our API.
 - **TestBank is fictional,** so anyone can run the flow. The site signs a TestBank alert for whatever you type: the signature check and the proof are real, the payment isn't, and TestBank receipts are labelled demo. GTBank is the first real bank: its DKIM key (RSA-1024) and its credit circuit (a body proof, since GTBank's subject carries no amount) are registered on testnet, and a real ₦119 GTBank transfer was proven from GTBank's own signed alert and verified on Stellar testnet ([`f48f8dce…4b83`](https://stellar.expert/explorer/testnet/tx/f48f8dceb49974b2ac54f1904038528e7096034f9030f343bdd76f5c430b4b83)). A second real transfer (₦639) released 0.1 USDC from an escrow deal through `release_with_proof`, by Teller with no human involved ([`96226d8b…e26b`](https://stellar.expert/explorer/testnet/tx/96226d8b4b3de23dad9ac21b17efdd0af89169548f4a4e1f570ae245a511e26b)).
-- **Opay: two real claims.** A real ₦208 Opay debit alert was proven and accepted by the escrow on testnet ([`1ee14a27…f01e`](https://stellar.expert/explorer/testnet/tx/1ee14a272cf858030bcb2f011998db8564b1a8da18889bf464f18092808bf01e)). The builder made both transfers. GTBank's credit alert for the same transfer then released the USDC ([`1e528c54…4236`](https://stellar.expert/explorer/testnet/tx/1e528c54bfc900bb09c73d504303dda590ddf1fae1fc6f7c309c7c6b5d7d4236)). A second transfer, ₦1,025, did the same on the current escrow ([`7b5997f9…656f`](https://stellar.expert/explorer/testnet/tx/7b5997f9ecabca0347a61fbb2aaf62fdd74781bebcefa60138eafb08d6ff656f), then [`a774c876…21f1`](https://stellar.expert/explorer/testnet/tx/a774c876ffb5b6329754ba7b1db44e49f50df9680219ac20d44cad27a3ce21f1)).
+- **Opay: two real claims, so four real bank transfers in all.** A real ₦208 Opay debit alert was proven and accepted by the escrow on testnet ([`1ee14a27…f01e`](https://stellar.expert/explorer/testnet/tx/1ee14a272cf858030bcb2f011998db8564b1a8da18889bf464f18092808bf01e)). The builder made both transfers. GTBank's credit alert for the same transfer then released the USDC ([`1e528c54…4236`](https://stellar.expert/explorer/testnet/tx/1e528c54bfc900bb09c73d504303dda590ddf1fae1fc6f7c309c7c6b5d7d4236)). A second transfer, ₦1,025, did the same on the current escrow ([`7b5997f9…656f`](https://stellar.expert/explorer/testnet/tx/7b5997f9ecabca0347a61fbb2aaf62fdd74781bebcefa60138eafb08d6ff656f), then [`a774c876…21f1`](https://stellar.expert/explorer/testnet/tx/a774c876ffb5b6329754ba7b1db44e49f50df9680219ac20d44cad27a3ce21f1)).
 - **KYC:** the demo offers a labelled mock. Didit's real ID check (document and liveness) is connected and opens from the deal page, but no check has been completed through it yet.
 - **The ZK verifier code is unaudited.** It's newer than the upstream audit; each circuit records its proof system, so it can be swapped through the timelock.
 - **No merchant or platform feedback yet.** We quote none.
