@@ -7,12 +7,13 @@ import { basicNodeSigner } from "@stellar/stellar-sdk/contract";
 import type { CompiledCircuit, InputMap } from "@noir-lang/noir_js";
 import { TESTBANK_CREDIT } from "@nofakealert/bank-templates";
 import { buildCreditInputs, modulusFromKey } from "@nofakealert/prover";
-import { clients, reader, resultOrThrow, formatNaira, humanError, orderIdFor, orders, openOrder, cancelOrder, verifyWebhook, webhookRegistration, type NfaNetwork, type OrderView, type WebhookEvent } from "@nofakealert/sdk";
+import { clients, reader, resultOrThrow, formatNaira, humanError, orderIdFor, orders, openOrder, submitOrderProof, cancelOrder, verifyWebhook, webhookRegistration, type NfaNetwork, type OrderView, type WebhookEvent } from "@nofakealert/sdk";
 import { nativeProver } from "@nofakealert/teller";
 import { loadOrCreateKey, signCreditAlert, tamperAmount } from "@nofakealert/testbank";
 import { CLOUD_DESK, type CloudTeller } from "./cloud-teller";
 import { DESK, type Desk, type Log } from "./desk";
 import type { AppEnv } from "./env";
+import { OWN_ORDER_SECS, ownBankCircuits, ownOrderBody, ownProofBody, type OwnBank } from "./own-orders";
 import { jsonSafe, type PlatformService } from "./platforms";
 import { limiter } from "./ratelimit";
 import type { StellarOps } from "./stellar";
@@ -28,7 +29,8 @@ import { TestbankError, type TestbankAccounts } from "./testbank-accounts";
  * Orders can name either of two merchants, both fictional TestBank desks: the demo desk, whose
  * Teller runs inside this server, or the cloud desk, whose Teller is its own service (D-040) and
  * proves any platform's orders for it, as a real merchant's would. A genuine payment is a
- * transfer from the buyer's TestBank account; a forged alert moves no money.
+ * transfer from the buyer's TestBank account; a forged alert moves no money. A visitor can also
+ * name their own real bank account as the merchant and prove its alert themselves (own-orders.ts).
  */
 export const DEMO_PLATFORMS = {
   a: { name: "Demo Platform A", note: "fictional P2P platform" },
@@ -42,7 +44,7 @@ export const cloudOrderTag = (orderId: string) => `order-${orderId}`;
 
 interface DemoOrder {
   platform: DemoPlatformId;
-  merchant: DemoMerchantId;
+  merchant: DemoMerchantId | "own";
   orderId: string;
   createdAt: number;
   /** The signed alert, kept only for the "reuse" demo; TestBank alerts are fictional test data. */
@@ -136,6 +138,8 @@ export async function startDemoPlatforms(o: { env: AppEnv; net: NfaNetwork; ops:
   }
 
   const ipLimit = limiter(30, 60 * 60_000);
+  const proofLimit = limiter(20, 60 * 60_000);
+  const circuits = ownBankCircuits(net);
   const payLimit = limiter(20, 60 * 60_000);
   const ip = (c: { req: { header(n: string): string | undefined } }) => c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
   const platformParam = (s: string): DemoPlatformId | null => (s === "a" || s === "b" ? s : null);
@@ -170,11 +174,57 @@ export async function startDemoPlatforms(o: { env: AppEnv; net: NfaNetwork; ops:
       }
     });
 
+    /** The visitor is the merchant: an order to be paid into their own bank account. */
+    app.post("/:p/own-orders", async (c) => {
+      const p = platformParam(c.req.param("p"));
+      if (!p) return c.json({ error: "unknown platform" }, 404);
+      const lim = ipLimit(ip(c));
+      if (!lim.ok) return c.json({ error: `Too many demo orders. Try again in ${lim.retryAfter}s.` }, 429);
+      const b = ownOrderBody.safeParse(await c.req.json().catch(() => ({})));
+      if (!b.success) return c.json({ error: "Choose a supported bank, a whole amount between ₦100 and ₦10,000, your alert address and your account's last 4 digits." }, 400);
+      try {
+        const orderId = await orderIdFor(`${p}-own-${Date.now()}-${randomBytes(4).toString("hex")}`);
+        const { order } = await openOrder({ net, signer: signerOf(p) }, { orderId, bankId: b.data.bank, recipientEmailHash: b.data.emailHash, recipientLast4: b.data.last4, amountKobo: BigInt(b.data.naira) * 100n, addOffset: true, expiresIn: OWN_ORDER_SECS });
+        book.set(orderId, { platform: p, merchant: "own", orderId, createdAt: Date.now(), jobIds: [], webhooks: [] });
+        return c.json({ order: json(order) });
+      } catch (e) {
+        return c.json({ error: humanError(e, "attest", net) }, 400);
+      }
+    });
+
+    /**
+     * Submits a proof made in the visitor's browser. The contract alone decides, so nothing here
+     * vouches for it. The order is read from the chain, so a server restart while a real
+     * transfer is on its way loses nothing.
+     */
+    app.post("/:p/orders/:id/proof", async (c) => {
+      const p = platformParam(c.req.param("p"));
+      const id = c.req.param("id");
+      if (!p || !/^[0-9a-f]{64}$/.test(id)) return c.json({ error: "unknown order" }, 404);
+      const lim = proofLimit(ip(c));
+      if (!lim.ok) return c.json({ error: `Too many proofs. Try again in ${lim.retryAfter}s.` }, 429);
+      const b = ownProofBody.safeParse(await c.req.json().catch(() => ({})));
+      if (!b.success) return c.json({ error: "That isn't a proof." }, 400);
+      const platform = keys[p].publicKey();
+      const order = await read.get(platform, id).catch(() => null);
+      if (!order) return c.json({ error: "unknown order" }, 404);
+      const circuitId = circuits[String(order.bank_id) as OwnBank];
+      if (!circuitId) return c.json({ error: "This order's bank isn't supported yet." }, 400);
+      try {
+        const r = await submitOrderProof({ net, signer: signerOf(p) }, { platform, orderId: id, circuitId, proof: Buffer.from(b.data.proof, "base64"), publicInputs: Buffer.from(b.data.publicInputs, "base64") });
+        log("own-bank order verified", { platform: p, bank: String(order.bank_id), tx: r.tx });
+        return c.json({ tx: r.tx });
+      } catch (e) {
+        return c.json({ error: humanError(e, "attest", net) }, 400);
+      }
+    });
+
     /** The buyer "pays" at TestBank: the desk gets a signed credit alert; its Teller does the rest. */
     app.post("/:p/orders/:id/pay", async (c) => {
       const p = platformParam(c.req.param("p"));
       const d = book.get(c.req.param("id"));
       if (!p || !d || d.platform !== p) return c.json({ error: "unknown demo order" }, 404);
+      if (d.merchant === "own") return c.json({ error: "Pay this order from your own bank." }, 409);
       const b = z.object({ tamper: z.boolean().default(false), token: z.string().regex(/^[0-9a-f]{48}$/).optional() }).safeParse(await c.req.json().catch(() => ({})));
       if (!b.success) return c.json({ error: "Open a TestBank account first." }, 400);
       const lim = payLimit(ip(c));
@@ -216,6 +266,11 @@ export async function startDemoPlatforms(o: { env: AppEnv; net: NfaNetwork; ops:
     app.get("/:p/orders/:id", async (c) => {
       const p = platformParam(c.req.param("p"));
       const d = book.get(c.req.param("id"));
+      if (p && !d && /^[0-9a-f]{64}$/.test(c.req.param("id"))) {
+        // Opened before a restart: the chain still has the order, only the demo's extras are gone.
+        const order = await read.get(keys[p].publicKey(), c.req.param("id")).catch(() => null);
+        if (order) return c.json({ order: json(order), verification: null, teller: [], webhooks: [], released: null, reuse: null, deliveries: [] });
+      }
       if (!p || !d || d.platform !== p) return c.json({ error: "unknown demo order" }, 404);
       const order = await read.get(keys[p].publicKey(), d.orderId);
       const verification = order.status === 1 ? await read.verification(keys[p].publicKey(), d.orderId).catch(() => null) : null;

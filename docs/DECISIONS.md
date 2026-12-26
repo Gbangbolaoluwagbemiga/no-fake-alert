@@ -338,3 +338,12 @@ Every non-obvious choice, with the date, the options considered and why. Newest 
 - **Maximums:** default windows 7 days, escalation 14 days, pay window and grace 24 hours, `min_bond` no more than `max_deal`.
 - **Offset:** the payer pays the unique offset, and on a 1 USDC deal ₦1–₦999 could be over half the price. It is now up to 2% of the deal, never a range under ₦99 (too few free amounts) or over ₦999. `nfa-attest` keeps ₦1–₦999: it isn't redeployed.
 - **Release:** the escrow has no upgrade function, so this is a new escrow and arbitration (v0.7.0), like D-042. The verifier, registry, bank keys and circuits stay. Ads, deals and reputation on v0.6.0 stay there.
+
+## D-047 Real bank accounts on /platforms: the visitor is the merchant (2026-12-26)
+
+- **Need:** the platform demo only worked with TestBank. The owner asked for real money there too, for every bank.
+- **Options:** (a) list the owner's GTBank account as a public merchant; (b) let each visitor be the merchant for their own account.
+- **Choice:** (b). With (a), strangers would see a real name and account number and send money someone would have to refund. With (b), naira only moves between the visitor's own accounts, and NFA holds nothing.
+- **Privacy:** the browser hashes the alert address with a random salt, proves the alert itself and sends only the hash, the last 4 digits and the proof. The bank, last 4 digits and amount are public on-chain, and the page says so.
+- **Banks:** only banks with a registered credit circuit can open an order (GTBank; TestBank for the demo). The others open the alert check. Listing them as working would ask people to send money for an order that can't be proven.
+- **Limits:** ₦100 to ₦10,000 plus the unique ₦1–₦999, open for 2 hours. A server restart loses nothing, because the order is read from the chain.

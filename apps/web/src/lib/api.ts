@@ -64,7 +64,7 @@ export interface DemoPlatforms {
 export type DemoMerchant = "desk" | "cloud";
 
 export interface DemoOrderState {
-  merchant?: DemoMerchant;
+  merchant?: DemoMerchant | "own";
   order: AttestOrder;
   verification: { circuit_id: string; nullifier: string; alert_time: string; verified_at: string } | null;
   teller: Array<TellerJob & { tampered: boolean }>;
@@ -171,6 +171,9 @@ export const api = {
   /** A genuine payment needs the buyer's TestBank token and comes out of its balance; a forged alert costs nothing. */
   demoPay: (p: "a" | "b", id: string, tamper = false, token?: string) =>
     call<{ jobId: string; balanceKobo?: string }>(`/demo/platforms/${p}/orders/${id}/pay`, { method: "POST", body: JSON.stringify({ tamper, ...(token ? { token } : {}) }) }),
+  /** An order paid into the visitor's own bank account. Only a salted hash of their address is sent. */
+  ownOrder: (p: "a" | "b", b: { bank: string; naira: number; emailHash: string; last4: number }) => call<{ order: AttestOrder }>(`/demo/platforms/${p}/own-orders`, { signal: SLOW(), method: "POST", body: JSON.stringify(b) }),
+  ownProof: (p: "a" | "b", id: string, b: { proof: string; publicInputs: string }) => call<{ tx: string }>(`/demo/platforms/${p}/orders/${id}/proof`, { signal: SLOW(), method: "POST", body: JSON.stringify(b) }),
   demoOrder: (p: "a" | "b", id: string) => call<DemoOrderState>(`/demo/platforms/${p}/orders/${id}`),
   demoReuse: (p: "a" | "b", id: string) => call<{ reuse: NonNullable<DemoOrderState["reuse"]> }>(`/demo/platforms/${p}/orders/${id}/reuse`, { signal: SLOW(), method: "POST" }),
   publishReceipt: (b: { circuit: string; proof: string; publicInputs: string }) =>

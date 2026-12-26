@@ -21,6 +21,14 @@ template plus circuit exist for it. Nothing here is assumed from a bank's reputa
 email in the browser and gives a report with no personal details to share. It proves no payment: that
 needs the bank's own template, circuit and registered key.
 
+Which bank looks easiest to add next, from public sources:
+[docs/research/2026-12-26-bank-email-alerts.md](research/2026-12-26-bank-email-alerts.md).
+
+**Opay's key is its email provider's.** `nc2048` is Netcore's key, and at least four other domains
+publish the same one (`kuda.com` and `sterling.ng` among them). Another bank's email still can't pass as
+Opay's, because the signed `d=` and the From domain are pinned too. But Opay proofs trust Netcore, as
+well as Opay, to sign as `opay-nigeria.com` only for Opay.
+
 What a bank needs (from the Gate 0 checklist): a `DKIM-Signature` whose `d=` is the bank's own
 domain (never a shared provider such as amazonses.com, T27), `h=` covering from, subject, date
 and to, no `l=` tag, and either the signed `To:` address or the account digits in the signed

@@ -9,6 +9,7 @@ import { contractUrl, formatNaira, shortAddress, txUrl } from "@nofakealert/sdk"
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { OwnBankOrder } from "@/components/app/own-bank-order";
 import { TestbankAccount } from "@/components/app/testbank-account";
 import { useTestbankAccount, type TestbankAccountHandle } from "@/hooks/use-testbank-account";
 import { api, type AttestOrder, type DemoMerchant, type DemoOrderState, type DemoPlatforms } from "@/lib/api";
@@ -50,7 +51,7 @@ export function PlatformsView() {
           Keep your users, your order book and your escrow. Ask No Fake Alert one question: <em>did this order&apos;s naira really arrive?</em> The answer is a zero-knowledge proof of the bank&apos;s own DKIM-signed alert, checked on Stellar. Screenshots, spoofed SMS and support tickets can&apos;t produce one.
         </p>
         <p className="mt-3 max-w-3xl text-sm text-muted-foreground">
-          Designed for platforms to integrate. No platform has integrated yet: the two below are <strong>fictional</strong>, run by this demo on Stellar testnet with TestBank, our fictional bank.
+          Designed for platforms to integrate. No platform has integrated yet: the two below are <strong>fictional</strong>, run by this demo on Stellar testnet. They use TestBank, our fictional bank, or your own bank account.
         </p>
 
         <div className="mt-10 grid gap-3 sm:grid-cols-4">
@@ -70,7 +71,7 @@ export function PlatformsView() {
 
         <h2 className="mt-14 font-display text-3xl font-semibold">Try it: two platforms, one merchant</h2>
         <p className="mt-2 max-w-3xl text-muted-foreground">
-          Both fictional platforms list the same merchants. Each merchant runs Teller in any-platform mode: one Teller proves that merchant&apos;s payments on every platform, so neither platform runs anything to check naira. Pick a merchant, open an order, send a forged alert, then pay from your TestBank account and watch the platform&apos;s webhook arrive. Then try to reuse that alert on the other platform.
+          Both fictional platforms list the same merchants. Each merchant runs Teller in any-platform mode: one Teller proves that merchant&apos;s payments on every platform, so neither platform runs anything to check naira. Pick a merchant, open an order, send a forged alert, then pay from your TestBank account and watch the platform&apos;s webhook arrive. Then try to reuse that alert on the other platform. Have a real bank account? <a className="text-verified underline-offset-4 hover:underline" href="#own-bank">Use your own instead</a>.
         </p>
         {info.isError && <p className="mt-6 rounded-3xl border border-dashed p-8 text-muted-foreground">The platform demo isn&apos;t reachable right now: {(info.error as Error).message}</p>}
         {info.isLoading && <Skeleton className="mt-6 h-80 rounded-3xl" />}
@@ -91,6 +92,7 @@ export function PlatformsView() {
               ))}
             </div>
             {first && <ReusePanel first={first} otherName={info.data.platforms[first.p === "a" ? "b" : "a"].name} />}
+            <OwnBankOrder platform={info.data.platforms.a.name} />
           </>
         )}
 

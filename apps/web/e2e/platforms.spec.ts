@@ -82,3 +82,33 @@ test("platforms: a merchant's cloud Teller proves another platform's order", asy
   await expect(card.getByText(/On-chain: order Verified/)).toBeVisible();
   await expect(card.getByText(/received a signed/)).toBeVisible({ timeout: 90_000 });
 });
+
+/** The visitor is the merchant: the same path a real GTBank account takes, run here with TestBank. */
+test("platforms: an order to the visitor's own account is proven in their browser", async ({ page }) => {
+  const mine = "own-bank-e2e@example.com";
+  await page.goto("/platforms");
+  const own = page.getByTestId("own-bank");
+  await own.getByRole("radio", { name: "Kuda" }).click();
+  await expect(own.getByTestId("own-bank-unsupported")).toContainText("can't pay an order yet");
+  await expect(own.getByRole("button", { name: "Open an order to my account" })).toHaveCount(0);
+
+  await own.getByRole("radio", { name: "TestBank (demo)" }).click();
+  await own.getByLabel("Email your bank sends alerts to").fill(mine);
+  await own.getByLabel("Your account, last 4 digits").fill("4321");
+  const opened = page.waitForRequest((r) => r.url().endsWith("/own-orders"));
+  await own.getByRole("button", { name: "Open an order to my account" }).click();
+  expect((await opened).postData()).not.toContain(mine);
+  await expect(own.getByTestId("own-bank-amount")).toContainText(/₦(1\d\d|[2-9]\d\d|1,0\d\d)\.00/, { timeout: 60_000 });
+
+  // The tab can be closed while a real transfer is on its way.
+  await page.reload();
+  await expect(own.getByTestId("own-bank-amount")).toBeVisible();
+  await own.getByLabel("Email you entered").fill(mine);
+  const proof = page.waitForRequest((r) => r.url().endsWith("/proof"), { timeout: 180_000 });
+  await own.getByRole("button", { name: /Create TestBank's alert and prove it/ }).click();
+  const sent = (await proof).postData() ?? "";
+  expect(sent).not.toContain(mine);
+  expect(sent).not.toContain("DKIM-Signature");
+  await expect(own.getByTestId("own-bank-paid")).toContainText("Demo payment proven on Stellar", { timeout: 90_000 });
+  await expect(own.getByRole("link", { name: "See the transaction" })).toBeVisible();
+});
