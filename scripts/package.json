@@ -25,6 +25,7 @@
     "layout-fixture": "tsx layout-fixture.ts",
     "real-order": "tsx real-order.ts",
     "real-deal": "tsx real-deal.ts",
-    "real-claim": "tsx real-claim.ts"
+    "real-claim": "tsx real-claim.ts",
+    "late-alert": "tsx late-alert.ts"
   }
 }

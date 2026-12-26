@@ -31,7 +31,7 @@ A trader proves one alert in the browser at `/verify` and shares `/r/<id>`. The 
 ## The reference marketplace loop
 
 1. A merchant posts an ad with USDC locked in `nfa_escrow`.
-2. A buyer opens a deal. The contract chooses a unique naira amount (base plus ₦1–₦999) and a reference.
+2. A buyer opens a deal. The contract chooses a unique naira amount (base plus a small random offset: up to 2%, at most ₦999) and a reference.
 3. The buyer pays that exact amount by bank transfer. The bank emails the merchant a DKIM-signed credit alert.
 4. The proof is made **where the email sits** (the merchant's Teller, or a browser). `release_with_proof` checks it through `nfa_verifier` and `nfa_registry`, and the USDC goes to the buyer.
 

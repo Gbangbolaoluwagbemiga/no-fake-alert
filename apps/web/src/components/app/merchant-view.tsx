@@ -7,7 +7,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeftRight, Bot, Coins, Cpu, FileUp, Layers, Loader2, Pause, Play, Plus, ShieldCheck, Store, Terminal, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { Buffer } from "buffer";
-import { CCTP_TESTNET, assetSymbol, cctpHookData, decodeReference, forwarderBytes32, formatAsset, formatNaira, nairaFor, parseAsset, shortAddress, type DealView } from "@nofakealert/sdk";
+import { CCTP_TESTNET, assetSymbol, cctpHookData, decodeReference, forwarderBytes32, formatAsset, formatNaira, maxUniqueOffset, nairaFor, parseAsset, shortAddress, type DealView } from "@nofakealert/sdk";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -302,7 +302,12 @@ function CreateAd({ address, profile, balance, busy, run, submit }: { address: s
         <Button size="lg" className="mt-1 gap-2" disabled={!ready || !!busy} onClick={create}>
           {busy === "Create ad" ? <Loader2 className="animate-spin" /> : <ShieldCheck />} Create ad and lock {asset}
         </Button>
-        {f.rate && f.min && <p className="text-xs text-muted-foreground">A {f.min} {asset} trade asks the buyer for about {(() => { try { return formatNaira(nairaFor(parseAsset(f.min), BigInt(Math.round(Number(f.rate) * 100)))); } catch { return "–"; } })()} plus a unique ₦1–₦999.</p>}
+        {f.rate && f.min && <p className="text-xs text-muted-foreground">A {f.min} {asset} trade asks the buyer for about {(() => {
+          try {
+            const kobo = nairaFor(parseAsset(f.min), BigInt(Math.round(Number(f.rate) * 100)));
+            return `${formatNaira(kobo)} plus a unique ₦1–₦${maxUniqueOffset(kobo) / 100n}`;
+          } catch { return "–"; }
+        })()}.</p>}
       </div>
     </section>
   );

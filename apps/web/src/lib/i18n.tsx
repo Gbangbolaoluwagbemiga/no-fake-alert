@@ -51,7 +51,7 @@ const en = {
   "buy.title": "Buy USDC",
   "buy.youGet": "You get",
   "buy.youPay": "You pay about",
-  "buy.unique": "The contract adds a unique ₦1–₦999 so your payment can be matched exactly. You'll see the final amount next.",
+  "buy.unique": "The contract adds a small unique amount so your payment can be matched exactly. You'll see the final amount next.",
   "buy.lock": "Lock USDC and open deal",
   "buy.signin": "Sign in with a passkey to open a deal. No seed phrase, no XLM.",
   "sell.title": "Sell USDC",
@@ -97,7 +97,7 @@ const pcm: Partial<Record<Key, string>> = {
 
   "buy.youGet": "You go get",
   "buy.youPay": "You go pay like",
-  "buy.unique": "Di contract go add small ₦1–₦999 so dem fit match your payment exactly. You go see di final amount for next page.",
+  "buy.unique": "Di contract go add small extra naira so dem fit match your payment exactly. You go see di final amount for next page.",
   "buy.lock": "Lock USDC, open deal",
   "buy.signin": "Sign in with passkey to open deal. No seed phrase, no XLM.",
   "sell.youLock": "You dey lock",

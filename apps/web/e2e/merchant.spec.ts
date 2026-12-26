@@ -82,8 +82,10 @@ test("passkey merchant: faucet, create an ad, and release a buyer's deal by prov
     body: JSON.stringify({ to: INBOX, amountKobo: deal.naira_kobo.toString(), last4: "7788", senderName: "TEST BUYER", narration: decodeReference(deal.reference) }),
   })).json() as { eml: string };
   await page.reload();
-  await expect(page.getByText(`#${deal.id}`)).toBeVisible({ timeout: 60_000 });
-  await page.locator(`text=#${deal.id}`).locator("xpath=ancestor::div[contains(@class,'rounded-2xl')][1]").locator("input[type=file]")
+  // The deal's link, not any "#5": an ad can have the same number.
+  const link = page.getByRole("link", { name: `#${deal.id}`, exact: true });
+  await expect(link).toBeVisible({ timeout: 60_000 });
+  await link.locator("xpath=ancestor::div[contains(@class,'rounded-2xl')][1]").locator("input[type=file]")
     .setInputFiles({ name: "alert.eml", mimeType: "message/rfc822", buffer: Buffer.from(r.eml) });
   await expect(page.getByText("Proof verified on Stellar. USDC released to the buyer.")).toBeVisible({ timeout: 240_000 });
   expect((await reader().deal(deal.id)).state).toBe(3);
