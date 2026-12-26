@@ -146,6 +146,9 @@ pub struct Config {
     pub auto_flag_after: u64,
     /// How long a payer has to pay after taking an ad.
     pub pay_window: u64,
+    /// After `pay_by`, how long a late bank alert can still settle the deal before anyone may
+    /// refund it (T54).
+    pub refund_grace: u64,
     /// Liveness escalation delay (24h).
     pub escalate_after: u64,
     /// Bond = max(min_bond, amount * bond_bps / 10_000).
@@ -183,6 +186,19 @@ pub struct Ad {
     pub active: bool,
 }
 
+/// The timing rules a deal was opened under. Copied from the config when the deal opens, so a
+/// later config change can't move the goalposts for people already in a trade (T13).
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DealTerms {
+    /// Default window for this deal's protection mode.
+    pub default_window: u64,
+    pub auto_flag_after: u64,
+    pub escalate_after: u64,
+    /// Ledger time after which an unproven deal may be refunded: `pay_by` plus the grace.
+    pub refund_after: u64,
+}
+
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Deal {
@@ -206,6 +222,7 @@ pub struct Deal {
     pub payer_bond_required: bool,
     pub created_at: u64,
     pub pay_by: u64,
+    pub terms: DealTerms,
     pub state: DealState,
     pub paid_claimed_at: u64,
     pub settled_at: u64,

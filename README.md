@@ -43,7 +43,7 @@ The pinned verifier (Nethermind's `rs-soroban-ultrahonk` at `1b40928`) checks th
 | **Working product (30)** | [/platforms](https://no-fake-alert.vercel.app/platforms): run the five beats yourself, with no wallet and no bank account. [/verify](https://no-fake-alert.vercel.app/verify): prove an alert in your own browser and open the receipt link. `verify-claims` re-checks every tx hash, contract and URL in these docs (it runs in CI) | **Two real banks so far (GTBank credit, Opay debit).** A real ₦119 GTBank transfer is verified on testnet ([`f48f8dce…4b83`](https://stellar.expert/explorer/testnet/tx/f48f8dceb49974b2ac54f1904038528e7096034f9030f343bdd76f5c430b4b83)) and a real ₦639 transfer released escrowed USDC ([`96226d8b…e26b`](https://stellar.expert/explorer/testnet/tx/96226d8b4b3de23dad9ac21b17efdd0af89169548f4a4e1f570ae245a511e26b)); Opay debit alerts are registered and a real one passes the verifier in simulation, but no live claim from one has run yet; other banks still need their alerts checked. The public demo uses TestBank so anyone can run it |
 | **Innovation (25)** | A ZK proof of a DKIM-signed bank email, verified on Soroban through Protocol 25's BN254 host functions. One nullifier set shared across platforms ("never twice"). Teller, the agent that proves alerts while the merchant sleeps and whose key can't move funds | The upstream ZK verifier is unaudited |
 | **Market fit (25)** | The first buyer is named: naira P2P platforms and OTC desks ([docs/BUSINESS.md](docs/BUSINESS.md)). About ₦219 per verified order in network fees. Integration is one API call plus a webhook ([/developers](https://no-fake-alert.vercel.app/developers)). Traders on platforms that haven't integrated use [/verify](https://no-fake-alert.vercel.app/verify) | No platform has agreed to integrate, there are no outside users yet, and the pricing is proposed |
-| **Code quality (20)** | 54 threat-model rows: 53 tested (five with a stated qualification) and one known limit (T54) and each naming its test ([docs/THREAT_MODEL.md](docs/THREAT_MODEL.md)). CI runs fmt, clippy, the contract, circuit and TypeScript tests, `verify-claims`, and a Playwright test against the live site; the other Playwright specs run against production by hand ([PROGRESS.md](PROGRESS.md)). All six deployed contracts pass `gh attestation verify`. SDK, Rust crate and MCP server, each documented and tested | The stellar.expert verified-source badge isn't showing yet |
+| **Code quality (20)** | 54 threat-model rows, all tested (six with a stated qualification) and each naming its test ([docs/THREAT_MODEL.md](docs/THREAT_MODEL.md)). CI runs fmt, clippy, the contract, circuit and TypeScript tests, `verify-claims`, and a Playwright test against the live site; the other Playwright specs run against production by hand ([PROGRESS.md](PROGRESS.md)). All six deployed contracts pass `gh attestation verify`. SDK, Rust crate and MCP server, each documented and tested | The stellar.expert verified-source badge isn't showing yet |
 
 ### Check every claim yourself
 
@@ -179,7 +179,7 @@ bank alert (DKIM-signed email)
 The contract only knows a **locker** and a **payer**, so buying and selling USDC run on the same engine.
 Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/DECISIONS.md](docs/DECISIONS.md).
 
-**Unique amounts.** The contract adds a random ₦1–₦999 to each deal and allows one open deal per (merchant, amount). A payment is therefore matched even when the bank truncates the narration. The reference is only a secondary check.
+**Unique amounts.** The contract adds a small random amount to each deal (up to 2%, at most ₦999, and never a range under ₦99) and allows one open deal per (merchant, amount). A payment is therefore matched even when the bank truncates the narration. The reference is only a secondary check.
 
 **Recipient binding.** Every proof shows who was paid. The signed `To:` must hash, with a salt only the recipient knows, to the deal's recipient (T30). A debit must show the recipient's account digits (T31).
 
@@ -251,8 +251,8 @@ More in [docs/EVIDENCE.md](docs/EVIDENCE.md).
 
 ## Threat model
 
-54 attacks, 53 of them with the tests that defend them, are listed in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
-- **53 are tested, one is a known limit** (T54: an alert that arrives after the pay window): each row names its test, and five carry a stated qualification. T13's multisig is also shown on-chain (one signature refused, two accepted).
+54 attacks, each with the tests that defend it, are listed in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
+- **All 54 are tested:** each row names its test, and six carry a stated qualification. T13's multisig is also shown on-chain (one signature refused, two accepted).
 - **T20:** proving is local and the proofs are zero-knowledge (`UltraKeccakZKFlavor`, D-028), so the chain learns only the public outputs. The upstream ZK verifier code is unaudited (below).
 
 Highlights:
@@ -325,9 +325,8 @@ Anyone can check their own bank locally with `nfa template test` ([docs/ADD_A_BA
 - Auto-release needs email alerts.
 - Bank templates need upkeep when banks change their emails.
 - Disputes involve a human arbiter.
-- **Late alerts (T54).** A deal has a 1-hour pay window. If no proof arrives in time, anyone can refund it to the merchant, and a buyer whose bank alert comes later can't recover the USDC on-chain. A payer with a supported debit alert (Opay) can prevent this by claiming first; others should pay early. The fix, a grace period, needs a new escrow release.
-- **The unique ₦1–₦999 is paid by the buyer** and goes to whoever receives the naira. It's shown before the deal opens. It is at most 2% on a ₦50,000 deal, but can be over half the price of a 1 USDC deal, so very small deals are poor value.
-- The escrow's time windows have minimums but no maximum, so its 2-of-3 admin could stall unproven claims (it can't redirect funds; [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md)).
+- **Late alerts (T54).** A deal has a 1-hour pay window plus a 1-hour grace in which a late bank alert still settles it. An alert later than that comes too late: the deal may already be refunded to the seller. A payer with a supported debit alert (Opay) can claim in time and stop the refund.
+- **The unique amount is paid by the buyer** and goes to whoever receives the naira. Its range is shown before the deal opens: up to 2% of the deal, or up to ₦99 on deals under ₦4,950 (about 6% of a 1 USDC deal).
 - Teller's auto-flag watches the newest 200 deals on the escrow. If 200 newer deals opened while an unpaid claim was still waiting, Teller would no longer see that claim, and the merchant would have to flag it by hand. Testnet is well below that volume; a mainnet Teller must track every unfinished deal.
 - The verifier's zero-knowledge code (`rs-soroban-ultrahonk` `develop` @ `1b40928`) is newer than its OpenZeppelin audit and is **unaudited**. Each circuit records its proof system, so a fix or a different system is a timelocked re-registration (D-028).
 - Testnet only.

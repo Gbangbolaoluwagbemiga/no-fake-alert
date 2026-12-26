@@ -58,7 +58,7 @@ fi
 # Staking tiers (bond reserve -> per-deal cap, 7-decimal units): Starter 0 -> 25, Verified 20 -> 100, Pro 100 -> 1,000.
 ESCROW_CONFIG=$(jq -nc --arg admin "$ADMIN" --arg reg "$REGISTRY" --arg ver "$VERIFIER" --arg usdc "$USDC" --arg eurc "$EURC" '{
   admin: $admin, registry: $reg, verifier: $ver, arbitration: null, assets: [$usdc, $eurc],
-  window_teller: 600, window_classic: 900, auto_flag_after: 180, pay_window: 3600,
+  window_teller: 600, window_classic: 900, auto_flag_after: 180, pay_window: 3600, refund_grace: 3600,
   escalate_after: 1800, min_bond: "20000000", bond_bps: 500, arbiter_fee_bps: 1000,
   max_deal: "10000000000",
   tiers: [{min_reserve: "0", max_deal: "250000000"}, {min_reserve: "200000000", max_deal: "1000000000"},

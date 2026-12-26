@@ -31,6 +31,9 @@ const TTL_THRESHOLD: u32 = 30 * DAY_LEDGERS;
 const TTL_EXTEND: u32 = 120 * DAY_LEDGERS;
 /// Unique-amount offsets are whole naira in [1, 999]; give up after this many collisions (T36).
 const AMOUNT_ATTEMPTS: u32 = 16;
+const DAY: u64 = 24 * 60 * 60;
+/// Longest default window an admin can set.
+const MAX_WINDOW: u64 = 7 * DAY;
 /// Reference alphabet without look-alikes (no I, L, O, U, 0, 1), so it survives being retyped.
 const REF_ALPHABET: &[u8; 30] = b"ABCDEFGHJKMNPQRSTVWXYZ23456789";
 
@@ -222,27 +225,36 @@ fn last_seen(env: &Env, merchant: &Address) -> u64 {
 /// - Teller mode: the window W has passed AND Teller provably ran after the moment it
 ///   should have auto-flagged (so a silent Teller means "not received" wasn't real).
 /// - Classic mode: the longer window has passed (the locker was notified and could flag).
-fn default_ok(env: &Env, cfg: &Config, deal: &Deal) -> bool {
-    let t = now(env);
+fn default_ok(env: &Env, deal: &Deal) -> bool {
+    let window_over = now(env) >= deal.paid_claimed_at + deal.terms.default_window;
     match deal.protection_mode {
         ProtectionMode::Teller => {
-            t >= deal.paid_claimed_at + cfg.window_teller
-                && last_seen(env, &deal.merchant) >= deal.paid_claimed_at + cfg.auto_flag_after
+            window_over
+                && last_seen(env, &deal.merchant)
+                    >= deal.paid_claimed_at + deal.terms.auto_flag_after
         }
-        ProtectionMode::Classic => t >= deal.paid_claimed_at + cfg.window_classic,
+        ProtectionMode::Classic => window_over,
     }
 }
 
-/// Lower bounds keep every party's reaction time meaningful; upper bounds keep bonds and
-/// fees from swallowing a deal. Testnet uses the minimum windows (D-020).
+/// Lower bounds keep every party's reaction time meaningful. Upper bounds keep a deal from
+/// being stalled for longer than people can plan for, and bonds and fees from swallowing it.
+/// Testnet uses short windows (D-020).
 fn check_config(c: &Config) -> Result<(), Error> {
     let ok = c.window_teller >= 600
         && c.window_classic >= 600
         && c.auto_flag_after >= 60
         && c.auto_flag_after < c.window_teller
+        && c.window_teller <= MAX_WINDOW
+        && c.window_classic <= MAX_WINDOW
         && c.pay_window >= 300
+        && c.pay_window <= DAY
+        && c.refund_grace >= 600
+        && c.refund_grace <= DAY
         && c.escalate_after >= c.window_teller
+        && c.escalate_after <= 2 * MAX_WINDOW
         && c.min_bond >= 0
+        && c.min_bond <= c.max_deal
         && c.bond_bps <= 5_000
         && c.arbiter_fee_bps <= 5_000
         && c.max_deal > 0
@@ -325,12 +337,15 @@ fn seed_for_deal(env: &Env, deal_id: u64, ad_id: u32, taker: &Address) {
     env.prng().seed(seed.into());
 }
 
-/// Picks a whole-naira amount no other open deal to the same recipient uses (T26, T36).
+/// Picks a whole-naira amount no other open deal to the same recipient uses (T26, T36). The
+/// payer pays the offset, so it scales with the deal: up to 2% of the base, but never a range
+/// under ₦99 (too few free amounts) or over ₦999.
 fn unique_amount(env: &Env, owner: &Address, base_kobo: i128) -> Result<u64, Error> {
-    let base_naira = base_kobo / 100;
+    let base_naira = (base_kobo / 100) as u64;
+    let max_offset = (base_naira / 50).clamp(99, 999);
     for _ in 0..AMOUNT_ATTEMPTS {
-        let offset: u64 = env.prng().gen_range(1..=999);
-        let kobo = ((base_naira as u64) + offset) * 100;
+        let offset: u64 = env.prng().gen_range(1..=max_offset);
+        let kobo = (base_naira + offset) * 100;
         if !env
             .storage()
             .persistent()
@@ -739,6 +754,15 @@ impl NfaEscrow {
             payer_bond_required: false,
             created_at,
             pay_by: created_at + cfg.pay_window,
+            terms: DealTerms {
+                default_window: match mode {
+                    ProtectionMode::Teller => cfg.window_teller,
+                    ProtectionMode::Classic => cfg.window_classic,
+                },
+                auto_flag_after: cfg.auto_flag_after,
+                escalate_after: cfg.escalate_after,
+                refund_after: created_at + cfg.pay_window + cfg.refund_grace,
+            },
             state: DealState::Funded,
             paid_claimed_at: 0,
             settled_at: 0,
@@ -919,12 +943,11 @@ impl NfaEscrow {
 
     /// Pays the payer after an unanswered debit claim. Succeeds only if `default_ok` (T14).
     pub fn finalize_default(env: Env, deal_id: u64) -> Result<(), Error> {
-        let cfg = config(&env)?;
         let mut deal = load_deal(&env, deal_id)?;
         if deal.state != DealState::PaidClaimed {
             return Err(Error::WrongState);
         }
-        if !default_ok(&env, &cfg, &deal) {
+        if !default_ok(&env, &deal) {
             return Err(Error::DefaultWindowOpen);
         }
         pay_payer(&env, deal_id, &mut deal, ReleaseVia::Default, None, None)
@@ -938,10 +961,10 @@ impl NfaEscrow {
         if deal.state != DealState::PaidClaimed {
             return Err(Error::WrongState);
         }
-        if now(&env) < deal.paid_claimed_at + cfg.escalate_after {
+        if now(&env) < deal.paid_claimed_at + deal.terms.escalate_after {
             return Err(Error::EscalationTooEarly);
         }
-        if default_ok(&env, &cfg, &deal) {
+        if default_ok(&env, &deal) {
             return Err(Error::DefaultAlreadyAvailable);
         }
         let arb = arbitration(&cfg)?;
@@ -976,7 +999,7 @@ impl NfaEscrow {
         if deal.state != DealState::PaidClaimed {
             return Err(Error::WrongState);
         }
-        if default_ok(&env, &cfg, &deal) {
+        if default_ok(&env, &deal) {
             return Err(Error::DefaultAlreadyAvailable);
         }
         let mut ad = load_ad(&env, deal.ad_id)?;
@@ -1047,13 +1070,15 @@ impl NfaEscrow {
         Ok(())
     }
 
-    /// Returns the asset to the locker after `pay_by` if nobody proved anything.
+    /// Returns the asset to the locker if nobody proved anything by `pay_by` plus the grace.
+    /// The grace is for bank alerts that arrive late: until it ends, a credit proof still
+    /// releases and a debit proof still claims, so a payer who paid on time isn't cut off (T54).
     pub fn refund_expired(env: Env, deal_id: u64) -> Result<(), Error> {
         let mut deal = load_deal(&env, deal_id)?;
         if deal.state != DealState::Funded {
             return Err(Error::WrongState);
         }
-        if now(&env) <= deal.pay_by {
+        if now(&env) <= deal.terms.refund_after {
             return Err(Error::NotExpired);
         }
         close(&env, deal_id, &mut deal, DealState::Refunded)?;
@@ -1177,9 +1202,8 @@ impl NfaEscrow {
 
     /// True when `finalize_default` would succeed now.
     pub fn can_finalize_default(env: Env, deal_id: u64) -> Result<bool, Error> {
-        let cfg = config(&env)?;
         let deal = load_deal(&env, deal_id)?;
-        Ok(deal.state == DealState::PaidClaimed && default_ok(&env, &cfg, &deal))
+        Ok(deal.state == DealState::PaidClaimed && default_ok(&env, &deal))
     }
 }
 

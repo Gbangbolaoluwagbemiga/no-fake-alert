@@ -101,7 +101,7 @@ Every non-obvious choice, with the date, the options considered and why. Newest 
 
 ## D-024 The escrow's admin can no longer swap the contracts that decide payouts (2026-12-16)
 - **Found while writing docs/MAINNET.md:** `set_config` let the escrow admin replace the verifier, registry or arbitration address at any time. An admin (or a stolen admin key) could point the escrow at a verifier that accepts anything and release every open deal to themselves. That is an admin backdoor to user funds, which CLAUDE.md §4.2 forbids.
-- **Fix:** the verifier and registry are fixed at deployment; arbitration can be set once (it starts unset because the escrow and arbitration contracts are deployed against each other). `ConfigLocked` (#36) otherwise. Windows have minimums and bonds and fees have maximums (`BadConfig`, #37; windows have no maximum, see SECURITY_REVIEW F1) so a config change can't make defaults instant or bonds confiscatory. The constructor applies the same bounds. Tests: `admin_cannot_swap_the_verifier_registry_or_arbitration`, `config_bounds_keep_windows_and_bonds_sane`.
+- **Fix:** the verifier and registry are fixed at deployment; arbitration can be set once (it starts unset because the escrow and arbitration contracts are deployed against each other). `ConfigLocked` (#36) otherwise. Windows have minimums and bonds and fees have maximums (`BadConfig`, #37; windows got maximums in D-046) so a config change can't make defaults instant or bonds confiscatory. The constructor applies the same bounds. Tests: `admin_cannot_swap_the_verifier_registry_or_arbitration`, `config_bounds_keep_windows_and_bonds_sane`.
 - **Redeployed** escrow v2 `CCXL6WXF…BB4DD` and arbitration v2 `CDGXE6U4…7KLU` against the same verifier and registry; the verifier no longer accepts the v1 escrow as a consumer (tx [`71444433…`](https://stellar.expert/explorer/testnet/tx/7144443330a7c06803d9c51366b552f16f1059693e53accfc6555e60aa105ad2)), and the demo arbiter was registered (tx [`05d74fdd…`](https://stellar.expert/explorer/testnet/tx/05d74fddf34e0029786f85a2709efd432a2f0e4a455da673fc0abd742c1ccec1)). Checked on testnet: a simulated `set_config` that swaps the verifier fails with `Error(Contract, #36)`.
 - **Cost:** deals made on v1 stay readable on stellar.expert but not in the app's proof explorer, which reads v2. `docs/EVIDENCE.md` marks which transactions ran on v1.
 
@@ -326,3 +326,15 @@ Every non-obvious choice, with the date, the options considered and why. Newest 
 - **Release:** a new circuit id, `gtb_cred2`, through the 2-of-3 governance account and the timelock. No contract changed. `gtb_credit` stays registered: it is stricter, not unsafe.
 - **Limit:** other template changes by GTBank still need a new circuit.
 - **Tests:** circuit 5 (every position accepted; a changed letter, text in place of the break, a misreported position and one outside the sentence refused); prover 1 (positions 57, 60 and 30 through the whole circuit, a debit alert still refused), and the owner's real alerts in both forms, local only.
+
+## D-046 Escrow v0.7.0: a grace for late alerts, terms fixed per deal, a fairer offset (2026-12-26)
+
+- **Why now:** an outside review found that a buyer whose bank alert arrives after the 1-hour pay window could lose their naira (T54), and that the docs called the windows "bounded" when only minimums were enforced. The first plan was to list both as known limits; the owner chose to fix them, with three days left to test.
+- **Grace (`refund_grace`):** `refund_expired` works only after `pay_by` plus the grace. Until then a credit proof still releases and a debit proof still claims. 1 hour on testnet; the contract accepts 10 minutes to 24 hours.
+  - Cost: a taker who never pays can hold a seller's funds for up to 2 hours instead of 1.
+  - Not chosen: a `cancel` call for payers, to free unpaid deals early. A scammer could talk a buyer who has already paid into cancelling.
+  - Not chosen: paying a late proof out of the ad's free liquidity after a refund. The merchant may have withdrawn it, so it would promise something the contract can't keep.
+- **Terms fixed per deal:** each deal stores its default window, auto-flag time, escalation time and refund time when it opens. A config change applies to new deals only.
+- **Maximums:** default windows 7 days, escalation 14 days, pay window and grace 24 hours, `min_bond` no more than `max_deal`.
+- **Offset:** the payer pays the unique offset, and on a 1 USDC deal ₦1–₦999 could be over half the price. It is now up to 2% of the deal, never a range under ₦99 (too few free amounts) or over ₦999. `nfa-attest` keeps ₦1–₦999: it isn't redeployed.
+- **Release:** the escrow has no upgrade function, so this is a new escrow and arbitration (v0.7.0), like D-042. The verifier, registry, bank keys and circuits stay. Ads, deals and reputation on v0.6.0 stay there.

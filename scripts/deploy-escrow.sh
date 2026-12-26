@@ -39,8 +39,10 @@ for c in nfa_escrow nfa_arbitration; do
   echo "$c.wasm $(shasum -a 256 "$WASM/$c.wasm" | cut -c1-64) ($STATUS, built by the release workflow at $TAG)"
 done
 
-# Same parameters as the live escrow; the deployer is admin only until governance takes over.
-ESCROW_CONFIG=$(view "$OLD_ESCROW" config | jq -c --arg admin "$ADMIN" '.admin = $admin | .arbitration = null')
+# Same parameters as the live escrow, plus refund_grace (new in v0.7.0; REFUND_GRACE seconds,
+# default 1 hour) if the old one has none; the deployer is admin only until governance takes over.
+ESCROW_CONFIG=$(view "$OLD_ESCROW" config | jq -c --arg admin "$ADMIN" --argjson grace "${REFUND_GRACE:-3600}" \
+  '.admin = $admin | .arbitration = null | .refund_grace //= $grace')
 ESCROW=$(stellar contract deploy --network $NET --source $SRC --wasm "$WASM/nfa_escrow.wasm" --alias nfa-escrow \
   -- --config "$ESCROW_CONFIG")
 ARB_CONFIG=$(view "$OLD_ARB" config | jq -c --arg admin "$ADMIN" --arg esc "$ESCROW" '.admin = $admin | .escrow = $esc')

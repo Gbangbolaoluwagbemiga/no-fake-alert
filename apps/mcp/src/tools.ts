@@ -55,6 +55,7 @@ function describeDeal(d: DealView) {
     merchant: d.merchant,
     payer: d.payer,
     pay_by: new Date(Number(d.pay_by) * 1000).toISOString(),
+    late_alerts_until: new Date(Number(d.terms.refund_after) * 1000).toISOString(),
     released_by_proof: d.state === 3 && d.nullifiers.length > 0,
   };
 }

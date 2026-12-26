@@ -9,12 +9,12 @@ Testnet: `CDPKONTYQTU46NOSPXVDJWS6ASNX5JZFI7VIQI4BTLBFFZSWAQQF4YVP` (release v0.
 | Group | Functions |
 |---|---|
 | Ads | `create_ad`, `deposit_liquidity`, `withdraw_liquidity` (unlocked only, T23), `deposit_bond_reserve`, `withdraw_bond_reserve`, `set_ad_active`, `set_teller_signer` |
-| Deals | `take_ad` (the contract picks the ₦1–₦999 offset and the reference; `NoFreeAmount` after 16 collisions, T36), `refund_expired` |
+| Deals | `take_ad` (the contract picks the unique offset, up to 2% of the deal between ₦99 and ₦999, and the reference; `NoFreeAmount` after 16 collisions, T36), `refund_expired` (only after `pay_by` plus `refund_grace`, T54) |
 | Proofs | `release_with_proof` (credit, anyone may call; also settles PaidClaimed and Disputed deals: late credit, T29/T37), `claim_paid` (debit, binds the recipient, T31) |
 | Protection | `heartbeat` (teller key only), `flag_not_received` (bonded), `finalize_default`, `escalate_to_arbiter`, `match_bond`, `apply_ruling` (arbitration contract only) |
 | Locker | `release_manual` (locker only, never the teller key, T32) |
 | Views | `get_deal`, `get_ad`, `ad_count`, `deal_count`, `get_reputation`, `open_deal_for_amount`, `teller_last_seen`, `is_nullifier_used`, `can_finalize_default`, `config` |
-| Admin | `set_config`: the verifier, registry and arbitration can't be swapped (`ConfigLocked`); windows and bonds are bounded (`BadConfig`) |
+| Admin | `set_config`: the verifier, registry and arbitration can't be swapped (`ConfigLocked`); windows, bonds and fees have minimums and maximums (`BadConfig`), and changes apply to new deals only |
 
 Both directions run on one engine: the contract knows only the **locker** (holds the USDC)
 and the **payer** (sends naira). The naira recipient is stored per deal (T34).

@@ -52,7 +52,7 @@ The escrow knows two roles: the **locker** holds the USDC and the **payer** send
 
 ```
 take_ad ─▶ Funded ──credit proof──────────────────────────────▶ Released (to payer)
-             │  └─pay_by passes, no claim──▶ refund_expired ──▶ Refunded (to locker)
+             │  └─pay_by + grace pass, no proof──▶ refund_expired ──▶ Refunded (to locker)
              │
              └─debit proof (claim_paid)──▶ PaidClaimed
                     │  ├─credit proof ─────────────────────────▶ Released

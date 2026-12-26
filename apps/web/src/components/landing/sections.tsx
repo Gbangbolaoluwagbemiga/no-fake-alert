@@ -332,7 +332,7 @@ export function ThreatWall() {
   return (
     <section className="mx-auto max-w-7xl px-4 py-24 sm:px-6">
       <SectionHeading eyebrow="Threat model" title={<>{THREATS.length} attacks. <span className="text-verified">{tested}</span> with passing tests.</>}>
-        Each row in the threat model names the test that defends it; the one in amber is a known limit. Passing tests aren&apos;t an audit: this is testnet, and the verifier&apos;s zero-knowledge code is unaudited.
+        Each row in the threat model names the test that defends it. Passing tests aren&apos;t an audit: this is testnet, and the verifier&apos;s zero-knowledge code is unaudited.
       </SectionHeading>
       <div className="flex flex-wrap justify-center gap-2">
         {THREATS.map((t, i) => (

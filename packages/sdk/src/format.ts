@@ -35,6 +35,12 @@ export function nairaFor(amount: bigint, rateKobo: bigint, decimals = 7): bigint
   return (amount * rateKobo) / 10n ** BigInt(decimals);
 }
 
+/** The largest unique offset (kobo) the escrow adds to a deal: 2% of its naira price, between ₦99 and ₦999. */
+export function maxUniqueOffset(baseKobo: bigint): bigint {
+  const naira = baseKobo / 100n / 50n;
+  return (naira < 99n ? 99n : naira > 999n ? 999n : naira) * 100n;
+}
+
 /** The reference packs "NFA-XXXXXX" ASCII into the top bytes of a 31/32-byte field; all-zero means none. */
 export function decodeReference(bytes: Uint8Array | string): string | null {
   const b = typeof bytes === "string" ? hexToBytes(bytes) : bytes;

@@ -10,7 +10,7 @@ import type { Reader, Writer } from "../src/tools";
 const M = "GCCZBRL77T3LUTQL2GSQ5A4JPHLKMW6BIAU63FTMGSZDGL5XG4I36OA6";
 const ad = { id: 2, merchant: M, active: true, side: 0, liquidity: 250_000_0000n, locked: 0n, min_amount: 10_000_000n, max_amount: 1_000_000_000n, rate_kobo: 160_000n, recipient: { bank_id: "TESTBANK", last4: 3456 }, teller_signer: "GT" } as unknown as AdView;
 const ref = new Uint8Array(32); ref.set(new TextEncoder().encode("NFA-KKMMZG"), 1);
-const deal = { id: 9n, ad_id: 2, state: 0, amount: 30_000_000n, naira_kobo: 4_801_300n, reference: ref, recipient: { bank_id: "TESTBANK", last4: 3456 }, merchant: M, payer: "GPAYER", locker: M, pay_by: 1797403000n, nullifiers: [] } as unknown as DealView;
+const deal = { id: 9n, ad_id: 2, state: 0, amount: 30_000_000n, naira_kobo: 4_801_300n, reference: ref, recipient: { bank_id: "TESTBANK", last4: 3456 }, merchant: M, payer: "GPAYER", locker: M, pay_by: 1797403000n, terms: { default_window: 600n, auto_flag_after: 180n, escalate_after: 1800n, refund_after: 1797406600n }, nullifiers: [] } as unknown as DealView;
 const reader: Reader = {
   ads: async () => [ad],
   deal: async () => deal,
@@ -49,7 +49,7 @@ describe("nfa-mcp", () => {
   it("deal_status gives the exact naira amount and reference to pay", async () => {
     const c = await connect(null);
     const out = JSON.parse(textOf(await c.callTool({ name: "deal_status", arguments: { deal_id: "9" } })));
-    expect(out).toMatchObject({ naira_to_send: "₦48,013.00", reference: "NFA-KKMMZG", recipient_account: "****3456", state: "Waiting for payment" });
+    expect(out).toMatchObject({ naira_to_send: "₦48,013.00", reference: "NFA-KKMMZG", recipient_account: "****3456", state: "Waiting for payment", late_alerts_until: "2026-12-16T07:36:40.000Z" });
   });
 
   it("merchant_summary reports reputation and Teller liveness", async () => {

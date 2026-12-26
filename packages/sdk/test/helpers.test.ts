@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
-import { watchDeal, type DealView } from "../src";
+import { maxUniqueOffset, watchDeal, type DealView } from "../src";
 import { proveAlert } from "../src/prove";
 
 const root = join(import.meta.dirname, "../../..");
@@ -53,4 +53,12 @@ describe.skipIf(!hasCircuit || !hasBb)("proveAlert (Node)", () => {
     expect(text).not.toContain("TestBank");
     expect(text).not.toContain(r.facts.toAddress);
   }, 120_000);
+});
+
+describe("maxUniqueOffset (mirrors nfa-escrow's unique_amount)", () => {
+  it("is 2% of the price, held between ₦99 and ₦999", () => {
+    expect(maxUniqueOffset(160_000n)).toBe(9_900n); // 1 USDC at ₦1,600
+    expect(maxUniqueOffset(1_600_000n)).toBe(32_000n); // ₦16,000 -> ₦320
+    expect(maxUniqueOffset(5_000_000n)).toBe(99_900n); // ₦50,000 -> capped
+  });
 });

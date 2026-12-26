@@ -24,7 +24,7 @@
 | 8 | Payer protection + disputes | done | `/deal/[id]` protection panel, `/disputes`, `/arbiter`; e2e dispute specs | 2 dispute browser tests + contract tests (T14–T18, T25, T28, T29, T35, T37) | – |
 | 9 | Reputation, explorer, registry, banks, developers | done | `/proofs`, `/proof/[id]`, `/banks` (changelog from events), `/stats`, `/developers` | e2e (receipt) | – |
 | 10 | SDK, Rust crate, MCP, AGENTS.md | done | `packages/sdk` (`example:buy` live), `contracts/nfa-interface`, `apps/mcp`, `AGENTS.md` | SDK 17, MCP 19 | – |
-| 11 | Hardening | in progress | `docs/SECURITY_REVIEW.md`, `docs/THREAT_MODEL.md` (53 tested, T54 a known limit) | 2,000-case property run; Scout triaged and fixes live (release v3) | stellar.expert badge not shown yet (attestations verify; D-029) |
+| 11 | Hardening | in progress | `docs/SECURITY_REVIEW.md`, `docs/THREAT_MODEL.md` (54/54 tested) | 2,000-case property run; Scout triaged and fixes live (release v3) | stellar.expert badge not shown yet (attestations verify; D-029) |
 | 12 | One-command run | done | `docker compose up` from a fresh clone (D-020) | buy + fund + TestBank specs pass against the local stack | – |
 | 13 | Market evidence | not started | | | Owner-led: 3–5 Lagos merchants, real quotes only |
 | 14 | Submission | in progress | README, `docs/ARCHITECTURE.md`, `docs/EVIDENCE.md` | | `docs/DEMO.md`, `docs/SUBMISSION.md`, demo video (owner) |

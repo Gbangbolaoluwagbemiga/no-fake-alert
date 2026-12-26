@@ -46,7 +46,7 @@ export const THREATS: Threat[] = [
   { id: "T35", attack: "Sure loss turned into arbitration", defence: "Escalation requires that default isn't available.", status: "tested" },
   { id: "T36", attack: "Two deals, same amount", defence: "One open deal per merchant and amount.", status: "tested" },
   { id: "T37", attack: "Late credit leaves bonds dangling", defence: "Bonds return and the dispute closes.", status: "tested" },
-  { id: "T54", attack: "Alert arrives after the pay window", defence: "Known limit: an expired deal can be refunded first. Pay early, or claim with a debit alert.", status: "partial" },
+  { id: "T54", attack: "Alert arrives after the pay window", defence: "A grace period: a late alert still settles the deal before anyone can refund it.", status: "tested" },
   { id: "T38", attack: "One alert, two platforms", defence: "The alert is spent in one shared set, so it pays once anywhere.", status: "tested" },
   { id: "T39", attack: "Look-alike order elsewhere", defence: "One open order per recipient and amount, across all platforms.", status: "tested" },
   { id: "T40", attack: "Redirecting a proof's result", defence: "The platform's signature fixes the order's terms when it opens.", status: "tested" },

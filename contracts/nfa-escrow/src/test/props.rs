@@ -3,7 +3,9 @@
 //! - funds are conserved (the escrow holds exactly what it owes to ads and open deals);
 //! - a deal that reached a terminal state never leaves it (no double release, no release after refund);
 //! - every transition is one the design allows;
-//! - an alert that already settled a deal is never accepted again.
+//! - an alert that already settled a deal is never accepted again;
+//! - no deal is refunded before its own `refund_after` (T54), and no admin config change
+//!   alters the terms of a deal that is already open (T13).
 use super::*;
 use proptest::prelude::*;
 use std::vec;
@@ -26,6 +28,7 @@ enum Op {
     Refund(u8),
     Replay(u8),
     Withdraw(u16),
+    Configure(u8),
 }
 
 fn op() -> impl Strategy<Value = Op> {
@@ -35,7 +38,9 @@ fn op() -> impl Strategy<Value = Op> {
         3 => any::<u8>().prop_map(Op::Credit),
         3 => any::<u8>().prop_map(Op::Debit),
         1 => any::<u8>().prop_map(Op::Manual),
+        // Long jumps cross the default and escalation windows; short ones land in the grace.
         4 => any::<u16>().prop_map(Op::Advance),
+        3 => (0u16..2_500).prop_map(Op::Advance),
         2 => Just(Op::Heartbeat),
         2 => any::<u8>().prop_map(Op::FlagTeller),
         1 => any::<u8>().prop_map(Op::FlagLocker),
@@ -46,6 +51,7 @@ fn op() -> impl Strategy<Value = Op> {
         2 => any::<u8>().prop_map(Op::Refund),
         2 => any::<u8>().prop_map(Op::Replay),
         1 => any::<u16>().prop_map(Op::Withdraw),
+        1 => any::<u8>().prop_map(Op::Configure),
     ]
 }
 
@@ -94,6 +100,7 @@ proptest! {
         };
         for o in ops {
             let before: std::vec::Vec<DealState> = (0..t.escrow.deal_count()).map(|i| t.state(i)).collect();
+            let terms: std::vec::Vec<DealTerms> = (0..t.escrow.deal_count()).map(|i| t.escrow.get_deal(&i).terms).collect();
             match o {
                 Op::TakeBuy => { let _ = t.escrow.try_take_ad(&buy, &t.buyer, &DEAL, &None); }
                 Op::TakeSell => { let _ = t.escrow.try_take_ad(&sell, &t.buyer, &DEAL, &Some(user_recipient(&t.env))); }
@@ -132,6 +139,17 @@ proptest! {
                     prop_assert!(r.is_err(), "reused alert accepted");
                 },
                 Op::Withdraw(a) => { let _ = t.escrow.try_withdraw_liquidity(&buy, &(a as i128 * USDC / 10)); }
+                Op::Configure(k) => {
+                    let mut c = t.escrow.config();
+                    let k = k as u64 + 1;
+                    c.window_teller = 600 * k;
+                    c.window_classic = 900 * k;
+                    c.auto_flag_after = 60 * k;
+                    c.escalate_after = 1_200 * k;
+                    c.pay_window = 300 * k;
+                    c.refund_grace = 600 + 60 * k;
+                    t.escrow.set_config(&c);
+                }
             }
             t.assert_conserved();
             for (i, from) in before.iter().enumerate() {
@@ -140,6 +158,11 @@ proptest! {
                     prop_assert_eq!(*from, to, "deal {} left terminal state", i);
                 }
                 prop_assert!(allowed(*from, to), "deal {}: {:?} -> {:?}", i, from, to);
+                let d = t.escrow.get_deal(&(i as u64));
+                prop_assert_eq!(&d.terms, &terms[i], "deal {}'s terms changed", i);
+                if *from == DealState::Funded && to == DealState::Refunded {
+                    prop_assert!(t.env.ledger().timestamp() > d.terms.refund_after, "deal {} refunded early", i);
+                }
             }
             let ad = t.escrow.get_ad(&buy);
             prop_assert!(ad.liquidity >= 0 && ad.locked >= 0 && ad.bond_reserve >= 0);

@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, BadgeCheck, Bot, Clock, Layers, Loader2, Search, ShieldCheck, Zap } from "lucide-react";
 import { toast } from "sonner";
-import { TESTNET, assetSymbol, formatAsset, formatDuration, formatNaira, nairaFor, parseAsset, shortAddress, type AdView } from "@nofakealert/sdk";
+import { TESTNET, assetSymbol, formatAsset, formatDuration, formatNaira, maxUniqueOffset, nairaFor, parseAsset, shortAddress, type AdView } from "@nofakealert/sdk";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -374,7 +374,7 @@ function SellDialog({ ad, onClose, isDesk }: { ad: AdView | null; onClose: () =>
                 <p className="text-xs text-muted-foreground">{t("sell.youGet")}</p>
                 <p className="font-display text-2xl font-semibold tabular text-naira">{naira !== null && !err ? formatNaira(naira) : "–"}</p>
               </div>
-              <p className="max-w-[48%] text-right text-[11px] leading-snug text-muted-foreground">Plus a unique ₦1–₦999 the contract adds so the payment matches your deal exactly.</p>
+              <p className="max-w-[48%] text-right text-[11px] leading-snug text-muted-foreground">Plus a unique ₦1–₦{naira !== null && !err ? (maxUniqueOffset(naira) / 100n).toString() : "999"} the contract adds so the payment matches your deal exactly.</p>
             </div>
             {profile && (
               <div className="rounded-2xl border p-4 text-xs text-muted-foreground">

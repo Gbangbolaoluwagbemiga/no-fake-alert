@@ -240,6 +240,7 @@ fn setup() -> T {
         window_classic: 4 * H,
         auto_flag_after: H / 2,
         pay_window: H,
+        refund_grace: H,
         escalate_after: 24 * H,
         min_bond: MIN_BOND,
         bond_bps: 500,
@@ -497,11 +498,94 @@ fn expired_deal_refunds_into_ad_liquidity() {
     let ad = t.buy_ad(false);
     let deal = t.take(ad);
     assert_eq!(err(t.escrow.try_refund_expired(&deal)), Error::NotExpired);
-    t.advance(H + 1);
+    t.advance(2 * H + 1);
     t.escrow.refund_expired(&deal);
     assert_eq!(t.state(deal), DealState::Refunded);
     assert_eq!(t.escrow.get_ad(&ad).liquidity, 1_000 * USDC);
     t.assert_conserved();
+}
+
+/// The bank's alert lands after `pay_by`: nobody can refund the deal from under the payer
+/// during the grace, and the late credit proof still releases it.
+#[test]
+fn t54_late_alert_in_the_grace_still_releases_and_blocks_the_refund() {
+    let t = setup();
+    let ad = t.buy_ad(true);
+    let deal = t.take(ad);
+    let d = t.escrow.get_deal(&deal);
+    assert_eq!(d.terms.refund_after, d.pay_by + H);
+    t.advance(H + 1); // past pay_by
+    assert_eq!(err(t.escrow.try_refund_expired(&deal)), Error::NotExpired);
+    t.advance(H - 1); // the last second of the grace
+    assert_eq!(err(t.escrow.try_refund_expired(&deal)), Error::NotExpired);
+    t.release(deal, &t.facts(deal, AlertKind::Credit)).unwrap();
+    assert_eq!(t.state(deal), DealState::Released);
+    t.assert_conserved();
+}
+
+/// A payer with a debit alert can claim in the grace too, and a claim ends the refund path.
+#[test]
+fn t54_debit_claim_in_the_grace_blocks_the_refund_for_good() {
+    let t = setup();
+    let ad = t.buy_ad(true);
+    let deal = t.take(ad);
+    t.advance(H + 1);
+    t.claim(deal, &t.facts(deal, AlertKind::Debit)).unwrap();
+    t.advance(5 * H);
+    assert_eq!(err(t.escrow.try_refund_expired(&deal)), Error::WrongState);
+    t.assert_conserved();
+}
+
+/// The admin can change the windows for new deals, never for deals already open.
+#[test]
+fn t13_config_change_cannot_move_an_open_deals_windows() {
+    let t = setup();
+    let ad = t.buy_ad(false); // Classic: default after window_classic
+    let deal = t.take(ad);
+    let terms = t.escrow.get_deal(&deal).terms;
+    let mut c = t.escrow.config();
+    c.window_teller = 7 * 24 * H;
+    c.window_classic = 7 * 24 * H;
+    c.escalate_after = 14 * 24 * H;
+    c.refund_grace = 600;
+    c.pay_window = 300;
+    t.escrow.set_config(&c);
+    assert_eq!(t.escrow.get_deal(&deal).terms, terms);
+    t.advance(H + 601);
+    assert_eq!(err(t.escrow.try_refund_expired(&deal)), Error::NotExpired);
+    t.claim(deal, &t.facts(deal, AlertKind::Debit)).unwrap();
+    t.advance(4 * H - 1);
+    assert_eq!(
+        err(t.escrow.try_finalize_default(&deal)),
+        Error::DefaultWindowOpen
+    );
+    t.advance(1);
+    t.escrow.finalize_default(&deal);
+    assert_eq!(t.state(deal), DealState::Released);
+    // A new deal gets the new windows.
+    let next = t.escrow.get_deal(&t.take(ad));
+    assert_eq!(next.terms.default_window, 7 * 24 * H);
+    t.assert_conserved();
+}
+
+/// The payer pays the offset, so a small deal must not carry a large one.
+#[test]
+fn unique_offset_scales_with_the_deal() {
+    let t = setup();
+    let ad = t.buy_ad(true);
+    let ad_facts = t.escrow.get_ad(&ad);
+    let amount = ad_facts.min_amount;
+    let base = (amount * ad_facts.rate_kobo / USDC) as u64;
+    let cap = (base / 100 / 50).clamp(99, 999) * 100;
+    for _ in 0..20 {
+        let id = t.escrow.take_ad(&ad, &t.buyer, &amount, &None);
+        let paid = t.escrow.get_deal(&id).naira_kobo;
+        assert!(paid > base && paid <= base + cap, "{paid} vs {base}+{cap}");
+    }
+    assert!(
+        cap < 99_900,
+        "this ad's minimum must exercise the scaled range"
+    );
 }
 
 #[test]
@@ -884,7 +968,7 @@ fn t24_no_double_finalisation() {
     );
     assert_eq!(err(t.escrow.try_release_manual(&deal)), Error::WrongState);
     assert_eq!(err(t.escrow.try_finalize_default(&deal)), Error::WrongState);
-    t.advance(2 * H);
+    t.advance(3 * H);
     assert_eq!(err(t.escrow.try_refund_expired(&deal)), Error::WrongState);
     t.assert_conserved();
 }
@@ -894,7 +978,7 @@ fn no_release_after_refund() {
     let t = setup();
     let ad = t.buy_ad(true);
     let deal = t.take(ad);
-    t.advance(H + 1);
+    t.advance(2 * H + 1);
     t.escrow.refund_expired(&deal);
     assert_eq!(
         t.release(deal, &t.facts(deal, AlertKind::Credit)),
@@ -1191,7 +1275,7 @@ fn sell_deal_expiry_refunds_user_wallet() {
     let deal = t
         .escrow
         .take_ad(&sell, &t.buyer, &DEAL, &Some(user_recipient(&t.env)));
-    t.advance(H + 1);
+    t.advance(2 * H + 1);
     t.escrow.refund_expired(&deal);
     assert_eq!(t.tok.balance(&t.buyer), before);
     t.assert_conserved();
@@ -1488,6 +1572,7 @@ fn real_testbank_proof_releases_deal() {
         window_classic: 4 * H,
         auto_flag_after: H / 2,
         pay_window: H,
+        refund_grace: H,
         escalate_after: 24 * H,
         min_bond: MIN_BOND,
         bond_bps: 500,
@@ -1612,7 +1697,7 @@ fn admin_cannot_swap_the_verifier_registry_or_arbitration() {
 fn config_bounds_keep_windows_and_bonds_sane() {
     let t = setup();
     let cfg = t.escrow.config();
-    let cases: [fn(&mut Config); 7] = [
+    let cases: [fn(&mut Config); 14] = [
         |c| c.window_teller = 0, // instant default
         |c| c.window_classic = 10,
         |c| c.auto_flag_after = c.window_teller, // Teller could never flag in time
@@ -1620,6 +1705,13 @@ fn config_bounds_keep_windows_and_bonds_sane() {
         |c| c.escalate_after = 1,
         |c| c.bond_bps = 9_000, // confiscatory bond
         |c| c.arbiter_fee_bps = 10_000,
+        |c| c.refund_grace = 0, // late alerts cut off at pay_by
+        |c| c.refund_grace = 25 * H,
+        |c| c.pay_window = 25 * H,
+        |c| c.window_teller = 8 * 24 * H, // stalls an unproven claim
+        |c| c.window_classic = 8 * 24 * H,
+        |c| c.escalate_after = 15 * 24 * H,
+        |c| c.min_bond = c.max_deal + 1, // nobody could post it
     ];
     for f in cases {
         let mut c = cfg.clone();

@@ -117,7 +117,7 @@ export function DealView({ id }: { id: string }) {
                     <div className="relative">
                       <div className="flex items-center justify-between">
                         <p className="text-sm text-muted-foreground">{t("deal.send")}</p>
-                        {d.state === 0 && <Countdown until={Number(d.pay_by)} />}
+                        {d.state === 0 && <Countdown until={Number(d.pay_by)} graceUntil={Number(d.terms.refund_after)} />}
                       </div>
                       <div className="mt-1 flex items-center gap-3">
                         <p className="font-display text-5xl font-semibold tabular text-naira sm:text-6xl">{formatNaira(d.naira_kobo)}</p>
@@ -140,7 +140,7 @@ export function DealView({ id }: { id: string }) {
                       </p>
                       <p className="mt-2 flex items-start gap-2 text-xs text-muted-foreground">
                         <Timer className="mt-0.5 size-3.5 shrink-0 text-naira" />
-                        Pay early. If no bank alert is proven before the timer ends, this deal can be refunded to the seller, even if your naira arrives later.
+                        Pay before the timer ends. If your bank&apos;s alert is late, it can still release this deal until {new Date(Number(d.terms.refund_after) * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. After that the seller can be refunded.
                       </p>
                     </div>
                   </motion.div>
@@ -212,12 +212,13 @@ function Row({ icon: Icon, k, v, extra }: { icon: typeof Landmark; k: string; v:
   );
 }
 
-function Countdown({ until }: { until: number }) {
+/** Time left to pay; then the grace in which a late bank alert still settles the deal (T54). */
+function Countdown({ until, graceUntil }: { until: number; graceUntil: number }) {
   const now = useNow();
   const left = until - now / 1000;
   return (
     <span className={cn("flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-xs tabular", left < 300 ? "border-forged/40 text-forged" : "text-muted-foreground")}>
-      <Timer className="size-3.5" /> {left > 0 ? formatDuration(left) : "expired"}
+      <Timer className="size-3.5" /> {left > 0 ? formatDuration(left) : graceUntil - now / 1000 > 0 ? `late alerts: ${formatDuration(graceUntil - now / 1000)}` : "expired"}
     </span>
   );
 }

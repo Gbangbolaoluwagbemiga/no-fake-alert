@@ -236,11 +236,11 @@ export async function startDesk(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
     log("desk liquidity topped up", { usdc: Number(amount) / 1e7, tx: sentHash(sent) });
   }
 
-  /** Refunds the desk's expired, unpaid deals back to its ad (refund_expired is callable by anyone). */
+  /** Refunds the desk's unpaid deals to its ad once their late-alert grace is over (anyone may call it). */
   async function refundExpired() {
     const now = BigInt(Math.floor(Date.now() / 1000));
     for (const d of await read.recentDeals(60)) {
-      if (d.merchant !== merchant.publicKey() || d.state !== 0 || d.pay_by > now) continue;
+      if (d.merchant !== merchant.publicKey() || d.state !== 0 || d.terms.refund_after >= now) continue;
       try {
         const sent = await ops.submit(merchant.publicKey(), () => escrow.refund_expired({ deal_id: d.id }));
         log("desk refunded an expired deal", { deal: d.id.toString(), tx: sentHash(sent) });
