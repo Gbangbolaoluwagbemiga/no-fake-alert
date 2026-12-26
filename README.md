@@ -201,7 +201,7 @@ pnpm -r test                                    # 276 TypeScript tests (+4 IMAP 
 cd contracts && cargo test --workspace          # 116 contract tests, incl. real-proof tests and property tests
 cd circuits && nargo test --workspace           # 46 circuit tests
 E2E_BASE_URL=https://no-fake-alert.vercel.app pnpm --filter @nofakealert/web exec playwright test
-                                                # 29 browser tests on real testnet (passkeys included)
+                                                # 30 browser tests: 29 on real testnet (passkeys included), 1 with a stubbed API
 ```
 
 Toolchain (pinned, see [docs/VERSIONS.md](docs/VERSIONS.md)):
@@ -331,7 +331,7 @@ Anyone can check their own bank locally with `nfa template test` ([docs/ADD_A_BA
 
 **Not done yet:**
 - **More real banks.** GTBank credit alerts are done and proven with a real transfer; Opay debit alerts are registered (D-042); GTBank debit alerts and the other banks in the matrix still need a real alert checked.
-- **Telegram AI replies.** The shared bot is live with fixed commands; free-form AI replies run only in a merchant's own Teller (own Telegram bot or WhatsApp) with a Groq key, and haven't been run live.
+- **Telegram AI replies.** The shared bot is live with fixed commands; free-form AI replies run only in a merchant's own Teller (own Telegram bot or WhatsApp) with a Groq key. The chat code has answered from live testnet data through Groq, but not yet through a live Telegram or WhatsApp chat.
 - **USDT0:** Tether has no testnet deployment on Stellar, so it isn't offered (we don't fake one).
 - **stellar.expert verified-source badge:** not shown yet. The wasm the contracts run is attested by GitHub ([run](https://github.com/Gbangbolaoluwagbemiga/no-fake-alert/actions/runs/50071756674)) and reproducible (`scripts/verify-wasm.sh`), and the release workflow now sends every deployed wasm to StellarExpert's contract-validation endpoint (accepted, HTTP 200, 2026-12-22), but the badge hasn't appeared on stellar.expert yet.
 - **Live runs needing owner credentials:** WhatsApp (Meta Cloud API), Gmail (OAuth client), a CCTP burn (a Sepolia key with test USDC), and testnet EURC for the desk's EURC ad (Circle faucet).

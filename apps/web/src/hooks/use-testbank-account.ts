@@ -13,7 +13,7 @@ const KEY = "nfa.testbank.token";
  */
 export function useTestbankAccount(owner?: string | null) {
   const qc = useQueryClient();
-  const [token, setToken] = useState<string | null>(() => (typeof localStorage !== "undefined" ? localStorage.getItem(KEY) : null));
+  const [token, setToken] = useState<string | null>(() => (typeof window !== "undefined" ? localStorage.getItem(KEY) : null));
 
   const account = useQuery({
     queryKey: ["testbank-account", token],
@@ -48,7 +48,11 @@ export function useTestbankAccount(owner?: string | null) {
       setToken(t);
     }
     const { account: a } = await api.tbFaucet(t);
-    qc.setQueryData(["testbank-account", t], a);
+    // A new account starts a balance read alongside this top-up. If that older answer landed
+    // last it would put ₦0 back on screen, so drop it before showing the topped-up balance.
+    const key = ["testbank-account", t];
+    await qc.cancelQueries({ queryKey: key });
+    qc.setQueryData(key, a);
     return a;
   }, [owner, qc]);
 

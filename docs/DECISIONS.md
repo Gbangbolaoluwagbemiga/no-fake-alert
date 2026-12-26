@@ -316,4 +316,4 @@ Every non-obvious choice, with the date, the options considered and why. Newest 
 
 - **Owner's choice.** Free-form chat replies use Groq's API (`openai/gpt-oss-120b`, a production model) instead of the Claude API named in CLAUDE.md §3 and D-023. Groq has a free plan: its docs list 10 requests a minute and 100 a day for this model (read 2026-12-26), enough for one merchant's chat.
 - **Nothing else changes (T21).** The model gets no tools, no signer and no email text, only the question and the snapshot of numbers and deal states. Its reply is returned as text and never parsed as a command. An error or a rate limit falls back to the fixed commands.
-- One HTTPS call, so the Anthropic SDK is removed and no new dependency is added. Tested against a stand-in for Groq's API; not run live until `GROQ_API_KEY` is set.
+- One HTTPS call, so the Anthropic SDK is removed and no new dependency is added. Tested against a stand-in for Groq's API, and by hand against Groq itself with live testnet deals (2026-12-26). `teller-cloud` holds the key; it still needs a chat channel (its own Telegram bot or WhatsApp) before anyone can talk to it.
