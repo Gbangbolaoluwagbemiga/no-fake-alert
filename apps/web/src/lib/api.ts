@@ -132,7 +132,7 @@ export const api = {
   tbOpen: (owner?: string) => call<{ token: string; account: TbAccount }>("/testbank/accounts", { method: "POST", body: JSON.stringify(owner ? { owner } : {}) }),
   tbMe: (token: string) => call<{ account: TbAccount }>("/testbank/accounts/me", { method: "POST", body: JSON.stringify({ token }) }),
   tbFaucet: (token: string) => call<{ account: TbAccount }>("/testbank/accounts/faucet", { method: "POST", body: JSON.stringify({ token }) }),
-  kyc: (address: string) => call<{ verified: boolean; provider: "mock" | "didit" | null; mock: boolean; offers?: { mock: boolean; didit: boolean } }>(`/kyc/${address}`),
+  kyc: (address: string) => call<{ verified: boolean; provider: "mock" | "didit" | null; mock: boolean; sandbox?: boolean; offers?: { mock: boolean; didit: boolean; diditSandbox?: boolean } }>(`/kyc/${address}`),
   /** Opens a Didit ID check (document + liveness); the browser goes to `url` and comes back to /kyc/done. */
   kycDiditStart: (address: string) => call<{ url: string; sessionId: string }>("/kyc/didit/session", { method: "POST", body: JSON.stringify({ address }) }),
   /** The API re-reads the decision from Didit; the redirect's own status is never trusted. */

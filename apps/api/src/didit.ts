@@ -21,6 +21,8 @@ export function diditClient(cfg: DiditConfig, f: Fetch = fetch) {
   const base = cfg.base ?? DIDIT_BASE;
   const headers = { "x-api-key": cfg.apiKey, "content-type": "application/json", accept: "application/json" };
   return {
+    /** A sandbox key: Didit simulates every result, so nobody's ID is really checked. Shown to users as test data. */
+    sandbox: cfg.apiKey.startsWith("sk_test_"),
     /** One hosted verification session for `address`; Didit echoes `vendor_data` back in the decision. */
     async createSession(address: string): Promise<DiditSession> {
       const r = await f(`${base}/v3/session/`, {

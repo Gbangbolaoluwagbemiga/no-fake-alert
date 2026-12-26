@@ -21,7 +21,8 @@ import type { Store } from "./store";
  * Records hold the normalised name only, keyed by Stellar address, and are never returned
  * by the public API: anyone can ask whether an address is verified, not who it is.
  */
-export interface KycRecord { name: string; provider: "mock" | "didit"; at: string }
+/** `sandbox` marks a name from Didit's sandbox (simulated results), and stays with the record if the server later moves to a live key. */
+export interface KycRecord { name: string; provider: "mock" | "didit"; at: string; sandbox?: true }
 
 type Result<T> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -34,7 +35,7 @@ export function kycService(store: Store, provider: "mock" | "didit", didit?: Did
   };
   return {
     provider,
-    offers: { mock: provider === "mock", didit: !!didit },
+    offers: { mock: provider === "mock", didit: !!didit, diditSandbox: !!didit?.sandbox },
     get,
     /** Mock verification. Write-once per address, so nobody can overwrite another user's record. */
     async mockVerify(address: string, fullName: string): Promise<Result<{ record: KycRecord }>> {
@@ -69,7 +70,7 @@ export function kycService(store: Store, provider: "mock" | "didit", didit?: Did
       if (!d.firstName || !d.lastName) return { ok: false, error: "Didit approved the session but returned no name from the document." };
       const name = normalizeName(`${d.firstName} ${d.lastName}`);
       if (pending.state !== "done") {
-        const record: KycRecord = { name, provider: "didit", at: new Date().toISOString() };
+        const record: KycRecord = { name, provider: "didit", at: new Date().toISOString(), ...(didit.sandbox ? { sandbox: true as const } : {}) };
         await store.setKv(key(pending.address), JSON.stringify(record));
         await store.setKv(sessionKey(sessionId), JSON.stringify({ address: pending.address, state: "done" }));
         return { ok: true, status: d.status, record };

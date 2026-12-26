@@ -31,10 +31,10 @@ const signed = (body: object, ts = Math.floor(Date.now() / 1000), secret = SECRE
   return { raw, headers: { "x-signature-v2": createHmac("sha256", secret).update(canonicalJson(JSON.parse(raw))).digest("hex"), "x-timestamp": String(ts), "content-type": "application/json" } };
 };
 
-async function setup(decision = { current: approved(ALICE) as Record<string, unknown> }) {
+async function setup(decision = { current: approved(ALICE) as Record<string, unknown> }, apiKey = "k".repeat(32)) {
   const d = fakeDidit(decision);
   const store = await openStore();
-  const kyc = kycService(store, "mock", diditClient({ apiKey: "k".repeat(32), workflowId: "wf", webhookSecret: SECRET, callbackUrl: "https://app.example/kyc/done" }, d.f));
+  const kyc = kycService(store, "mock", diditClient({ apiKey, workflowId: "wf", webhookSecret: SECRET, callbackUrl: "https://app.example/kyc/done" }, d.f));
   return { d, store, kyc, app: kycRoutes(kyc, SECRET), decision };
 }
 
@@ -78,6 +78,14 @@ describe("Didit KYC (ID document + liveness)", () => {
     expect(await (await post("/didit/complete", { sessionId: SESSION })).json()).toEqual({ status: "Approved", verified: true });
     expect(await kyc.get(ALICE)).toMatchObject({ name: "ADEBAYO TUNDE", provider: "didit" });
     expect(await (await app.request(`/${ALICE}`)).json()).toMatchObject({ verified: true, provider: "didit", mock: false, offers: { mock: true, didit: true } });
+  });
+  it("a sandbox key marks the offer and the stored name as test data; a live key doesn't", async () => {
+    for (const [prefix, sandbox] of [["sk_test_", true], ["sk_live_", false]] as const) {
+      const { app, kyc } = await setup(undefined, prefix + "x".repeat(43));
+      await kyc.startDidit(ALICE);
+      await kyc.completeDidit(SESSION);
+      expect(await (await app.request(`/${ALICE}`)).json()).toMatchObject({ verified: true, provider: "didit", sandbox, offers: { diditSandbox: sandbox } });
+    }
   });
   it("refuses sessions it didn't open, and a decision whose vendor_data is another address", async () => {
     const { kyc, decision } = await setup();
@@ -123,7 +131,7 @@ describe("Didit KYC (ID document + liveness)", () => {
     down = false;
     expect((await app.request("/didit/webhook", { method: "POST", body: s.raw, headers: s.headers })).status).toBe(200);
     expect((await kyc.get(ALICE))?.provider).toBe("didit");
-    expect(kyc.offers).toEqual({ mock: false, didit: true });
+    expect(kyc.offers).toEqual({ mock: false, didit: true, diditSandbox: false });
   });
   it("routes answer 503 when Didit isn't configured (the hosted demo without keys)", async () => {
     const app = kycRoutes(kycService(await openStore(), "mock"), undefined);

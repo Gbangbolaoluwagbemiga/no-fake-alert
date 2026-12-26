@@ -394,11 +394,11 @@ function NameCheck({ payer, busy, onOtherAccount }: { payer: string; busy: boole
       setSaving(false);
     }
   };
-  const offers = status.data?.offers ?? { mock: true, didit: false };
+  const offers = status.data?.offers ?? { mock: true, didit: false, diditSandbox: false };
   const viaDidit = status.data?.provider === "didit" && status.data.verified;
   return (
     <div className="mt-5 rounded-2xl border border-dashed p-4 text-sm">
-      <p className="flex items-center gap-2 font-medium"><UserCheck className="size-4 text-verified" /> Stolen-account check {viaDidit ? <Badge variant="outline" className="text-[10px] border-verified/40 text-verified">Verified with ID (Didit)</Badge> : offers.mock ? <Badge variant="outline" className="text-[10px]">MOCK KYC: test only</Badge> : null}</p>
+      <p className="flex items-center gap-2 font-medium"><UserCheck className="size-4 text-verified" /> Stolen-account check {viaDidit && status.data?.sandbox ? <Badge variant="outline" className="text-[10px]">Didit sandbox: test data, no real ID checked</Badge> : viaDidit ? <Badge variant="outline" className="text-[10px] border-verified/40 text-verified">Verified with ID (Didit)</Badge> : offers.mock ? <Badge variant="outline" className="text-[10px]">MOCK KYC: test only</Badge> : null}</p>
       {status.data?.verified ? (
         <>
           <p className="mt-1 text-xs text-muted-foreground">Your name is verified. TestBank pays from your own account; Teller checks the sender&apos;s name on the alert against it.</p>
@@ -411,7 +411,7 @@ function NameCheck({ payer, busy, onOtherAccount }: { payer: string; busy: boole
           <p className="mt-1 text-xs text-muted-foreground">Optional. With a verified name, a payment from a different account holder (a common stolen-account scam) is held for the merchant instead of released.</p>
           {offers.didit && (
             <Button className="mt-2 gap-2" disabled={saving} onClick={withId}>
-              {saving ? <Loader2 className="animate-spin" /> : <UserCheck className="size-4" />} Verify with your ID (Didit: document + selfie)
+              {saving ? <Loader2 className="animate-spin" /> : <UserCheck className="size-4" />} {offers.diditSandbox ? "Try the Didit ID check (sandbox: test data)" : "Verify with your ID (Didit: document + selfie)"}
             </Button>
           )}
           {offers.mock && (

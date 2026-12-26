@@ -101,7 +101,7 @@ The pinned verifier (Nethermind's `rs-soroban-ultrahonk` at `1b40928`) checks th
 | Indicative naira rate (CBN official, display only) | Live | API `rate` tests |
 | MCP server (platform orders, alert receipts, reference marketplace); `skill.md` and `llms.txt` for agents | Built and tested; the files are live | MCP 19 tests (3 live on testnet), e2e `agents.spec` |
 | Bank template kit (`nfa template test`) | Built and tested; runs locally | 10 tests, [ADD_A_BANK](docs/ADD_A_BANK.md) |
-| KYC-backed name match | **Mock provider (labelled MOCK)** in the demo. Didit adapter (ID document + liveness; signed webhooks, decision re-read from Didit) built and tested; goes live when the Didit keys are set | API tests (KYC 2, Didit 10) |
+| KYC-backed name match | **Mock provider (labelled MOCK)** in the demo. Didit adapter (ID document + liveness; signed webhooks, decision re-read from Didit) built and tested; goes live when the Didit keys are set. With a Didit sandbox key the site labels it as test data | API tests (KYC 2, Didit 11) |
 
 **Built and tested, not run live (each needs an owner item).**
 
@@ -197,7 +197,7 @@ match-fund and TestBank Playwright specs against the local stack all pass.
 
 ```sh
 pnpm install
-pnpm -r test                                    # 276 TypeScript tests (+4 IMAP tests against a real mail server in CI; the SDK's native-proof test needs bb on PATH)
+pnpm -r test                                    # 277 TypeScript tests (+4 IMAP tests against a real mail server in CI; the SDK's native-proof test needs bb on PATH)
 cd contracts && cargo test --workspace          # 116 contract tests, incl. real-proof tests and property tests
 cd circuits && nargo test --workspace           # 46 circuit tests
 E2E_BASE_URL=https://no-fake-alert.vercel.app pnpm --filter @nofakealert/web exec playwright test

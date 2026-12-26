@@ -19,7 +19,7 @@ export function kycRoutes(kyc: Kyc | undefined, diditWebhookSecret: string | und
     const a = c.req.param("address");
     if (!ADDRESS.test(a)) return c.json({ error: "A Stellar address is required." }, 400);
     const r = await kyc?.get(a);
-    return c.json({ verified: !!r, provider: r?.provider ?? kyc?.provider ?? null, mock: (r?.provider ?? kyc?.provider) === "mock", offers: kyc?.offers ?? { mock: false, didit: false } });
+    return c.json({ verified: !!r, provider: r?.provider ?? kyc?.provider ?? null, mock: (r?.provider ?? kyc?.provider) === "mock", sandbox: !!r?.sandbox, offers: kyc?.offers ?? { mock: false, didit: false, diditSandbox: false } });
   });
   app.post("/didit/session", async (c) => {
     if (!kyc?.offers.didit) return c.json({ error: "Didit verification isn't configured here." }, 503);
