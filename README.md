@@ -189,6 +189,7 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/DECISIONS.md](docs/
 
 ```sh
 docker compose up          # web :3000, API :8787 with its own testnet desk, Postgres. No secrets needed.
+                           # The web app starts once the desk is ready on testnet: 1-2 minutes the first time.
 docker compose --profile merchant up # plus your own Teller (fill .env.teller from apps/teller/.env.example)
 ```
 
@@ -198,7 +199,7 @@ match-fund and TestBank Playwright specs against the local stack all pass.
 ```sh
 pnpm install
 pnpm -r test                                    # 285 TypeScript tests (+4 IMAP tests against a real mail server in CI; the SDK's native-proof test needs bb on PATH)
-cd contracts && cargo test --workspace          # 116 contract tests, incl. real-proof tests and property tests
+cd contracts && cargo test --workspace          # 120 contract tests, incl. real-proof tests and property tests
 cd circuits && nargo test --workspace           # 51 circuit tests
 E2E_BASE_URL=https://no-fake-alert.vercel.app pnpm --filter @nofakealert/web exec playwright test
                                                 # 33 browser tests: 32 on real testnet (passkeys included), 1 with a stubbed API

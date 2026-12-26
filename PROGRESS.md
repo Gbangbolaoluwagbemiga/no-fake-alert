@@ -16,7 +16,7 @@
 | 0 | Gate 0: bank email check | done (GTBank) | `docs/BANKS.md`; `nfa template test` on a real alert ([docs/ADD_A_BANK.md](docs/ADD_A_BANK.md)) | template kit tests | Opay and the other banks: owner to check their alerts |
 | 1 | Repo scaffold | done | `.github/workflows/ci.yml`; `docs/VERSIONS.md` | CI: fmt, clippy, contract, circuit and TS tests; web lint and build; e2e on main | – |
 | 2 | Gate 1 spike | done | tx [`91fce226…2500`](https://stellar.expert/explorer/testnet/tx/91fce226a713ac61bda6a5ab0ba913cbf909830f0c259c43ed370a2522332500) (`docs/EVIDENCE.md`) | verifier tests incl. real proof + budget | – (real-bank proofs: Runs A and B, `docs/EVIDENCE.md`) |
-| 3 | Contracts core | done | `cd contracts && cargo test --workspace` | 116 (escrow 60, verifier 14, arbitration 13, attest 12, match fund 9, registry 8) | – (2-of-3 multisig admin live since release v4, D-029) |
+| 3 | Contracts core | done | `cd contracts && cargo test --workspace` | 120 (escrow 64, verifier 14, arbitration 13, attest 12, match fund 9, registry 8) | – (2-of-3 multisig admin live since release v4, D-029) |
 | 4 | Circuits complete | done (TestBank, GTBank credit, Opay debit) | `cd circuits && nargo test --workspace`; prover tests | 51 circuit tests + 43 prover tests (credit, debit, T27 selection, GTBank and Opay body proofs) | GTBank debit; more banks |
 | 5 | Provers + benchmarks | done | `docs/BENCHMARKS.md`; `/testbank` proves in the browser | prover 14; e2e T20 | – (peak browser memory measured, BENCHMARKS) |
 | 6 | Web happy path | done | https://no-fake-alert.vercel.app | 20 Playwright tests on testnet, all passing against production (2026-12-17) | – |
