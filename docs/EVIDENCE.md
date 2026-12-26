@@ -291,7 +291,7 @@ Every escrow flow was then run again on the new contracts, through the live site
 | Fresh clone run with Docker (deal 10): released by the clone's own desk | [`55baee71…b5c2`](https://stellar.expert/explorer/testnet/tx/55baee71a865847b05ac31cb21281d9ad80c7b2382358d628e4789aad3fab5c2) |
 | Unpaid-deal cap (T55, `scripts/open-deal-cap.ts`): the fee relayer opens one buyer's first 3 unpaid deals and refuses the 4th (`OPEN_DEAL_LIMIT`, so no tx) | [`1372174c…5bb1`](https://stellar.expert/explorer/testnet/tx/1372174c2b8b46a378aaf7a88c20e9337d63a799a9cb367e98bdb50a29605bb1), [`bddadfaa…0b44`](https://stellar.expert/explorer/testnet/tx/bddadfaa3f82fa444d799b7129d5a4d1362a0e49e1cd7ae77bf376f941a40b44), [`e56e18ee…5efa`](https://stellar.expert/explorer/testnet/tx/e56e18eec7bf4b0d8e84f588842f81e3b5faafe6ca517e0fa25021e6a3325efa) |
 
-Stats, reputation and proof counts on the site read the current escrow, so they restarted from zero on 2026-12-26. The staking-tier, Classic default-release and real-bank transactions in these docs ran on earlier escrow versions and weren't repeated.
+Stats, reputation and proof counts on the site read the current escrow, so they restarted from zero on 2026-12-26. The staking-tier and Classic default-release transactions in these docs ran on earlier escrow versions and weren't repeated. Real-bank Run D ran on v0.7.0; Runs A to C came before it.
 
 ## Real bank, payer's side (Run C)
 
@@ -306,6 +306,17 @@ Stats, reputation and proof counts on the site read the current escrow, so they 
 | Fixed circuit `gtb_cred2` proposed through the 2-of-3 governance account (VK sha256 `b91f30565173b490…`, D-045) | [`5a8db88f…1c77`](https://stellar.expert/explorer/testnet/tx/5a8db88f2aa6cbb3c0c11a1f94332c69fb579613597e6d5318e09c7d303e1c77) |
 | Circuit activated after the 300 s timelock | [`6e8cfdae…3dc8`](https://stellar.expert/explorer/testnet/tx/6e8cfdae8a490e505060105c508888cbf377f21f6f8bd92c4f6a2014e2fc3dc8) |
 | Teller proves the same GTBank alert and calls `release_with_proof`; deal 15 → `Released` | [`1e528c54…4236`](https://stellar.expert/explorer/testnet/tx/1e528c54bfc900bb09c73d504303dda590ddf1fae1fc6f7c309c7c6b5d7d4236) |
+
+### Run D: ₦1,025 on escrow v0.7.0
+
+**Done (2026-12-26).** The first live amount of ₦1,000 or more, again proven from both sides. The two banks write it differently, and both circuits read their own bank's format: GTBank's alert says `NGN 1025`, Opay's says `₦1,025.00`.
+
+| Step | Tx / detail |
+|---|---|
+| A test buyer takes 0.625 USDC from the GTBank ad (ad 1, escrow v0.7.0); the contract picks **₦1,025.00** (₦1,000 plus a ₦25 unique offset; deal 19) | [`15195534…22e3`](https://stellar.expert/explorer/testnet/tx/15195534a4a16f825ec80dd25ce7f111a1cb888c830253d055e6c1c2f20722e3) |
+| The owner sends ₦1,025 from Opay to the GTBank account | both emails stay on the owner's Mac |
+| `scripts/real-claim.ts` proves the Opay alert locally (10.6 s) and calls `claim_paid`; deal 19 → `PaidClaimed` | [`7b5997f9…656f`](https://stellar.expert/explorer/testnet/tx/7b5997f9ecabca0347a61fbb2aaf62fdd74781bebcefa60138eafb08d6ff656f) |
+| Teller proves GTBank's credit alert (8.6 s) and calls `release_with_proof`; deal 19 → `Released`, about 20 s after the alert reached Teller's folder | [`a774c876…21f1`](https://stellar.expert/explorer/testnet/tx/a774c876ffb5b6329754ba7b1db44e49f50df9680219ac20d44cad27a3ce21f1) |
 
 ## Real bank proof
 

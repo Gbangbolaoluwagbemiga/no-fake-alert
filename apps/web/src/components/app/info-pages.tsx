@@ -70,7 +70,7 @@ export function ProofsView() {
 const MATRIX: Array<{ bank: string; status: "supported" | "pending"; note: string }> = [
   { bank: "TestBank (fictional)", status: "supported", note: "RSA-2048 · header-only · ToAddress binding · in the on-chain registry" },
   { bank: "GTBank", status: "supported", note: "Credit alerts · RSA-1024 (weaker than 2048) · body proof · ToAddress binding · in the on-chain registry (testnet)" },
-  { bank: "Opay", status: "supported", note: "Debit alerts (\"I've paid\") · RSA-2048 · body proof · BodyAccount binding · in the on-chain registry (testnet). A real ₦208 transfer was claimed on testnet on 2026-12-26" },
+  { bank: "Opay", status: "supported", note: "Debit alerts (\"I've paid\") · RSA-2048 · body proof · BodyAccount binding · in the on-chain registry (testnet). Two real transfers (₦208, ₦1,025) were claimed on testnet on 2026-12-26" },
   ...["Kuda", "Moniepoint", "Access Bank", "Zenith Bank", "UBA", "First Bank", "PalmPay"].map((bank) => ({
     bank,
     status: "pending" as const,
