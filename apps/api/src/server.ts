@@ -1,6 +1,7 @@
 import { serve } from "@hono/node-server";
+import { basicNodeSigner } from "@stellar/stellar-sdk/contract";
 import { initHasher } from "@nofakealert/prover";
-import { TESTNET, getDeal } from "@nofakealert/sdk";
+import { TESTNET, clients, getDeal, reader } from "@nofakealert/sdk";
 import { buildApp } from "./app";
 import { startDesk } from "./desk";
 import { startFund } from "./fund";
@@ -12,6 +13,7 @@ import { diditClient } from "./didit";
 import { loadEnv } from "./env";
 import { stellarOps } from "./stellar";
 import { openStore } from "./store";
+import { keepActive } from "./keep-active";
 import { createRelayer } from "./relayer";
 import { unpaidDealLimit } from "./unpaid-deals";
 import { startIndexer } from "./indexer";
@@ -35,6 +37,14 @@ const kyc = kycService(store, env.KYC_PROVIDER, didit);
 log("kyc", { mock: kyc.offers.mock, didit: kyc.offers.didit });
 const desk = await startDesk(env, TESTNET, ops, log, kyc);
 const sell = await startSellDesk(env, TESTNET, ops, log, desk.keypair, kyc);
+const deskEscrow = clients(TESTNET, { publicKey: desk.keypair.publicKey(), ...basicNodeSigner(desk.keypair, TESTNET.networkPassphrase) }).escrow;
+const openAds = keepActive({
+  adIds: () => [desk.state.adId, desk.state.eurcAdId, sell.state.adId],
+  isActive: async (id) => (await reader(TESTNET).ad(id)).active,
+  activate: (id) => ops.submit(desk.keypair.publicKey(), () => deskEscrow.set_ad_active({ ad_id: id, active: true })),
+  log,
+});
+setInterval(() => void openAds.check(), 30_000).unref();
 // On shutdown, pause the desk's ads first: a listed ad with no Teller behind it would take
 // buyers' deals that nothing auto-releases. Bounded so a slow RPC can't block the exit.
 let stopping = false;
@@ -43,7 +53,7 @@ for (const sig of ["SIGTERM", "SIGINT"] as const) {
     if (stopping) return;
     stopping = true;
     log("shutting down", { signal: sig });
-    void Promise.race([Promise.allSettled([desk.pause(), sell.pause()]), new Promise((r) => setTimeout(r, 20_000))])
+    void Promise.race([openAds.stop().then(() => Promise.allSettled([desk.pause(), sell.pause()])), new Promise((r) => setTimeout(r, 20_000))])
       .catch((e) => log("pause on shutdown failed", { error: errMsg(e) }))
       .finally(() => process.exit(0));
   });
