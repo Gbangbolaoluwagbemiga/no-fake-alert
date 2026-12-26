@@ -18,6 +18,8 @@ import { identifyAlert } from "@nofakealert/prover/browser";
 import { verifyDkimInBrowser } from "@/lib/dkim";
 import { useProver } from "@/hooks/use-prover";
 import type { ProverBank } from "@/workers/prove.worker";
+import { BankCheck } from "@/components/app/bank-check";
+import { BANKS_TO_TEST } from "@/lib/banks";
 import { NET, SITE_URL } from "@/lib/config";
 import { cn } from "@/lib/utils";
 
@@ -168,7 +170,8 @@ export function VerifyView() {
                 </label>
                 <Textarea value={paste} onChange={(e) => setPaste(e.target.value)} rows={4} placeholder="…or paste it from Gmail: ⋮ → Show original → Copy to clipboard" className="font-mono text-xs" />
                 <Button variant="outline" className="w-full" disabled={!paste.trim()} onClick={() => void load(paste)}>Check pasted email</Button>
-                <p className="text-xs text-muted-foreground">Read in this browser only. Supported now: {SUPPORTED}. Other banks are added once a real alert of theirs is checked and their key is in the on-chain registry.</p>
+                <p className="text-xs text-muted-foreground">Read in this browser only. Supported now: {SUPPORTED}. </p>
+                <p className="text-xs text-muted-foreground" data-testid="banks-to-test"><b className="text-foreground">Open for testing:</b> {BANKS_TO_TEST.join(", ")}, or any other bank. Load an alert to see whether that bank can be added. Its payments can&apos;t be proven until it is.</p>
               </TabsContent>
             </Tabs>
           </div>
@@ -191,6 +194,7 @@ export function VerifyView() {
                       {info.domain ? `Alerts signed by ${info.domain} can't be proven yet.` : "This email has no bank signature, so it proves nothing."} Supported now: {SUPPORTED}.
                     </p>
                   )}
+                  {unsupported && info.domain && <BankCheck key={eml} eml={eml} />}
                   <AnimatePresence>
                     {dkim && (
                       <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} data-testid="dkim-verdict"

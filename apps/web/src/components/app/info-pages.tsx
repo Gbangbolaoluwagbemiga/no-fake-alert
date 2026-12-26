@@ -11,6 +11,7 @@ import { AnimatedNumber } from "@/components/app/animated-number";
 import { chain, useRecentDeals, useStats } from "@/lib/chain";
 import { api } from "@/lib/api";
 import { RealBankProof } from "@/components/landing/real-bank-proof";
+import { BANKS_TO_TEST } from "@/lib/banks";
 import { API_URL, NET, REPO_URL } from "@/lib/config";
 import { cn } from "@/lib/utils";
 
@@ -71,10 +72,10 @@ const MATRIX: Array<{ bank: string; status: "supported" | "pending"; note: strin
   { bank: "TestBank (fictional)", status: "supported", note: "RSA-2048 · header-only · ToAddress binding · in the on-chain registry" },
   { bank: "GTBank", status: "supported", note: "Credit alerts · RSA-1024 (weaker than 2048) · body proof · ToAddress binding · in the on-chain registry (testnet)" },
   { bank: "Opay", status: "supported", note: "Debit alerts (\"I've paid\") · RSA-2048 · body proof · BodyAccount binding · in the on-chain registry (testnet). Two real transfers (₦208, ₦1,025) were claimed on testnet on 2026-12-26" },
-  ...["Kuda", "Moniepoint", "Access Bank", "Zenith Bank", "UBA", "First Bank", "PalmPay"].map((bank) => ({
+  ...BANKS_TO_TEST.map((bank) => ({
     bank,
     status: "pending" as const,
-    note: "Not verified yet: waiting on a real alert's DKIM header check (Gate 0)",
+    note: "Open for testing: not supported yet. Load a real alert on the Verify page to check whether it can be added",
   })),
 ];
 

@@ -167,6 +167,9 @@ importers:
       '@nofakealert/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
+      '@nofakealert/template-kit':
+        specifier: workspace:*
+        version: link:../../packages/template-kit
       '@noir-lang/noir_js':
         specifier: 1.0.0
         version: 1.0.0

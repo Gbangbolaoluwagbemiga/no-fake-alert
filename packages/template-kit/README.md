@@ -21,6 +21,7 @@ It checks:
 - which fields sit in the signed Subject vs the body;
 - the recipient binding (`ToAddress` or `BodyAccount`, T30).
 
-The library entry point is `analyzeEml(eml, keys)`.
+The library entry point is `await analyzeEml(eml, keys)`. It uses only WebCrypto, so it runs in Node and in
+browsers; the web app's /verify page uses it for banks that aren't supported yet.
 
 See [docs/ADD_A_BANK.md](../../docs/ADD_A_BANK.md) for the full path from "is it supportable?" to a registered circuit.

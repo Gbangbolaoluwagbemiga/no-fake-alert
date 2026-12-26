@@ -8,13 +8,18 @@ template plus circuit exist for it. Nothing here is assumed from a bank's reputa
 | TestBank (fictional) | **Supported** (testnet) | `alerts.testbank.nfa` | RSA-2048, `s=nfa2026`, in the on-chain registry | `ToAddress` | header-only | Lets anyone run the full flow. Its private key is a public test key (D-006). |
 | GTBank | **Supported on testnet (credit alerts)**: Gate 0 passed 2026-12-22; circuit `gtbank_credit` and key registered (docs/EVIDENCE.md); proves natively in Teller and in the browser on /verify (BENCHMARKS.md) | `gtbank.com` (bank-owned; `s=mail4`) | **RSA-1024** (weaker than 2048; see below) | `ToAddress` (`to` is in `h=`) | body (amount and credit/debit are only in the signed HTML body) | One real credit alert checked locally with `nfa template test`: signature verifies with the public DNS key, body hash `bh=` verifies, no `l=` tag, no duplicate headers. GTBank's mailer moves one soft line break between alerts; the circuit has accepted any position since 2026-12-26 (`gtb_cred2`, D-045). |
 | Opay | **Supported on testnet (debit alerts)** (in deals and on /verify; Gate 0 passed 2026-12-24; circuit `opay_debit` and key registered, escrow v0.6.0 accepts them, D-042, docs/EVIDENCE.md). A real ₦208 transfer was claimed on-chain on 2026-12-26 ([`1ee14a27…f01e`](https://stellar.expert/explorer/testnet/tx/1ee14a272cf858030bcb2f011998db8564b1a8da18889bf464f18092808bf01e)), and a ₦1,025 one on escrow v0.7.0 ([`7b5997f9…656f`](https://stellar.expert/explorer/testnet/tx/7b5997f9ecabca0347a61fbb2aaf62fdd74781bebcefa60138eafb08d6ff656f)). Credit alerts not checked yet | `opay-nigeria.com` (bank-owned; `s=nc2048`). A second signature by Opay's email provider (`env.etransmail.com`) is never used (T27) | RSA-2048 | debit: recipient's account digits **and** name in the signed body (`BodyAccount`); `to` is in `h=` | body (Subject is always "Transfer Successful"; recipient, amount and time are only in the signed HTML body) | `date` is **not** in `h=`: the time comes from the signed body's Transaction Date row (Lagos time). One real debit alert checked locally: signature verifies with the public DNS key, body hash verifies, no `l=`. Names over 37 characters aren't supported yet. |
-| Kuda | Not verified yet | – | – | – | – | |
-| Moniepoint | Not verified yet | – | – | – | – | |
-| Access Bank | Not verified yet | – | – | – | – | |
-| Zenith Bank | Not verified yet | – | – | – | – | |
-| UBA | Not verified yet | – | – | – | – | |
-| First Bank | Not verified yet | – | – | – | – | |
-| PalmPay | Not verified yet | – | – | – | – | |
+| Kuda | Open for testing: not supported, no real alert checked yet | – | – | – | – | |
+| Moniepoint | Open for testing: not supported, no real alert checked yet | – | – | – | – | |
+| Access Bank | Open for testing: not supported, no real alert checked yet | – | – | – | – | |
+| Zenith Bank | Open for testing: not supported, no real alert checked yet | – | – | – | – | |
+| UBA | Open for testing: not supported, no real alert checked yet | – | – | – | – | |
+| First Bank | Open for testing: not supported, no real alert checked yet | – | – | – | – | |
+| PalmPay | Open for testing: not supported, no real alert checked yet | – | – | – | – | |
+
+"Open for testing" means anyone can load an alert from that bank on
+[/verify](https://no-fake-alert.vercel.app/verify) and see whether the bank can be added. It reads the
+email in the browser and gives a report with no personal details to share. It proves no payment: that
+needs the bank's own template, circuit and registered key.
 
 What a bank needs (from the Gate 0 checklist): a `DKIM-Signature` whose `d=` is the bank's own
 domain (never a shared provider such as amazonses.com, T27), `h=` covering from, subject, date

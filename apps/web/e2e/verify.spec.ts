@@ -54,6 +54,26 @@ test.describe("Verify an alert (traders on any platform)", () => {
     await expect(page.getByRole("button", { name: "Make the proof" })).toBeDisabled();
   });
 
+  test("an alert from a bank that isn't supported yet can be checked, and never reads as a real payment", async ({ page }) => {
+    const root = join(__dirname, "../../../fixtures/testbank/layoutpay");
+    const key = readFileSync(join(root, "layoutpay-test-key.public.pem"), "utf8").replace(/-----[^-]+-----|\s/g, "");
+    // The fixture's domain doesn't exist, so its public DNS record is served here.
+    await page.route("https://cloudflare-dns.com/**", (r) => r.fulfill({ json: { Answer: [{ type: 16, data: `"v=DKIM1; p=${key.slice(0, 200)}" "${key.slice(200)}"` }] }, headers: { "access-control-allow-origin": "*" } }));
+    const sent: string[] = [];
+    page.on("request", (r) => sent.push(`${r.url()}\n${r.postData() ?? ""}`));
+    await page.goto("/verify");
+    await page.getByRole("tab", { name: "Use my email" }).click();
+    await expect(page.getByTestId("banks-to-test")).toContainText("Moniepoint");
+    await page.locator('input[type="file"]').setInputFiles(join(root, "debit-50013.eml"));
+    await page.getByRole("button", { name: "Check if this bank can be added" }).click();
+    await expect(page.getByTestId("bank-check")).toContainText("This bank can probably be added");
+    await expect(page.getByTestId("bank-check-warning")).toContainText("doesn't say the payment is real");
+    await expect(page.getByRole("button", { name: "Make the proof" })).toBeDisabled();
+    const report = await page.getByTestId("bank-check-report").innerText();
+    for (const secret of ["50,013", "@", "Transfer Successful", "0123453456"]) expect(report).not.toContain(secret);
+    for (const s of sent) expect(s).not.toContain("DKIM-Signature");
+  });
+
   test("an unknown receipt id says so", async ({ page }) => {
     await page.goto("/r/0123456789abcdef0123");
     await expect(page.getByText("No such receipt.")).toBeVisible({ timeout: 30_000 });

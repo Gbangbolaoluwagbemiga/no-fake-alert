@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import { resolveTxt } from "node:dns/promises";
 import { parseArgs } from "node:util";
 import { dkimSignatures, parseMessage } from "@nofakealert/prover";
-import { analyzeEml } from "./analyze";
+import { analyzeEml, keyRecordName } from "./analyze";
 
 const USAGE = "usage: nfa template test <file.eml> [--key key.pem | --dns] [--json]";
 const [group, cmd, ...rest] = process.argv.slice(2);
@@ -30,15 +30,15 @@ const keys: Record<string, string> = {};
 const sigs = dkimSignatures(parseMessage(eml));
 if (values.key) {
   const k = readFileSync(values.key, "utf8");
-  for (const s of sigs) keys[`${s.selector}._domainkey.${s.domain}`] = k;
+  for (const s of sigs) keys[keyRecordName(s)] = k;
 } else if (values.dns) {
   for (const s of sigs) {
-    const name = `${s.selector}._domainkey.${s.domain}`;
+    const name = keyRecordName(s);
     try { keys[name] = (await resolveTxt(name)).map((r) => r.join("")).join(""); } catch { /* reported as unknown key size */ }
   }
 }
 
-const r = analyzeEml(eml, keys);
+const r = await analyzeEml(eml, keys);
 if (values.json) {
   console.log(JSON.stringify({ ...r, subject: undefined, from: undefined, to: undefined }, null, 2));
 } else {
@@ -48,7 +48,7 @@ if (values.json) {
     console.log(`DKIM d=${s.domain} s=${s.selector} a=${s.algorithm} c=${s.canonicalization} l=${s.bodyLengthTag ?? "none"} key=${s.keyBits ?? "?"} bits  h=${s.signedHeaders.join(":")}`);
   }
   console.log(`Signed Subject has: amount ${r.subjectHas.amount ? "yes" : "no"}, type ${r.subjectHas.kind ?? "no"}, masked account ${r.subjectHas.maskedAccount ? "yes" : "no"}, NFA reference ${r.subjectHas.reference ? "yes" : "no"}`);
-  console.log(`Body has: amount ${r.bodyHas.amount ? "yes" : "no"}, masked account ${r.bodyHas.maskedAccount ? "yes" : "no"}, session ID ${r.bodyHas.sessionId ? "yes" : "no"}`);
+  console.log(`Body has: amount ${r.bodyHas.amount ? "yes" : "no"}, account digits ${r.bodyHas.account ? "yes" : "no"}, date ${r.bodyHas.date ? "yes" : "no"}, session ID ${r.bodyHas.sessionId ? "yes" : "no"}`);
   console.log("");
   for (const f of r.findings) console.log(`${icon[f.level]} ${f.check}: ${f.detail}`);
   console.log(`\n${r.supported ? "SUPPORTABLE" : "NOT SUPPORTABLE"} (${r.proofPath} proof${r.binding.toAddress ? ", ToAddress binding" : r.binding.bodyAccount ? ", BodyAccount binding" : ""}). Nothing was sent anywhere.`);

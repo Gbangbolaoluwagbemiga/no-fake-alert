@@ -7,6 +7,10 @@ live takes longer: a template, a circuit and two timelocked registrations.
 pasted into an issue or committed. The repo ignores `*.eml` outside `fixtures/testbank/`.
 Keep real alerts somewhere like `~/nfa-private/`.
 
+**No terminal?** Load the alert on [/verify](https://no-fake-alert.vercel.app/verify) under "Use my
+email" and press "Check if this bank can be added". It runs the same checks in your browser. Only the
+signing domain's public key is looked up, in public DNS through Cloudflare.
+
 ## 1. Save one alert (1 minute)
 
 In Gmail, open a credit alert, then choose **⋮ → Show original → Download original**. Save it
@@ -29,7 +33,7 @@ The report covers:
 | DKIM `d=`, `s=`, `a=`, `c=` | The signing domain gets pinned in the registry. `a=` must be `rsa-sha256`. |
 | `d=` is the bank's own domain | Shared provider domains (amazonses.com, sendgrid.net, mailgun.org…) are rejected (T27). |
 | `l=` absent | A body-length tag lets anyone append unsigned text (T4). |
-| `h=` covers from, subject and date (and to) | Unsigned headers can be edited. `to` is needed for ToAddress binding (T30). |
+| `h=` covers from, subject and date (and to) | Unsigned headers can be edited. If `date` isn't signed, the signed body must show the time, as Opay's does. `to` is needed for ToAddress binding (T30). |
 | No duplicate From/Subject/Date/To | Duplicates are a known DKIM confusion trick (T5). |
 | Signature verifies locally | The key, the canonicalization and the body hash all check out. |
 | Amount, type and masked account in the signed Subject | If they are there, a header-only proof works: fast and cheap. |
