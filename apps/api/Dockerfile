@@ -19,4 +19,7 @@ RUN pnpm install --frozen-lockfile --filter "@nofakealert/api..."
 
 ENV NODE_ENV=production PORT=8787
 EXPOSE 8787
-CMD ["pnpm", "--filter", "@nofakealert/api", "start"]
+# Run the server itself, not through pnpm: on SIGTERM pnpm exits at once and takes the server
+# down before it can pause its desk's ads (server.ts), leaving them listed with no Teller.
+WORKDIR /app/apps/api
+CMD ["node", "--import", "tsx", "src/server.ts"]
