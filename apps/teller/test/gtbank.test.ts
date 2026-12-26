@@ -13,7 +13,7 @@ const priv = readFileSync(join(dir, "layoutbank-test-key.private.pem"), "utf8");
 const INBOX = "desk@merchant.example";
 const cfg: PipelineConfig = {
   template: LAYOUT_TEMPLATE,
-  circuitId: "gtb_credit",
+  circuitId: "gtb_cred2",
   circuit: { bytecode: "", abi: { parameters: [], return_type: null, error_types: {} } } as never,
   bankPublicKeyPem: readFileSync(join(dir, "layoutbank-test-key.public.pem"), "utf8"),
   alertAddress: INBOX,
@@ -46,7 +46,7 @@ describe("Teller, GTBank mode (body proof)", () => {
     const { chain, releases } = chainWith({ "5001300": 9n });
     const r = await processAlert(alert(), cfg, chain, prover);
     expect(r.outcome).toBe("released");
-    expect(releases).toEqual([{ id: 9n, circuit: "gtb_credit" }]);
+    expect(releases).toEqual([{ id: 9n, circuit: "gtb_cred2" }]);
     expect(r.steps.find((s) => s.step === "parsed")).toMatchObject({ amountKobo: "5001300", reference: null, last4: "3456" });
   });
 

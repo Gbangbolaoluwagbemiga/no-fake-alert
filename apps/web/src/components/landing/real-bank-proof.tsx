@@ -64,7 +64,7 @@ export function RealBankProof({ heading = true }: { heading?: boolean }) {
             ))}
           </dl>
           <p className="mt-5 text-xs text-muted-foreground">
-            Honest note: two real transfers so far, both made by the project&apos;s builder, on testnet. This is the first; the second (₦639) released escrowed USDC in 19 s. GTBank signs with a 1024-bit key, weaker than 2048. The email never left the laptop that proved it; the chain holds the proof and its public outputs only.
+            Honest note: three real transfers so far, all made by the project&apos;s builder, on testnet. This is the first. The second (₦639) released escrowed USDC in 19 s; the third (₦208) was proven from both sides, Opay&apos;s debit alert and GTBank&apos;s credit alert. GTBank signs with a 1024-bit key, weaker than 2048. The email never left the laptop that proved it; the chain holds the proof and its public outputs only.
           </p>
         </motion.div>
       </div>

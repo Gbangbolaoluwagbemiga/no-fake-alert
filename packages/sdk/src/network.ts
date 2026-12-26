@@ -29,7 +29,7 @@ export const TESTNET: NfaNetwork = {
     /** Proof of naira payment for any P2P platform: verify-only, no funds, no admin (contracts/nfa-attest). */
     attest: "CDUENQ5PV2FXEGQ5TE4SKNSJWAKNFUMSME2D62MLFACNDAZEIK5TEMMZ",
   },
-  circuits: { testbankCredit: "tb_credit", testbankDebit: "tb_debit", gtbankCredit: "gtb_credit" },
+  circuits: { testbankCredit: "tb_credit", testbankDebit: "tb_debit", gtbankCredit: "gtb_cred2" },
 };
 
 /** Display symbol for an asset contract the escrow allows ("USDC", "EURC"); the id itself otherwise. */

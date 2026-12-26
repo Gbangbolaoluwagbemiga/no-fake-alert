@@ -13,7 +13,8 @@
 //!    account holder's name) comes before it; sender-written narration appears only later,
 //!    in the Description and Remarks cells, so a sender can't plant a fake copy there.
 //! 3. From that sentence to the masked account number the body is fixed template: it is
-//!    checked byte for byte, so the four account digits read are the real ones.
+//!    checked byte for byte, so the four account digits read are the real ones. Only the
+//!    soft line break inside the sentence may move (D-045).
 //! 4. The Amount row is the bank's fixed row: the circuit checks its label and cells, and the
 //!    label line occurs exactly once in the tail, so a narration can't add a second one.
 //!    The amount is whole naira (GTBank shows no kobo for whole amounts) and must be digits
@@ -45,8 +46,16 @@ global MAX_PADDED: u32 = 4224; // MAX_TAIL + 72, rounded up to whole 64-byte blo
 global CREDIT_MAX_OFFSET: u32 = 2048;
 global MAX_AMOUNT_DIGITS: u32 = 10;
 
-/// From the fixed CREDIT sentence to the masked account number (bank template, 569 bytes).
-global CREDIT_TO_ACCOUNT: [u8; 569] = "We wish to inform you that a CREDIT transaction occurred =\r\non your account with us.\r\n </td>\r\n </tr>\r\n <tr>\r\n <td colspan=3D\"10\">\r\n &nbsp;\r\n </td>\r\n </tr>\r\n <tr>\r\n <td colspan=3D\"10\">\r\n The details of this transaction are shown below:\r\n </td>\r\n </tr>\r\n <tr>\r\n <td colspan=3D\"10\"></td>\r\n </tr>\r\n <tr>\r\n <td colspan=3D\"10\">\r\n <h4>\r\n <u>Transaction Notification</u>\r\n </h4>\r\n </td>\r\n </tr>\r\n <tr>\r\n <td>\r\n <table width=3D\"1520px\" border=3D\"0\">\r\n <tr>\r\n <td width=3D\"130\">\r\n Account Number\r\n </td>\r\n <td width=3D\"10\">\r\n :\r\n </td>\r\n <td colspan=3D\"8\" width=3D\"549\">\r\n ******"
+/// The bank's fixed sentence, without the quoted-printable soft line break ("=" CRLF) that
+/// GTBank's mailer puts somewhere inside it. Where the break falls depends on the mailer's line
+/// limit (two positions seen on real alerts), so the prover says where it is (`wrap_at`).
+global CREDIT_SENTENCE: [u8; 81] = "We wish to inform you that a CREDIT transaction occurred on your account with us."
+    .as_bytes();
+global SOFT_BREAK: [u8; 3] = "=\r\n".as_bytes();
+/// The sentence as it appears in the body, break included.
+global WRAPPED_LEN: u32 = 84;
+/// From the end of that sentence to the masked account number (bank template).
+global SENTENCE_TO_ACCOUNT: [u8; 485] = "\r\n </td>\r\n </tr>\r\n <tr>\r\n <td colspan=3D\"10\">\r\n &nbsp;\r\n </td>\r\n </tr>\r\n <tr>\r\n <td colspan=3D\"10\">\r\n The details of this transaction are shown below:\r\n </td>\r\n </tr>\r\n <tr>\r\n <td colspan=3D\"10\"></td>\r\n </tr>\r\n <tr>\r\n <td colspan=3D\"10\">\r\n <h4>\r\n <u>Transaction Notification</u>\r\n </h4>\r\n </td>\r\n </tr>\r\n <tr>\r\n <td>\r\n <table width=3D\"1520px\" border=3D\"0\">\r\n <tr>\r\n <td width=3D\"130\">\r\n Account Number\r\n </td>\r\n <td width=3D\"10\">\r\n :\r\n </td>\r\n <td colspan=3D\"8\" width=3D\"549\">\r\n ******"
     .as_bytes();
 /// The Amount row up to the value: label cell, ':' cell, then "NGN&nbsp;".
 global AMOUNT_ROW: [u8; 87] = "<td width=3D\"130\">\r\n Amount\r\n </td>\r\n <td>\r\n :\r\n </td>\r\n <td colspan=3D\"8\">\r\n NGN&nbsp;"
@@ -55,6 +64,37 @@ global AMOUNT_ROW: [u8; 87] = "<td width=3D\"130\">\r\n Amount\r\n </td>\r\n <td
 global CELL_END: [u8; 8] = "\r\n </td>".as_bytes();
 /// The Amount label line; must appear exactly once in the tail.
 global AMOUNT_LABEL: [u8; 11] = "\r\n Amount\r\n".as_bytes();
+
+/// Asserts that CREDIT_SENTENCE sits at `at` with exactly one soft break, before its byte
+/// `wrap_at`. A soft break means nothing in quoted-printable, so its position can't change what
+/// the email says; every byte of the sentence, "CREDIT" included, is still checked.
+fn assert_wrapped_sentence<let N: u32>(tail: [u8; N], at: u32, wrap_at: u32) {
+    assert((wrap_at >= 1) & (wrap_at < CREDIT_SENTENCE.len()), "bad line break position");
+    assert(at + WRAPPED_LEN <= N, "literal out of range");
+    let mut before = true; // still in front of the break
+    for i in 0..WRAPPED_LEN {
+        let starts = i == wrap_at;
+        before = before & !starts;
+        let mut expected: u8 = 0;
+        if i < CREDIT_SENTENCE.len() {
+            if before {
+                expected = CREDIT_SENTENCE[i];
+            }
+        }
+        if starts {
+            expected = SOFT_BREAK[0];
+        } else if i == wrap_at + 1 {
+            expected = SOFT_BREAK[1];
+        } else if i == wrap_at + 2 {
+            expected = SOFT_BREAK[2];
+        } else if !before {
+            if i >= 3 {
+                expected = CREDIT_SENTENCE[i - 3];
+            }
+        }
+        assert(tail[at + i] == expected, "not GTBank's CREDIT sentence");
+    }
+}
 
 fn main(
     header: BoundedVec<u8, MAX_HEADER>,
@@ -79,6 +119,7 @@ fn main(
     tail: [u8; MAX_TAIL],
     tail_len: u32,
     credit_at: u32,
+    wrap_at: u32,
     amount_at: u32,
     amount_len: u32,
     to_salt: Field,
@@ -137,15 +178,16 @@ fn main(
 
     // 8. The fixed CREDIT sentence, early in the body, then fixed template to the account.
     assert(
-        credit_at + CREDIT_TO_ACCOUNT.len() + 4 + CELL_END.len() <= tail_len,
+        credit_at + WRAPPED_LEN + SENTENCE_TO_ACCOUNT.len() + 4 + CELL_END.len() <= tail_len,
         "credit sentence outside the tail",
     );
     assert(
         (body_len - tail_len) + credit_at < CREDIT_MAX_OFFSET,
         "credit sentence too late in the body",
     );
-    assert_bytes_at(tail, credit_at, CREDIT_TO_ACCOUNT); // the fixed "CREDIT" decides the kind (rule 5)
-    let account_at = credit_at + CREDIT_TO_ACCOUNT.len();
+    assert_wrapped_sentence(tail, credit_at, wrap_at); // the fixed "CREDIT" decides the kind (rule 5)
+    assert_bytes_at(tail, credit_at + WRAPPED_LEN, SENTENCE_TO_ACCOUNT);
+    let account_at = credit_at + WRAPPED_LEN + SENTENCE_TO_ACCOUNT.len();
     let account_last4 = parse_digits::<MAX_TAIL, 4>(tail, account_at);
     assert_bytes_at(tail, account_at + 4, CELL_END);
 
@@ -183,4 +225,47 @@ fn main(
         0, // session_id_hash: debit only
         0, // sender_name_hash: not exposed by this template
     ]
+}
+
+fn wrapped_sentence(wrap_at: u32) -> [u8; 100] {
+    let mut out: [u8; 100] = [0; 100];
+    for i in 0..CREDIT_SENTENCE.len() {
+        let at = if i < wrap_at { i } else { i + 3 };
+        out[at] = CREDIT_SENTENCE[i];
+    }
+    for j in 0..3 {
+        out[wrap_at + j] = SOFT_BREAK[j];
+    }
+    out
+}
+
+#[test]
+fn test_credit_sentence_accepted_at_every_line_break() {
+    for w in 1..CREDIT_SENTENCE.len() {
+        assert_wrapped_sentence(wrapped_sentence(w), 0, w);
+    }
+}
+
+#[test(should_fail_with = "not GTBank's CREDIT sentence")]
+fn test_credit_sentence_break_must_be_where_the_prover_says() {
+    assert_wrapped_sentence(wrapped_sentence(57), 0, 60);
+}
+
+#[test(should_fail_with = "not GTBank's CREDIT sentence")]
+fn test_credit_sentence_with_one_letter_changed_rejected() {
+    let mut s = wrapped_sentence(60);
+    s[29] = 68; // "CREDIT" -> "DREDIT"
+    assert_wrapped_sentence(s, 0, 60);
+}
+
+#[test(should_fail_with = "not GTBank's CREDIT sentence")]
+fn test_credit_sentence_with_text_in_place_of_the_break_rejected() {
+    let mut s = wrapped_sentence(57);
+    s[57] = 78; // "=" CRLF -> "N" CRLF
+    assert_wrapped_sentence(s, 0, 57);
+}
+
+#[test(should_fail_with = "bad line break position")]
+fn test_credit_sentence_break_outside_the_sentence_rejected() {
+    assert_wrapped_sentence(wrapped_sentence(57), 0, CREDIT_SENTENCE.len());
 }

@@ -5,7 +5,7 @@
  * GTBank's own key. Values are fictional.
  */
 import { createPrivateKey, generateKeyPairSync, sign } from "node:crypto";
-import { GTBANK_AMOUNT_ROW, GTBANK_CELL_END, GTBANK_CREDIT, GTBANK_CREDIT_TO_ACCOUNT, type BankTemplate } from "@nofakealert/bank-templates";
+import { GTBANK_AMOUNT_ROW, GTBANK_CELL_END, GTBANK_CREDIT, GTBANK_CREDIT_TO_ACCOUNT, gtbankCreditToAccount, type BankTemplate } from "@nofakealert/bank-templates";
 import { dkimSignatures, parseMessage, relaxedBody, sha256FromState, SHA256_IV, signedHeaderString, bytesToBase64 } from "@nofakealert/prover";
 
 export const LAYOUT_DOMAIN = "layoutbank.test";
@@ -25,6 +25,8 @@ export interface LayoutAlert {
   date?: string;
   /** Replaces "CREDIT" in the fixed sentence (to build a debit-shaped alert). */
   kindWord?: string;
+  /** Moves the soft line break inside the fixed sentence (GTBank's mailers differ). */
+  wrapAt?: number;
   /** Extra bank-side bytes before the CREDIT sentence (pushes it later in the body). */
   preamblePad?: number;
   signedHeaders?: string;
@@ -41,7 +43,8 @@ export function layoutBody(a: LayoutAlert): string {
     " <tr>\r\n <td>\r\n Dear ADA FICTIONAL CUSTOMER\r\n </td>\r\n </tr>\r\n" +
     " <tr>\r\n <td>\r\n <u>LayoutBank electronic Notification Service</u>\r\n </td>\r\n </tr>\r\n" +
     ' <tr>\r\n <td colspan=3D"10">\r\n ';
-  const fixed = a.kindWord ? GTBANK_CREDIT_TO_ACCOUNT.replace("CREDIT", a.kindWord) : GTBANK_CREDIT_TO_ACCOUNT;
+  const sentence = a.wrapAt === undefined ? GTBANK_CREDIT_TO_ACCOUNT : gtbankCreditToAccount(a.wrapAt);
+  const fixed = a.kindWord ? sentence.replace("CREDIT", a.kindWord) : sentence;
   return (
     preamble + fixed + a.last4 + GTBANK_CELL_END + "\r\n </tr>\r\n" +
     row("Transaction Location", "205") +

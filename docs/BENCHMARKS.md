@@ -11,7 +11,7 @@ The "non-ZK" column is the previous toolchain (bb 0.87.0, nargo 1.0.0-beta.9, D-
 | Circuit | Gates (UltraHonk) | Non-ZK (old libs) | Notes | Command |
 |---|---|---|---|---|
 | `testbank_credit` | 204,043 (< 2^18) | 223,576 | header-only, RSA-2048, ToAddress binding, 1,024-byte header | `bb gates -t evm -b circuits/target/testbank_credit.json` |
-| `gtbank_credit` | 797,407 (< 2^20) | – | **body proof**: RSA-1024 over a 1,536-byte header, plus SHA-256 of up to 4,096 bytes of body tail from an off-circuit midstate, two fixed template literals (569 and 87 bytes) and the amount cell | `bb gates -t evm -b circuits/target/gtbank_credit.json` |
+| `gtbank_credit` | 799,537 (< 2^20) | – | **body proof**: RSA-1024 over a 1,536-byte header, plus SHA-256 of up to 4,096 bytes of body tail from an off-circuit midstate, two fixed template literals (569 bytes with one movable line break, and 87 bytes) and the amount cell | `bb gates -t evm -b circuits/target/gtbank_credit.json` |
 | `opay_debit` | 1,044,240 (< 2^20) | – | **body proof**: RSA-2048 over a 1,536-byte header, plus SHA-256 of up to 8,192 bytes of body tail, a fixed 1,472-byte chain of Opay rows with four typed holes, and the recipient's Name row | `bb gates -t evm -b circuits/target/opay_debit.json` |
 
 ## Proving

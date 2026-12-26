@@ -22,9 +22,10 @@
   },
   "banks": {
     "GTBANK": {
-      "circuit": "gtb_credit",
+      "circuit": "gtb_cred2",
       "registry_proposal": 1,
-      "verifier_proposal": 2,
+      "verifier_proposal": 4,
+      "previous_circuit": "gtb_credit",
       "key": "gtbank.com s=mail4 RSA-1024"
     },
     "OPAY": {

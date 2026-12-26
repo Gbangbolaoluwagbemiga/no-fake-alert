@@ -264,14 +264,17 @@ A real Opay debit alert (it stays in `~/nfa-private/`) proves natively in 7–9.
 
 ## Real bank, payer's side (Run C)
 
-**Claim done (2026-12-26).** A payer proved a real Opay debit alert against a deal at another bank (GTBank), and the escrow accepted it. The deal is `PaidClaimed`; its USDC has not been released yet.
+**Done (2026-12-26).** A payer proved a real Opay debit alert against a deal at another bank (GTBank), and the escrow accepted it. GTBank's own credit alert for the same transfer then released the USDC.
 
 | Step | Tx / detail |
 |---|---|
 | A test buyer takes 0.1 USDC from the GTBank ad (ad 3, escrow v0.6.0); the contract picks **₦208.00** (deal 15) | [`5ba35e23…503e`](https://stellar.expert/explorer/testnet/tx/5ba35e2368952529f030912a4f8f4ca9946f9e354e9f60f075fccb3e60ce503e) |
 | The owner sends ₦208 from Opay to the GTBank account; Opay emails its signed debit alert | the email stays on the owner's Mac |
 | `scripts/real-claim.ts` proves the Opay alert locally (9.5 s) and calls `claim_paid`; deal 15 → `PaidClaimed` | [`1ee14a27…f01e`](https://stellar.expert/explorer/testnet/tx/1ee14a272cf858030bcb2f011998db8564b1a8da18889bf464f18092808bf01e) |
-| GTBank's credit alert for the same transfer goes to Teller | **refused, nothing released.** GTBank wraps one fixed sentence of its alert at a different word in some emails, and the `gtbank_credit` circuit accepts only one of the two wraps, so a genuine alert with the other wrap is refused (fails closed; found on a real alert, 2026-12-26). Its DKIM signature is valid |
+| GTBank's credit alert for the same transfer goes to Teller | **refused at first**, though its DKIM signature is valid: GTBank's mailer had put the soft line break of one fixed sentence at another word, and the circuit accepted only the old position. Nothing was released |
+| Fixed circuit `gtb_cred2` proposed through the 2-of-3 governance account (VK sha256 `b91f30565173b490…`, D-045) | [`5a8db88f…1c77`](https://stellar.expert/explorer/testnet/tx/5a8db88f2aa6cbb3c0c11a1f94332c69fb579613597e6d5318e09c7d303e1c77) |
+| Circuit activated after the 300 s timelock | [`6e8cfdae…3dc8`](https://stellar.expert/explorer/testnet/tx/6e8cfdae8a490e505060105c508888cbf377f21f6f8bd92c4f6a2014e2fc3dc8) |
+| Teller proves the same GTBank alert and calls `release_with_proof`; deal 15 → `Released` | [`1e528c54…4236`](https://stellar.expert/explorer/testnet/tx/1e528c54bfc900bb09c73d504303dda590ddf1fae1fc6f7c309c7c6b5d7d4236) |
 
 ## Real bank proof
 

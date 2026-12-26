@@ -33,6 +33,7 @@ export interface BodyCreditCircuitInputs {
   tail: number[];
   tail_len: number;
   credit_at: number;
+  wrap_at: number;
   amount_at: number;
   amount_len: number;
   to_salt: string;
@@ -83,6 +84,7 @@ export function buildBodyCreditInputs(
     tail: [...tail, ...new Array(template.maxBodyTail - tail.length).fill(0)],
     tail_len: tail.length,
     credit_at: fields.creditAt - tailStart,
+    wrap_at: fields.wrapAt,
     amount_at: fields.amountAt - tailStart,
     amount_len: fields.amountNaira.length,
     to_salt: hex(salts.to),
@@ -102,7 +104,7 @@ export function buildBodyCreditInputs(
   return { inputs, facts };
 }
 
-type HeaderInputs = Omit<BodyCreditCircuitInputs, "body_state" | "body_len" | "tail" | "tail_len" | "credit_at" | "amount_at" | "amount_len" | "to_salt">;
+type HeaderInputs = Omit<BodyCreditCircuitInputs, "body_state" | "body_len" | "tail" | "tail_len" | "credit_at" | "wrap_at" | "amount_at" | "amount_len" | "to_salt">;
 
 /**
  * The header half of a body proof's inputs: signed header bytes, key and signature limbs, and

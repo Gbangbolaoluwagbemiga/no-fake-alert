@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { Noir, type CompiledCircuit, type InputMap } from "@noir-lang/noir_js";
-import { GTBANK_AMOUNT_ROW, GTBANK_CREDIT, GTBANK_CREDIT_TO_ACCOUNT, parseGtbankCreditBody } from "@nofakealert/bank-templates";
+import { GTBANK_AMOUNT_ROW, GTBANK_CREDIT, GTBANK_CREDIT_SENTENCE, GTBANK_CREDIT_TO_ACCOUNT, GTBANK_SENTENCE_TO_ACCOUNT, parseGtbankCreditBody } from "@nofakealert/bank-templates";
 import { createHash } from "node:crypto";
 import {
   bodyHeaderInputs, buildBodyCreditInputs, commitments, dkimSignatures, parseMessage, signedHeaderString, initHasher, modulusFromKey, OUTPUT_NAMES, sha256FromState, sha256Midstate, SHA256_IV,
@@ -52,7 +52,8 @@ describe("GTBank template literals", () => {
   it("are identical in the circuit and in TypeScript", () => {
     const src = readFileSync(join(root, "circuits/gtbank_credit/src/main.nr"), "utf8");
     const noir = (s: string) => JSON.stringify(s).slice(1, -1).replace(/\\r/g, "\\r");
-    expect(src).toContain(`[u8; ${GTBANK_CREDIT_TO_ACCOUNT.length}] = "${noir(GTBANK_CREDIT_TO_ACCOUNT)}"`);
+    expect(src).toContain(`[u8; ${GTBANK_CREDIT_SENTENCE.length}] = "${noir(GTBANK_CREDIT_SENTENCE)}"`);
+    expect(src).toContain(`[u8; ${GTBANK_SENTENCE_TO_ACCOUNT.length}] = "${noir(GTBANK_SENTENCE_TO_ACCOUNT)}"`);
     expect(src).toContain(`[u8; ${GTBANK_AMOUNT_ROW.length}] = "${noir(GTBANK_AMOUNT_ROW)}"`);
   });
 });
@@ -81,6 +82,18 @@ describe("gtbank_credit circuit (LayoutBank fixture: GTBank's layout, a test key
     const tail = [...inputs.tail];
     tail[at] = "9".charCodeAt(0);
     await expect(run({ ...inputs, tail })).rejects.toThrow(/body does not match the signed body hash/);
+  }, 120_000);
+
+  it("accepts the alert wherever GTBank's mailer breaks the fixed sentence (D-045)", async () => {
+    for (const wrapAt of [57, 60, 30]) {
+      const { inputs, facts } = build({ wrapAt });
+      expect(inputs.wrap_at).toBe(wrapAt);
+      expect(facts).toMatchObject({ amountKobo: 5_001_300n, last4: "3456" });
+      expect((await run(inputs)).amountKobo).toBe(5_001_300n);
+    }
+    expect(() => build({ wrapAt: 60, kindWord: "DEBIT" })).toThrow(/not a LAYOUTBANK credit alert/);
+    // A prover can't misreport where the break is.
+    await expect(run({ ...build({ wrapAt: 60 }).inputs, wrap_at: 57 })).rejects.toThrow(/CREDIT sentence/);
   }, 120_000);
 
   it("a second Amount row planted in the narration is refused", async () => {
@@ -140,12 +153,12 @@ describe("gtbank_credit circuit (LayoutBank fixture: GTBank's layout, a test key
   }, 120_000);
 });
 
-// The owner's real GTBank alert, if present on this machine. Never in CI, never committed:
+// The owner's real GTBank alerts, if present on this machine (both line breaks seen so far). Never in CI, never committed:
 // the email stays in ~/nfa-private and this test prints nothing from it.
-const real = join(homedir(), "nfa-private/gtbank-credit.eml");
+const reals = ["gtbank-credit.eml", "gtbank-credit-208.eml"].map((f) => join(homedir(), "nfa-private", f)).filter((f) => existsSync(f));
 const realKey = join(homedir(), "nfa-private/gtbank-mail4.pem");
-describe.skipIf(!existsSync(real) || !existsSync(realKey))("real GTBank alert (local only)", () => {
-  it("builds inputs and the circuit accepts it", async () => {
+describe.skipIf(reals.length === 0 || !existsSync(realKey))("real GTBank alert (local only)", () => {
+  it.each(reals.map((f, i) => [i + 1, f] as const))("builds inputs and the circuit accepts alert %i", async (_n, real) => {
     const { inputs, facts } = buildBodyCreditInputs(readFileSync(real, "utf8"), GTBANK_CREDIT, modulusFromKey(readFileSync(realKey, "utf8")), { to: 1n });
     const out = await run(inputs);
     expect(out.amountKobo).toBe(facts.amountKobo);

@@ -53,6 +53,8 @@ export interface BodyFields {
   last4: string;
   /** Offset of the first byte the circuit anchors on. */
   creditAt: number;
+  /** Where the soft line break falls inside the bank's fixed sentence. */
+  wrapAt: number;
   /** Offset of the Amount row. */
   amountAt: number;
 }
