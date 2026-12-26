@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, BadgeCheck, Check, Copy, Cpu, EyeOff, FileUp, Loader2, Mail, MailWarning, Share2, ShieldCheck, ShieldX, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Buffer } from "buffer";
-import { formatNaira } from "@nofakealert/sdk";
+import { checkReceipt, formatNaira, type ReceiptCheck } from "@nofakealert/sdk";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,12 +14,14 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
-import { identifyAlert } from "@nofakealert/prover/browser";
+import { keyRecordName } from "@nofakealert/template-kit";
+import { dkimSignatures, identifyAlert, keyLimbs, modulusFromKey, parseMessage } from "@nofakealert/prover/browser";
 import { verifyDkimInBrowser } from "@/lib/dkim";
 import { useProver } from "@/hooks/use-prover";
 import type { ProverBank } from "@/workers/prove.worker";
 import { BankCheck } from "@/components/app/bank-check";
-import { BANKS_TO_TEST } from "@/lib/banks";
+import { BANKS_TO_TEST, BETA_BANKS, BETA_BANK_NAMES } from "@/lib/banks";
+import { dkimKeyFromDns } from "@/lib/dkim-dns";
 import { NET, SITE_URL } from "@/lib/config";
 import { cn } from "@/lib/utils";
 
@@ -28,7 +30,7 @@ import { cn } from "@/lib/utils";
  * registered circuits. Real Nigerian banks join once their alert format is checked (Gate 0) and
  * their key is in nfa_registry.
  */
-const BANKS: Record<string, { id: ProverBank; name: string; pem: string; circuits: { credit?: string; debit?: string }; note?: string }> = {
+const BANKS: Record<string, { id: ProverBank; name: string; /** Missing for beta banks: read from DNS. */ pem?: string; beta?: boolean; circuits: { credit?: string; debit?: string }; note?: string }> = {
   "alerts.testbank.nfa": { id: "TESTBANK", name: "TestBank (fictional demo bank)", pem: "/circuits/testbank-nfa2026.pem", circuits: { credit: NET.circuits.testbankCredit, debit: NET.circuits.testbankDebit } },
   // Real bank. Its key is GTBank's own (public DNS, RSA-1024) and is in nfa_registry. Credit alerts
   // only; the proof covers the signed HTML body, so it takes longer than TestBank's header proof.
@@ -36,6 +38,8 @@ const BANKS: Record<string, { id: ProverBank; name: string; pem: string; circuit
   // Real bank, sent transfers only (Opay's "Transfer Successful" email). Its own RSA-2048 key is in
   // nfa_registry; the email service's second signature on the same alert is never used (T27).
   "opay-nigeria.com": { id: "OPAY", name: "Opay", pem: "/circuits/opay-nc2048.pem", circuits: { debit: NET.circuits.opayDebit }, note: "Opay proofs cover the email body, so they take longer: about 15–40 s on a laptop, longer on a phone." },
+  // Beta: which key signs their alerts isn't confirmed, so the circuit id depends on the key found.
+  ...Object.fromEntries(Object.entries(BETA_BANKS).map(([domain, b]) => [domain, { id: b.id, name: b.name, beta: true, circuits: { credit: NET.betaCircuits[b.id][2048] } }])),
 };
 const DOMAINS = Object.keys(BANKS);
 const SUPPORTED = "TestBank (demo), GTBank credit alerts (money received) and Opay transfer alerts (money sent)";
@@ -60,17 +64,33 @@ export function VerifyView() {
   const prover = useProver();
   const [publishing, setPublishing] = useState(false);
   const [receipt, setReceipt] = useState<null | { id: string; sameAlert: string[] }>(null);
+  /** Beta banks: the signer's public key from DNS ("missing" if it couldn't be fetched) and what Stellar said about the proof. */
+  const [betaKey, setBetaKey] = useState<string | null>(null);
+  const [keyMissing, setKeyMissing] = useState(false);
+  const [stellar, setStellar] = useState<ReceiptCheck | null>(null);
+  const loads = useRef(0);
 
   const info = useMemo(() => (eml ? identifyAlert(eml, DOMAINS) : null), [eml]);
   const bank = info?.domain ? BANKS[info.domain] : undefined;
 
   const load = async (text: string, fromDemoBank = false) => {
-    setEml(text); setIsDemo(fromDemoBank); setDkim(null); setReceipt(null); prover.reset();
+    setEml(text); setIsDemo(fromDemoBank); setDkim(null); setReceipt(null); setBetaKey(null); setKeyMissing(false); setStellar(null); prover.reset();
+    const mine = ++loads.current; // a slow key lookup must not land on an alert loaded after it
     const i = identifyAlert(text, DOMAINS);
     const b = i.domain ? BANKS[i.domain] : undefined;
     if (!b) return;
-    const pem = await (await fetch(b.pem)).text();
-    setDkim(await verifyDkimInBrowser(text, pem, i.domain!));
+    let key: string | null;
+    if (b.pem) key = await (await fetch(b.pem)).text();
+    else {
+      const sig = dkimSignatures(parseMessage(text)).find((x) => x.domain === i.domain)!;
+      key = await dkimKeyFromDns(keyRecordName(sig)).catch(() => null);
+    }
+    if (mine !== loads.current) return;
+    if (!key) return setKeyMissing(true);
+    const verdict = await verifyDkimInBrowser(text, key, i.domain!);
+    if (mine !== loads.current) return;
+    if (b.beta) setBetaKey(key);
+    setDkim(verdict);
   };
 
   const makeDemo = async () => {
@@ -94,8 +114,8 @@ export function VerifyView() {
 
   const prove = async () => {
     if (!eml || !info?.kind) return;
-    setReceipt(null);
-    try { await prover.prove(eml, { to: salt(), name: salt() }, info.kind, bank?.id ?? "TESTBANK"); } catch { /* the state shows it */ }
+    setReceipt(null); setStellar(null);
+    try { await prover.prove(eml, { to: salt(), name: salt() }, info.kind, bank?.id ?? "TESTBANK", betaKey ?? undefined); } catch { /* the state shows it */ }
   };
 
   const publish = async () => {
@@ -107,6 +127,16 @@ export function VerifyView() {
       if (!circuit) return;
       const r = await api.publishReceipt({ circuit, proof: Buffer.from(proof).toString("base64"), publicInputs: Buffer.from(publicInputs).toString("base64") });
       setReceipt(r);
+    } catch (e) { toast.error((e as Error).message); } finally { setPublishing(false); }
+  };
+
+  /** Beta proofs: Stellar checks them (read-only), but they get no shareable receipt (the API refuses unregistered keys). */
+  const checkOnStellar = async () => {
+    if (prover.state.status !== "done" || !betaKey || (bank?.id !== "ACCESS" && bank?.id !== "ZENITH")) return;
+    setPublishing(true);
+    try {
+      const { proof, publicInputs } = prover.state.result;
+      setStellar(await checkReceipt({ circuit: NET.betaCircuits[bank.id][keyLimbs(modulusFromKey(betaKey)).bits], proof, publicInputs }, NET));
     } catch (e) { toast.error((e as Error).message); } finally { setPublishing(false); }
   };
 
@@ -171,6 +201,7 @@ export function VerifyView() {
                 <Textarea value={paste} onChange={(e) => setPaste(e.target.value)} rows={4} placeholder="…or paste it from Gmail: ⋮ → Show original → Copy to clipboard" className="font-mono text-xs" />
                 <Button variant="outline" className="w-full" disabled={!paste.trim()} onClick={() => void load(paste)}>Check pasted email</Button>
                 <p className="text-xs text-muted-foreground">Read in this browser only. Supported now: {SUPPORTED}. </p>
+                <p className="text-xs text-muted-foreground" data-testid="beta-banks"><b className="text-foreground">Beta:</b> {BETA_BANK_NAMES.join(" and ")} credit alerts. You can make a proof and check it on Stellar, but it can&apos;t pay an order yet.</p>
                 <p className="text-xs text-muted-foreground" data-testid="banks-to-test"><b className="text-foreground">Open for testing:</b> {BANKS_TO_TEST.join(", ")}, or any other bank. Load an alert to see whether that bank can be added. Its payments can&apos;t be proven until it is.</p>
               </TabsContent>
             </Tabs>
@@ -194,14 +225,20 @@ export function VerifyView() {
                       {info.domain ? `Alerts signed by ${info.domain} can't be proven yet.` : "This email has no bank signature, so it proves nothing."} Supported now: {SUPPORTED}.
                     </p>
                   )}
-                  {unsupported && info.domain && <BankCheck key={eml} eml={eml} />}
+                  {bank?.beta && (
+                    <p className="rounded-2xl border border-naira/40 bg-naira/8 p-4 text-xs text-muted-foreground" data-testid="beta-note">
+                      <b className="text-naira">{bank.name} is in beta.</b> We built this from published examples of its alerts, not from a real one, so yours may not match. No {bank.name} key is registered on-chain, so a proof can&apos;t pay an order. If you have a real alert, the report below is what we need to finish it.
+                    </p>
+                  )}
+                  {keyMissing && <p className="rounded-2xl border border-naira/40 bg-naira/8 p-4 text-naira" data-testid="key-missing">We couldn&apos;t find the key that signed this in {info.domain}&apos;s public DNS, so we can&apos;t tell whether the alert is real. Don&apos;t release anything for it.</p>}
+                  {(unsupported || bank?.beta) && info.domain && <BankCheck key={eml} eml={eml} />}
                   <AnimatePresence>
                     {dkim && (
                       <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} data-testid="dkim-verdict"
                         className={cn("flex items-start gap-3 rounded-2xl border p-4", dkim.ok ? "border-verified/30 bg-verified/8" : "border-forged/40 bg-forged/8")}>
                         {dkim.ok ? <ShieldCheck className="mt-0.5 size-5 shrink-0 text-verified" /> : <ShieldX className="mt-0.5 size-5 shrink-0 text-forged" />}
                         <div>
-                          <p className={cn("font-semibold", dkim.ok ? "text-verified" : "text-forged")}>{dkim.ok ? `Signed by ${bank?.name}` : "FORGED: the bank's signature is broken"}</p>
+                          <p className={cn("font-semibold", dkim.ok ? "text-verified" : "text-forged")}>{dkim.ok ? (bank?.beta ? `Signature matches a key published by ${info.domain}` : `Signed by ${bank?.name}`) : "FORGED: the bank's signature is broken"}</p>
                           <p className="text-muted-foreground">{dkim.ok ? "Nothing in the signed parts was changed." : "Something was edited after the bank signed it. Don't release anything for this alert."}</p>
                         </div>
                       </motion.div>
@@ -241,7 +278,21 @@ export function VerifyView() {
               )}
               {s.status === "error" && <p className="mt-4 rounded-2xl border border-forged/40 bg-forged/8 p-4 text-sm text-forged">{s.message}</p>}
 
-              {s.status === "done" && !receipt && (
+              {s.status === "done" && bank?.beta && (
+                <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="mt-5 space-y-3">
+                  <p className="text-sm">Proof ready in {(s.totalMs / 1000).toFixed(1)}s: a credit of <span className="font-semibold">{formatNaira(BigInt(s.result.outputs.amountKobo ?? 0))}</span>.</p>
+                  {!stellar && <Button className="w-full gap-2" onClick={checkOnStellar} disabled={publishing}>{publishing ? <Loader2 className="animate-spin" /> : <ShieldCheck />} Check it on Stellar</Button>}
+                  {stellar && (
+                    <div className="space-y-1.5 rounded-2xl border border-naira/40 bg-naira/8 p-4 text-sm" data-testid="beta-result">
+                      <p className={cn("font-semibold", stellar.ok ? "text-verified" : "text-forged")}>{stellar.ok ? "Stellar's verifier accepted the proof" : stellar.reason}</p>
+                      {stellar.ok && !stellar.keyRegistered && <p className="text-naira">Not proof of payment yet: the key that signed this alert isn&apos;t in the on-chain registry. Don&apos;t release anything for it.</p>}
+                    </div>
+                  )}
+                  <p className="text-xs text-muted-foreground">Read-only: nothing is published or spent. Beta proofs don&apos;t get a receipt to share.</p>
+                </motion.div>
+              )}
+
+              {s.status === "done" && !bank?.beta && !receipt && (
                 <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="mt-5 space-y-3">
                   <p className="text-sm">
                     Proof ready in {(s.totalMs / 1000).toFixed(1)}s: {info?.kind === "debit" ? "a debit" : "a credit"} of{" "}

@@ -32,6 +32,13 @@ describe("payment receipts", () => {
     expect(got).toMatchObject({ circuit: "tb_credit", proof: b64(64), publicInputs: b64(64) });
   });
 
+  it("refuses a proof signed by a key that isn't in the registry, whatever bank it names", async () => {
+    const { post } = await setup(async () => ({ ...ok("ee"), keyRegistered: false }) as ReceiptCheck);
+    const r = await post({ circuit: "acc_cr2048", proof: b64(64), publicInputs: b64(64) });
+    expect(r.status).toBe(422);
+    expect((await r.json()).error).toMatch(/registry/);
+  });
+
   it("the same bytes give the same receipt; another proof of the same alert is listed on both", async () => {
     const { app, post } = await setup(async () => ok("bb"));
     const a = (await (await post({ circuit: "tb_credit", proof: b64(64), publicInputs: b64(64) })).json()) as { id: string };

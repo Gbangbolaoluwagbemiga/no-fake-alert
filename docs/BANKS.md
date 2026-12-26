@@ -10,11 +10,17 @@ template plus circuit exist for it. Nothing here is assumed from a bank's reputa
 | Opay | **Supported on testnet (debit alerts)** (in deals and on /verify; Gate 0 passed 2026-12-24; circuit `opay_debit` and key registered, escrow v0.6.0 accepts them, D-042, docs/EVIDENCE.md). A real ₦208 transfer was claimed on-chain on 2026-12-26 ([`1ee14a27…f01e`](https://stellar.expert/explorer/testnet/tx/1ee14a272cf858030bcb2f011998db8564b1a8da18889bf464f18092808bf01e)), and a ₦1,025 one on escrow v0.7.0 ([`7b5997f9…656f`](https://stellar.expert/explorer/testnet/tx/7b5997f9ecabca0347a61fbb2aaf62fdd74781bebcefa60138eafb08d6ff656f)). Credit alerts not checked yet | `opay-nigeria.com` (bank-owned; `s=nc2048`). A second signature by Opay's email provider (`env.etransmail.com`) is never used (T27) | RSA-2048 | debit: recipient's account digits **and** name in the signed body (`BodyAccount`); `to` is in `h=` | body (Subject is always "Transfer Successful"; recipient, amount and time are only in the signed HTML body) | `date` is **not** in `h=`: the time comes from the signed body's Transaction Date row (Lagos time). One real debit alert checked locally: signature verifies with the public DNS key, body hash verifies, no `l=`. Names over 37 characters aren't supported yet. |
 | Kuda | Open for testing: not supported, no real alert checked yet | – | – | – | – | |
 | Moniepoint | Open for testing: not supported, no real alert checked yet | – | – | – | – | |
-| Access Bank | Open for testing: not supported, no real alert checked yet | – | – | – | – | |
-| Zenith Bank | Open for testing: not supported, no real alert checked yet | – | – | – | – | |
+| Access Bank | **Beta, credit alerts** (D-048): a proof can be made on /verify and checked on Stellar, but **can't pay anything**. No real alert checked yet | `accessbankplc.com` (expected) | None registered. Its DNS has 1024- and 2048-bit keys, so there is a circuit for each | `ToAddress` | header-only | Subject from one published sample: `AccessAlert Transaction Alert [Credit: 30,000.00 NGN]` |
+| Zenith Bank | **Beta, credit alerts** (D-048): same as Access. No real alert checked yet | `zenithbank.com` (expected) | None registered; a circuit for each key size | `ToAddress` | header-only | Only a debit sample is published (`ZENITH BANK TRANSACTION ALERT[DEBIT:NGN53.75]`); the credit wording is inferred from it |
 | UBA | Open for testing: not supported, no real alert checked yet | – | – | – | – | |
 | First Bank | Open for testing: not supported, no real alert checked yet | – | – | – | – | |
 | PalmPay | Open for testing: not supported, no real alert checked yet | – | – | – | – | |
+
+**"Beta"** means the circuits are written, tested and registered on testnet, but from published samples
+([sources](research/2026-12-26-bank-email-alerts.md)), not from a real alert. No key of these banks is in
+`nfa_registry`, so no contract accepts their proofs as payment, Teller ignores them, and the API gives them no
+receipt. One real money-received alert per bank would show the signing key, whether `To:` is signed, and whether
+the Subject matches. If it all matches, only the key needs registering; if not, the circuit changes first.
 
 "Open for testing" means anyone can load an alert from that bank on
 [/verify](https://no-fake-alert.vercel.app/verify) and see whether the bank can be added. It reads the

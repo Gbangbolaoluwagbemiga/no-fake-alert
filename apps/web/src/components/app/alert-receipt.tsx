@@ -70,7 +70,7 @@ export function AlertReceipt({ id }: { id: string }) {
           {genuine ? <BadgeCheck className="size-4" /> : <AlertTriangle className="size-4" />}
           {demoBank
             ? "Demo receipt (TestBank): not proof of a real payment"
-            : genuine ? "Genuine bank alert, proven on Stellar" : "Proof checks out, but the bank key isn't registered for that date"}
+            : genuine ? "Genuine bank alert, proven on Stellar" : "Not proof of payment: the key that signed this isn't registered for that date"}
         </p>
         {demoBank && (
           <p className="mt-2 text-sm text-muted-foreground" data-testid="demo-bank-note">
@@ -118,7 +118,7 @@ export function AlertReceipt({ id }: { id: string }) {
         <Button asChild><Link href="/verify">Prove your own alert</Link></Button>
         <Button asChild variant="outline"><Link href="/platforms">For platforms</Link></Button>
       </div>
-      <p className="mt-6 text-xs text-muted-foreground">Stellar testnet. TestBank is a fictional bank with a real DKIM key in the on-chain registry, so anyone can try the full flow. GTBank credit alerts and Opay transfer alerts are supported too; other banks are added once a real alert of theirs passes the checks in the bank matrix.</p>
+      <p className="mt-6 text-xs text-muted-foreground">Stellar testnet. TestBank is a fictional bank with a real DKIM key in the on-chain registry, so anyone can try the full flow. GTBank credit alerts and Opay transfer alerts are supported too; other banks get receipts once a real alert of theirs passes the checks in the bank matrix.</p>
     </Wrap>
   );
 }

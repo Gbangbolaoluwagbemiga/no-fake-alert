@@ -13,6 +13,7 @@ The "non-ZK" column is the previous toolchain (bb 0.87.0, nargo 1.0.0-beta.9, D-
 | `testbank_credit` | 204,043 (< 2^18) | 223,576 | header-only, RSA-2048, ToAddress binding, 1,024-byte header | `bb gates -t evm -b circuits/target/testbank_credit.json` |
 | `gtbank_credit` | 799,537 (< 2^20) | – | **body proof**: RSA-1024 over a 1,536-byte header, plus SHA-256 of up to 4,096 bytes of body tail from an off-circuit midstate, two fixed template literals (569 bytes with one movable line break, and 87 bytes) and the amount cell | `bb gates -t evm -b circuits/target/gtbank_credit.json` |
 | `opay_debit` | 1,044,240 (< 2^20) | – | **body proof**: RSA-2048 over a 1,536-byte header, plus SHA-256 of up to 8,192 bytes of body tail, a fixed 1,472-byte chain of Opay rows with four typed holes, and the recipient's Name row | `bb gates -t evm -b circuits/target/opay_debit.json` |
+| `access_credit_*`, `zenith_credit_*` (beta) | 261,340 with a 1024-bit key, 273,220 with a 2048-bit one (< 2^19) | – | header-only, ToAddress binding, 1,536-byte header, the whole Subject checked | `bb gates -t evm -b circuits/target/access_credit_2048.json` |
 
 ## Proving
 
@@ -24,6 +25,7 @@ The "non-ZK" column is the previous toolchain (bb 0.87.0, nargo 1.0.0-beta.9, D-
 | bb.js 6.1 in a browser Web Worker, 8 threads, cross-origin isolated | **15.1 s** first proof (includes downloading the circuit, wasm and proving parameters); **6.0 s** the next | 13.8 s (first) | headless Chromium on the owner's Mac against https://no-fake-alert.vercel.app/testbank, click "Generate proof" to "Public outputs" |
 | Native `bb prove`, `gtbank_credit` (a real GTBank alert, 2026-12-22) | 7.2 s; witness ~3 s; peak RSS 1.4 GB. The first run on a machine took 102 s, downloading the larger proving parameters | – | `scripts/prove-alert.ts --template gtbank_credit` |
 | Native `bb prove`, `opay_debit` (a real Opay debit alert, 2026-12-24) | 9.4 s; witness 2.5 s (the LayoutPay fixture: 7.6–7.9 s) | – | `scripts/prove-alert.ts --template opay_debit` |
+| Native `bb prove`, the four beta circuits (fictional alerts, 2026-12-27) | 1.9–2.1 s with `--write_vk`; proofs of 9,536 bytes (1024-bit key) and 9,920 bytes (2048-bit) | – | `pnpm --filter @nofakealert/scripts beta-banks` |
 | bb.js 6.1 in a browser Web Worker, `gtbank_credit` (the real ₦639 GTBank alert, 2026-12-22) | **17.5 s** from "Make the proof" to "Proof ready" (proving 14.1 s, 8 threads); needs 2^20 proving-parameter points (a 32 MiB download, cached after the first proof) | – | headless Chromium (Apple M1 Pro, 8 cores) on a local `next dev` build of /verify, loading the alert under "Use my email". A phone will be slower and needs more free memory than for TestBank |
 | bb.js 6.1 in a browser Web Worker, `opay_debit` (the real ₦1,025 Opay alert, 2026-12-26) | **20.1 s** from "Make the proof" to "Publish the receipt", first proof, circuit and proving parameters loaded from localhost | – | headless Chromium on the same Mac, a local production build of /verify. One run |
 | Proof size | 9,536 bytes (`gtbank_credit`: 10,304) | 14,592 bytes | |

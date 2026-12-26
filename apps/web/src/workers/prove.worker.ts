@@ -15,11 +15,11 @@
  */
 import { Noir, type CompiledCircuit, type InputMap } from "@noir-lang/noir_js";
 import { Barretenberg, UltraHonkBackend } from "@aztec-foundation/bb.js";
-import { GTBANK_CREDIT, OPAY_DEBIT, TESTBANK_CREDIT, TESTBANK_DEBIT, type BankTemplate } from "@nofakealert/bank-templates";
-import { buildAlertInputs, decodePublicOutputs, decodeReference, hexToBytes, initHasher, modulusFromKey } from "@nofakealert/prover/browser";
+import { accessCredit, GTBANK_CREDIT, OPAY_DEBIT, TESTBANK_CREDIT, TESTBANK_DEBIT, zenithCredit, type BankTemplate } from "@nofakealert/bank-templates";
+import { buildAlertInputs, decodePublicOutputs, decodeReference, hexToBytes, initHasher, keyLimbs, modulusFromKey } from "@nofakealert/prover/browser";
 
-export type ProverBank = "TESTBANK" | "GTBANK" | "OPAY";
-export type ProveRequest = { eml: string; salts: { to: string; name: string }; kind?: "credit" | "debit"; bank?: ProverBank };
+export type ProverBank = "TESTBANK" | "GTBANK" | "OPAY" | "ACCESS" | "ZENITH";
+export type ProveRequest = { eml: string; salts: { to: string; name: string }; kind?: "credit" | "debit"; bank?: ProverBank; key?: string };
 export type ProveMessage =
   | { type: "stage"; stage: "loading" | "parsing" | "witness" | "proving"; at: number }
   | { type: "facts"; amountKobo: string; reference: string | null; last4: string; to: string; date: string }
@@ -51,7 +51,7 @@ self.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
 };
 
 /** What each bank needs here: its circuit file, its public DKIM key and its template. */
-const SETUP: Record<ProverBank, Partial<Record<"credit" | "debit", { circuit: string; pem: string; template: BankTemplate; srsSize?: number }>>> = {
+const SETUP: Record<Exclude<ProverBank, "ACCESS" | "ZENITH">, Partial<Record<"credit" | "debit", { circuit: string; pem: string; template: BankTemplate; srsSize?: number }>>> = {
   TESTBANK: {
     credit: { circuit: "/circuits/testbank_credit.json", pem: "/circuits/testbank-nfa2026.pem", template: TESTBANK_CREDIT },
     debit: { circuit: "/circuits/testbank_debit.json", pem: "/circuits/testbank-nfa2026.pem", template: TESTBANK_DEBIT },
@@ -60,6 +60,8 @@ const SETUP: Record<ProverBank, Partial<Record<"credit" | "debit", { circuit: st
   GTBANK: { credit: { circuit: "/circuits/gtbank_credit.json", pem: "/circuits/gtbank-mail4.pem", template: GTBANK_CREDIT, srsSize: 2 ** 20 } },
   OPAY: { debit: { circuit: "/circuits/opay_debit.json", pem: "/circuits/opay-nc2048.pem", template: OPAY_DEBIT, srsSize: 2 ** 20 } },
 };
+const NAMES: Record<ProverBank, string> = { GTBANK: "GTBank", OPAY: "Opay", TESTBANK: "TestBank", ACCESS: "Access Bank", ZENITH: "Zenith Bank" };
+const BETA = { ACCESS: accessCredit, ZENITH: zenithCredit };
 const circuits = new Map<string, CompiledCircuit>();
 const pems = new Map<string, string>();
 
@@ -70,13 +72,15 @@ self.onmessage = async (ev: MessageEvent<ProveRequest>) => {
     post({ type: "stage", stage: "loading", at: performance.now() });
     const kind = ev.data.kind ?? "credit";
     const bank = ev.data.bank ?? "TESTBANK";
-    const setup = SETUP[bank][kind];
-    if (!setup) throw new Error(`${({ GTBANK: "GTBank", OPAY: "Opay", TESTBANK: "TestBank" } as const)[bank]} ${kind} alerts can't be proven yet.`);
+    // Beta banks: the page passes the signer's key from the bank's DNS, and its size picks the circuit.
+    const beta = bank === "ACCESS" || bank === "ZENITH";
+    const template = beta ? (kind === "credit" && ev.data.key ? BETA[bank](keyLimbs(modulusFromKey(ev.data.key)).bits) : undefined) : SETUP[bank][kind]?.template;
+    const setup = beta ? template && { circuit: `/circuits/${template.circuit}.json`, pem: null, srsSize: undefined } : SETUP[bank][kind];
+    if (!setup || !template) throw new Error(`${NAMES[bank]} ${kind} alerts can't be proven yet.`);
     if (!circuits.has(setup.circuit)) circuits.set(setup.circuit, (await (await fetch(setup.circuit)).json()) as CompiledCircuit);
-    if (!pems.has(setup.pem)) pems.set(setup.pem, await (await fetch(setup.pem)).text());
+    if (setup.pem && !pems.has(setup.pem)) pems.set(setup.pem, await (await fetch(setup.pem)).text());
     const circuit = circuits.get(setup.circuit)!;
-    const pem = pems.get(setup.pem)!;
-    const template = setup.template;
+    const pem = setup.pem ? pems.get(setup.pem)! : ev.data.key!;
     await initHasher();
 
     post({ type: "stage", stage: "parsing", at: performance.now() });

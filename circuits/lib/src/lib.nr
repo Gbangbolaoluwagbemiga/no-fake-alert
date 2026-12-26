@@ -20,6 +20,7 @@ pub mod address;
 pub mod amount;
 pub mod date;
 pub mod body;
+pub mod subject_credit;
 
 /// A run of bytes inside the header: `index` is the first byte, `length` the count.
 pub struct Sequence {

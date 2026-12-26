@@ -117,6 +117,7 @@ export function buildCreditInputs(
   template: BankTemplate,
   modulus: bigint,
   salts: { to: bigint; name: bigint },
+  toKobo: (printed: string) => bigint = nairaToKobo,
 ): { inputs: CreditCircuitInputs; facts: AlertFacts } {
   const msg = parseMessage(eml);
   const sig = pickBankSignature(dkimSignatures(msg), template);
@@ -169,7 +170,7 @@ export function buildCreditInputs(
     name_salt: hex(salts.name),
   };
   const facts: AlertFacts = {
-    amountKobo: nairaToKobo(fields.amount),
+    amountKobo: toKobo(fields.amount),
     last4: fields.last4,
     senderName: fields.name,
     narration: fields.narration,

@@ -1,0 +1,8 @@
+[package]
+name = "zenith_credit_2048"
+type = "bin"
+authors = ["No Fake Alert"]
+compiler_version = ">=1.0.0"
+
+[dependencies]
+nfa_lib = { path = "../lib" }

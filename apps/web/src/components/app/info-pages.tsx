@@ -11,7 +11,7 @@ import { AnimatedNumber } from "@/components/app/animated-number";
 import { chain, useRecentDeals, useStats } from "@/lib/chain";
 import { api } from "@/lib/api";
 import { RealBankProof } from "@/components/landing/real-bank-proof";
-import { BANKS_TO_TEST } from "@/lib/banks";
+import { BANKS_TO_TEST, BETA_BANK_NAMES } from "@/lib/banks";
 import { API_URL, NET, REPO_URL } from "@/lib/config";
 import { cn } from "@/lib/utils";
 
@@ -68,10 +68,15 @@ export function ProofsView() {
 
 /* ---------------- Banks / registry ---------------- */
 
-const MATRIX: Array<{ bank: string; status: "supported" | "pending"; note: string }> = [
+const MATRIX: Array<{ bank: string; status: "supported" | "beta" | "pending"; note: string }> = [
   { bank: "TestBank (fictional)", status: "supported", note: "RSA-2048 · header-only · ToAddress binding · in the on-chain registry" },
   { bank: "GTBank", status: "supported", note: "Credit alerts · RSA-1024 (weaker than 2048) · body proof · ToAddress binding · in the on-chain registry (testnet)" },
   { bank: "Opay", status: "supported", note: "Debit alerts (\"I've paid\") · RSA-2048 · body proof · BodyAccount binding · in the on-chain registry (testnet). Two real transfers (₦208, ₦1,025) were claimed on testnet on 2026-12-26" },
+  ...BETA_BANK_NAMES.map((bank) => ({
+    bank,
+    status: "beta" as const,
+    note: "Beta, credit alerts: you can make a proof and check it on Stellar. Built from published samples; its key isn't registered, so it can't pay anything until a real alert confirms it",
+  })),
   ...BANKS_TO_TEST.map((bank) => ({
     bank,
     status: "pending" as const,
@@ -125,7 +130,7 @@ export function BanksView() {
           <div className="overflow-hidden rounded-3xl border bg-card/60">
             {MATRIX.map((m) => (
               <div key={m.bank} className="flex items-start gap-3 border-b px-5 py-3.5 last:border-0">
-                {m.status === "supported" ? <BadgeCheck className="mt-0.5 size-4 shrink-0 text-verified" /> : <Clock className="mt-0.5 size-4 shrink-0 text-muted-foreground" />}
+                {m.status === "supported" ? <BadgeCheck className="mt-0.5 size-4 shrink-0 text-verified" /> : <Clock className={cn("mt-0.5 size-4 shrink-0", m.status === "beta" ? "text-naira" : "text-muted-foreground")} />}
                 <div className="text-sm"><p className="font-medium">{m.bank}</p><p className="text-xs text-muted-foreground">{m.note}</p>{m.bank === "GTBank" && <a href="#real-bank" className="text-xs text-verified underline-offset-4 hover:underline">A real transfer, proven on testnet ↓</a>}</div>
               </div>
             ))}

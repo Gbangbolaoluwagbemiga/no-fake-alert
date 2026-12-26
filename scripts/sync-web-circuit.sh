@@ -11,3 +11,7 @@ jq -c "del(.debug_symbols, .file_map)" circuits/target/gtbank_credit.json > apps
 cp fixtures/banks/gtbank.com-mail4.public.pem apps/web/public/circuits/gtbank-mail4.pem
 jq -c "del(.debug_symbols, .file_map)" circuits/target/opay_debit.json > apps/web/public/circuits/opay_debit.json
 cp fixtures/banks/opay-nigeria.com-nc2048.public.pem apps/web/public/circuits/opay-nc2048.pem
+# Beta banks (docs/BANKS.md): no key file, the page reads the signer's key from the bank's public DNS.
+for c in access_credit_1024 access_credit_2048 zenith_credit_1024 zenith_credit_2048; do
+  jq -c "del(.debug_symbols, .file_map)" circuits/target/$c.json > apps/web/public/circuits/$c.json
+done

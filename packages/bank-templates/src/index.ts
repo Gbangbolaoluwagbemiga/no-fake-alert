@@ -118,3 +118,4 @@ export function koboToNaira(kobo: bigint): string {
 export * from "./names";
 export * from "./gtbank";
 export * from "./opay";
+export * from "./subject-credit";

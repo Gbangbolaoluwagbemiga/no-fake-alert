@@ -47,6 +47,9 @@ export function receipts(o: { net: NfaNetwork; store: Store; check?: typeof chec
     if (!lim.ok) return c.json({ error: `Receipt limit reached. Try again in ${lim.retryAfter}s.` }, 429);
     const v: ReceiptCheck = await check({ circuit: b.data.circuit, proof, publicInputs: inputs }, o.net);
     if (!v.ok) return c.json({ error: v.reason }, 422);
+    // A circuit accepts any signing key; only the registry says whose it is. Without this, someone
+    // could sign an "Access Bank" alert with their own key and share a receipt that names the bank.
+    if (!v.keyRegistered) return c.json({ error: "The key that signed this alert isn't in the on-chain registry, so it can't have a receipt." }, 422);
     const ids = await sameAlert(v.facts.nullifier);
     if (ids.length >= MAX_PER_ALERT) return c.json({ error: "This alert already has too many receipts." }, 409);
     const stored: StoredReceipt = { circuit: b.data.circuit, proof: b.data.proof, publicInputs: b.data.publicInputs, createdAt: new Date().toISOString(), nullifier: v.facts.nullifier };

@@ -352,3 +352,16 @@ Also observed: the owner first forwarded the older ₦119 alert to the Telegram 
 ## EURC trade (2026-12-26)
 
 Circle's faucet sent 20 testnet EURC to the desk ([`40f3fe06…8cf5`](https://stellar.expert/explorer/testnet/tx/40f3fe0633c2fdf429051a47dccac2b77ce2abf9c13b816477a0eeae40ff8cf5)) and the desk opened its EURC ad (ad 7) by itself. On the live site (`eurc.spec`), a test buyer took 1 EURC (deal 13), a forged alert was blocked, and the genuine TestBank alert released the EURC: [`437133ef…0635`](https://stellar.expert/explorer/testnet/tx/437133ef55308cba00eff857a8cca9d70225b7aaceffe33d759cfab9d1800635).
+
+## Access and Zenith beta circuits (2026-12-27; D-048)
+
+Registered through the 2-of-3 governance account and the timelock. **No Access or Zenith key is registered,** and no real alert from either bank has been proven.
+
+| Circuit | Proposed | Executed |
+|---|---|---|
+| Access Bank, RSA-1024: `acc_cr1024` (VK sha256 `7a35a89c827ed470…`) | [`6961fc1d…3d3e`](https://stellar.expert/explorer/testnet/tx/6961fc1d29f6c673a0b7b435b134ab1cab5be680a76970342117d50785963d3e) | [`d37878c5…e0a3`](https://stellar.expert/explorer/testnet/tx/d37878c57cccb09c7ba34c4529979c0aa61df4ae949698aa6814b3a38e6ae0a3) |
+| Access Bank, RSA-2048: `acc_cr2048` (VK sha256 `cdaa77d26d7ed5cf…`) | [`1b9ab9c3…3315`](https://stellar.expert/explorer/testnet/tx/1b9ab9c3e8b2bcdd28793da4b3dd203c6f3c95a2bd81011e27313c6b8f253315) | [`10ef1654…ffb5`](https://stellar.expert/explorer/testnet/tx/10ef1654131c27a0132c8f3f0a211447538cc9506dc8a6846668429bbed0ffb5) |
+| Zenith Bank, RSA-1024: `zen_cr1024` (VK sha256 `75afea645cec56e6…`) | [`c90ae971…eb1f`](https://stellar.expert/explorer/testnet/tx/c90ae97128ed13aff422145cadf352cd9e263f27493a792066fda11ed5e5eb1f) | [`e050f8e6…4ce8`](https://stellar.expert/explorer/testnet/tx/e050f8e6e8b71396a6d1edf0349ba3e6db1ed10dbc404769ad0e023a4f9e4ce8) |
+| Zenith Bank, RSA-2048: `zen_cr2048` (VK sha256 `6d41acc98d314536…`) | [`fab49b92…9dd9`](https://stellar.expert/explorer/testnet/tx/fab49b9275ed40326361603c00da958af75a23609ce2a4c91be2698665aa9dd9) | [`5a8c02aa…288f`](https://stellar.expert/explorer/testnet/tx/5a8c02aa241fd0bc8f62af3717222f8264fcb2f9c0c605edaeaefa4383a3288f) |
+
+`pnpm --filter @nofakealert/scripts beta-banks` proves one fictional alert per circuit (throwaway keys) and asks the live contracts, read-only: the verifier accepts all four, and the registry knows none of the keys.

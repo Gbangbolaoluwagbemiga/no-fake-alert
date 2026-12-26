@@ -27,6 +27,7 @@
     "real-deal": "tsx real-deal.ts",
     "real-claim": "tsx real-claim.ts",
     "late-alert": "tsx late-alert.ts",
-    "open-deal-cap": "tsx open-deal-cap.ts"
+    "open-deal-cap": "tsx open-deal-cap.ts",
+    "beta-banks": "tsx beta-banks.ts"
   }
 }

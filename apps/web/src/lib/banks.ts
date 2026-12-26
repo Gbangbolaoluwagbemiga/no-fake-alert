@@ -1,5 +1,16 @@
 /** Banks nobody has shared a real alert for yet. People can check one on /verify; none is supported until its circuit and key are on-chain. */
-export const BANKS_TO_TEST = ["Kuda", "Moniepoint", "Access Bank", "Zenith Bank", "UBA", "First Bank", "PalmPay"] as const;
+export const BANKS_TO_TEST = ["Kuda", "Moniepoint", "UBA", "First Bank", "PalmPay"] as const;
+
+/**
+ * Beta: the circuits are registered, but their alert format comes from published samples and no key
+ * of these banks is in nfa_registry. A proof can be made and checked on Stellar; it can't pay an
+ * order and gets no shareable receipt. The signer's key is read from the bank's own public DNS.
+ */
+export const BETA_BANKS = {
+  "accessbankplc.com": { id: "ACCESS", name: "Access Bank" },
+  "zenithbank.com": { id: "ZENITH", name: "Zenith Bank" },
+} as const;
+export const BETA_BANK_NAMES = Object.values(BETA_BANKS).map((b) => b.name);
 
 /** A bank whose alerts for money received can be proven, so its account can be paid on /platforms. */
 export interface ReceivingBank { id: "GTBANK" | "TESTBANK"; name: string; domain: string; pem: string }

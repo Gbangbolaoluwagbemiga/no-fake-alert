@@ -12,3 +12,4 @@ export * from "./bytes";
 export * from "./sha256-state";
 export * from "./body-inputs";
 export * from "./opay-inputs";
+export * from "./subject-inputs";

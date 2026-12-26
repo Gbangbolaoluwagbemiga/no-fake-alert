@@ -201,11 +201,11 @@ match-fund and TestBank Playwright specs against the local stack all pass.
 
 ```sh
 pnpm install
-pnpm -r test                                    # 305 TypeScript tests (+4 IMAP tests against a real mail server in CI; the SDK's native-proof test needs bb on PATH)
+pnpm -r test                                    # 336 TypeScript tests (+4 IMAP tests against a real mail server in CI; the SDK's native-proof test needs bb on PATH)
 cd contracts && cargo test --workspace          # 120 contract tests, incl. real-proof tests and property tests
-cd circuits && nargo test --workspace           # 51 circuit tests
+cd circuits && nargo test --workspace           # 58 circuit tests
 E2E_BASE_URL=https://no-fake-alert.vercel.app pnpm --filter @nofakealert/web exec playwright test
-                                                # 36 browser tests: 33 on real testnet (passkeys included), 1 with a stubbed API, 2 page-only
+                                                # 38 browser tests: 34 on real testnet (passkeys included), 1 with a stubbed API, 3 page-only
 ```
 
 Toolchain (pinned, see [docs/VERSIONS.md](docs/VERSIONS.md)):
@@ -295,7 +295,8 @@ Security review: [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md) covers:
 | TestBank (fictional) | Supported on testnet: RSA-2048, header-only, `ToAddress` binding, credit and debit |
 | GTBank | Supported on testnet, credit alerts: RSA-1024 (weaker; flagged), body proof (the amount is only in the signed HTML body), `ToAddress` binding |
 | Opay | Registered on testnet, debit alerts: RSA-2048, body proof, `BodyAccount` binding (the recipient's account last 4 and name, both required). The signed headers don't cover Date, so the time is read from the signed body (D-042). A payer can prove an Opay debit against a deal at another bank: a real ₦208 Opay transfer was claimed on a GTBank deal on 2026-12-26 ([`1ee14a27…f01e`](https://stellar.expert/explorer/testnet/tx/1ee14a272cf858030bcb2f011998db8564b1a8da18889bf464f18092808bf01e)) |
-| Kuda, Moniepoint, Access, Zenith, UBA, First Bank, PalmPay | Open for testing, **not supported yet**: load a real alert on [/verify](https://no-fake-alert.vercel.app/verify) to see whether the bank can be added. Each needs a real alert's DKIM header checked (bank-owned `d=`, `h=` covering from/to/subject/date, no `l=`) |
+| Access, Zenith | **Beta, credit alerts:** make a proof on [/verify](https://no-fake-alert.vercel.app/verify) and check it on Stellar. Built from published samples, not a real alert, and no key is registered, so it can't pay anything yet (D-048) |
+| Kuda, Moniepoint, UBA, First Bank, PalmPay | Open for testing, **not supported yet**: load a real alert on [/verify](https://no-fake-alert.vercel.app/verify) to see whether the bank can be added. Each needs a real alert's DKIM header checked (bank-owned `d=`, `h=` covering from/to/subject/date, no `l=`) |
 
 Anyone can check their own bank locally with `nfa template test` ([docs/ADD_A_BANK.md](docs/ADD_A_BANK.md)). See [docs/BANKS.md](docs/BANKS.md).
 
@@ -315,7 +316,7 @@ Anyone can check their own bank locally with `nfa template test` ([docs/ADD_A_BA
 - the CBN indicative rate;
 - merchant onboarding: ads unlock only after one alert is proven end to end in the browser (D-027);
 - the PDF proof receipt, the installable PWA with per-deal push, and English/Pidgin UI;
-- 36 browser tests: 33 drive all of this on testnet, one uses a stubbed API, and two run in the page alone: an email claiming to be from Opay is refused without Opay's signature, and an unsupported bank's alert can be checked but never proven.
+- 38 browser tests: 34 drive all of this on testnet, one uses a stubbed API, and three run in the page alone: an email claiming to be from Opay is refused without Opay's signature, an edited Zenith-style alert reads as forged, and an unsupported bank's alert can be checked but never proven.
 
 **Mocked or demo-only:**
 - **TestBank** is fictional. Its signing key is a public test key (D-006): anyone can sign TestBank alerts, and that's the point of a test bank. Buyer payments on the deal and Fund pages come out of a TestBank account with faucet test naira (₦200,000 per top-up, up to ₦1,000,000; D-039), but the alert generators on /testbank and /verify still sign alerts without a balance, for trying your own Teller or the prover.
@@ -363,7 +364,7 @@ Every package has its own README.
 | Directory | Contents |
 |---|---|
 | `contracts/` | Soroban: escrow, registry, verifier, arbitration, match fund, interface |
-| `circuits/` | Noir: TestBank credit and debit, GTBank credit, Opay debit, plus the shared library |
+| `circuits/` | Noir: TestBank credit and debit, GTBank credit, Opay debit, Access and Zenith credit (beta), plus the shared library |
 | `packages/` | sdk, prover, bank-templates, checkout, template-kit |
 | `apps/` | web, api, teller, testbank, mcp |
 | `scripts/` | deploy, e2e, toolchain |

@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { BankCheck } from "@/components/app/bank-check";
 import { useProver } from "@/hooks/use-prover";
 import { api } from "@/lib/api";
-import { BANKS_TO_TEST, RECEIVING_BANKS, type ReceivingBank } from "@/lib/banks";
+import { BANKS_TO_TEST, BETA_BANK_NAMES, RECEIVING_BANKS, type ReceivingBank } from "@/lib/banks";
 import { NET } from "@/lib/config";
 import { verifyDkimInBrowser } from "@/lib/dkim";
 import { cn } from "@/lib/utils";
@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
 const P = "a" as const;
 const KEY = "nfa-own-bank-order";
 /** Opay's alerts for money sent are proven on /verify; an order needs the alert for money received. */
-const TO_TEST = ["Opay", ...BANKS_TO_TEST, "Another bank"];
+const TO_TEST = ["Opay", ...BETA_BANK_NAMES, ...BANKS_TO_TEST, "Another bank"];
 
 /** Kept on this device only, so a real transfer can take its time and the tab can be closed. No address is stored. */
 interface Saved { id: string; bank: ReceivingBank["id"]; amountKobo: string; expiresAt: number; emailHash: string; salt: string; last4: string; tx?: string }

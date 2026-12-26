@@ -1,0 +1,8 @@
+[package]
+name = "access_credit_1024"
+type = "bin"
+authors = ["No Fake Alert"]
+compiler_version = ">=1.0.0"
+
+[dependencies]
+nfa_lib = { path = "../lib" }

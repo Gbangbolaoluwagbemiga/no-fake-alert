@@ -48,7 +48,7 @@ jobs:
         working-directory: circuits
       - name: web app serves the same circuit the verifier knows
         run: |
-          for c in testbank_credit testbank_debit; do
+          for c in testbank_credit testbank_debit gtbank_credit opay_debit access_credit_1024 access_credit_2048 zenith_credit_1024 zenith_credit_2048; do
             diff <(jq -r .bytecode circuits/target/$c.json) <(jq -r .bytecode apps/web/public/circuits/$c.json)
           done
           # and the TestBank public key the browser checks DKIM against (a fresh clone must have it)

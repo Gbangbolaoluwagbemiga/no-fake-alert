@@ -347,3 +347,14 @@ Every non-obvious choice, with the date, the options considered and why. Newest 
 - **Privacy:** the browser hashes the alert address with a random salt, proves the alert itself and sends only the hash, the last 4 digits and the proof. The bank, last 4 digits and amount are public on-chain, and the page says so.
 - **Banks:** only banks with a registered credit circuit can open an order (GTBank; TestBank for the demo). The others open the alert check. Listing them as working would ask people to send money for an order that can't be proven.
 - **Limits:** ₦100 to ₦10,000 plus the unique ₦1–₦999, open for 2 hours. A server restart loses nothing, because the order is read from the chain.
+
+## D-048 Access and Zenith in beta: circuits now, keys only after a real alert (2026-12-27)
+
+- **Need:** the owner wants people to be free to use other banks, and published samples suggest Access and Zenith put the type and amount in the Subject, which allows the fast header-only proof.
+- **Choice:** build and register the circuits now, but register no key. The circuit says what an alert contains; only the registry says whose key signed it. Without a key, `nfa_escrow` and `nfa_attest` refuse the proof, so a wrong guess about the format can't cost anyone money.
+- **Two circuits per bank,** for 1024- and 2048-bit keys: both banks publish both sizes, and we don't know which one signs alerts. The page reads the signer's key from the bank's DNS and picks the circuit by its size.
+- **What the circuit checks:** the whole Subject, first byte to last (fixed bank text, the amount, fixed text), and the signed `To:` address. The Subject shows no account, reference or sender, so those outputs are 0. Amounts may be printed `50,013.00` or `50013.00`, because no sample above ₦999 exists for Zenith; a mix is refused.
+- **No receipts for unregistered keys.** Any circuit accepts any signing key, so someone could sign an "Access Bank" alert with their own key. Until now such a proof could be stored as a receipt that named the bank and carried a warning. The API now refuses to store it, for every bank.
+- **Not chosen:** listing the banks as supported (their proofs can't pay yet), or registering a likely key from DNS (a guess about whose signature counts is the one thing the registry must never hold).
+- **Debit alerts** are left out: the samples don't show the recipient in the Subject (T31).
+- **Tests:** circuit library 7, prover 30 (every bank and key size: edited digit, wrong key, debit alert, added text, `l=`, duplicate or unsigned headers, other signers), API 1, browser 2; `scripts/beta-banks.ts` checks all four circuits on the live contracts. Fixtures are signed with throwaway keys.

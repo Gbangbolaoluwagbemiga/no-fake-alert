@@ -1,4 +1,4 @@
-import type { BankTemplate } from "@nofakealert/bank-templates";
+import { isSubjectCredit, type BankTemplate } from "@nofakealert/bank-templates";
 import { base64ToBytes, bytesToBase64 } from "./bytes";
 import { relaxedBody } from "./email/canonical";
 import { dkimSignatures, signedHeaderString } from "./email/dkim";
@@ -8,6 +8,7 @@ import { bytesToBigint, hex, toLimbs } from "./limbs";
 import { keyLimbs } from "./pubkey";
 import { SHA256_IV, sha256FromState, sha256Midstate } from "./sha256-state";
 import { buildOpayDebitInputs, type OpayDebitCircuitInputs } from "./opay-inputs";
+import { buildSubjectCreditInputs, type SubjectCreditCircuitInputs } from "./subject-inputs";
 
 /** Inputs for a body-proof credit circuit (circuits/gtbank_credit). */
 export interface BodyCreditCircuitInputs {
@@ -163,7 +164,8 @@ export function buildAlertInputs(
   template: BankTemplate,
   modulus: bigint,
   salts: { to: bigint; name: bigint },
-): { inputs: CreditCircuitInputs | BodyCreditCircuitInputs | OpayDebitCircuitInputs; facts: AlertFacts } {
+): { inputs: CreditCircuitInputs | BodyCreditCircuitInputs | OpayDebitCircuitInputs | SubjectCreditCircuitInputs; facts: AlertFacts } {
+  if (isSubjectCredit(template)) return buildSubjectCreditInputs(eml, template, modulus, { to: salts.to });
   if (template.circuit === "opay_debit") return buildOpayDebitInputs(eml, modulus, salts, template);
   return template.proof === "body"
     ? buildBodyCreditInputs(eml, template, modulus, { to: salts.to })

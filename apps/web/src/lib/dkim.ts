@@ -1,12 +1,12 @@
 "use client";
 
-import { base64ToBytes, bytesToBase64, dkimSignatures, parseMessage, relaxedBody, signedHeaderString, simpleBody } from "@nofakealert/prover/browser";
+import { base64ToBytes, bytesToBase64, dkimSignatures, parseMessage, publicKeyDer, relaxedBody, signedHeaderString, simpleBody } from "@nofakealert/prover/browser";
 
 /**
  * Verifies a bank alert's DKIM signature with WebCrypto, entirely in the browser: the signature
  * from `domain` (the bank's own d=, never a shared provider's) over the signed headers, and the
  * body against the signed body hash (bh=). Banks like GTBank put the amount in the body, so an
- * edited body must read as forged here too, not only in the circuit.
+ * edited body must read as forged here too, not only in the circuit. `pem` may also be a DKIM TXT record.
  */
 export async function verifyDkimInBrowser(eml: string, pem: string, domain: string): Promise<{ ok: boolean; reason: string; signedHeaders: string[] }> {
   try {
@@ -14,7 +14,7 @@ export async function verifyDkimInBrowser(eml: string, pem: string, domain: stri
     const sig = dkimSignatures(msg).find((s) => s.domain === domain);
     if (!sig) return { ok: false, reason: `No DKIM signature from ${domain}`, signedHeaders: [] };
     const { text } = signedHeaderString(msg, sig);
-    const der = base64ToBytes(pem.replace(/-----[^-]+-----/g, ""));
+    const der = publicKeyDer(pem);
     const key = await crypto.subtle.importKey("spki", der as BufferSource, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
     const headersOk = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, base64ToBytes(sig.tags.get("b") ?? "") as BufferSource, new TextEncoder().encode(text));
     if (!headersOk) return { ok: false, reason: "Signature does not match: the email was edited after the bank signed it.", signedHeaders: sig.signedHeaderNames };

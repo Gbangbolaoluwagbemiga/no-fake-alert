@@ -7,20 +7,8 @@ import { analyzeEml, keyRecordName, type TemplateReport } from "@nofakealert/tem
 import { dkimSignatures, isSharedProviderDomain, parseMessage } from "@nofakealert/prover/browser";
 import { Button } from "@/components/ui/button";
 import { REPO_URL } from "@/lib/config";
+import { dkimKeyFromDns } from "@/lib/dkim-dns";
 import { cn } from "@/lib/utils";
-
-
-/**
- * The bank's public DKIM key, from public DNS over HTTPS. Browsers can't query DNS directly, so
- * the resolver learns which signing domain was looked up, and nothing else about the email.
- */
-async function publicKey(record: string): Promise<string | null> {
-  const r = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(record)}&type=TXT`, { headers: { accept: "application/dns-json" }, signal: AbortSignal.timeout(10_000) });
-  if (!r.ok) return null;
-  const { Answer = [] } = (await r.json()) as { Answer?: Array<{ type: number; data: string }> };
-  const txt = Answer.filter((a) => a.type === 16).map((a) => a.data.replace(/"\s*"/g, "").replace(/^"|"$/g, ""));
-  return txt.find((t) => /(?:^|;)\s*p=[^;\s]/.test(t)) ?? null;
-}
 
 /** What a person can share so the bank can be added: header facts and yes/no answers only, never a name, amount, account, subject or address. */
 export function shareableReport(r: TemplateReport): string {
@@ -46,7 +34,7 @@ export function BankCheck({ eml }: { eml: string }) {
     try {
       const keys: Record<string, string> = {};
       await Promise.all(dkimSignatures(parseMessage(eml)).filter((s) => !isSharedProviderDomain(s.domain)).map(async (s) => {
-        const key = await publicKey(keyRecordName(s)).catch(() => null);
+        const key = await dkimKeyFromDns(keyRecordName(s)).catch(() => null);
         if (key) keys[keyRecordName(s)] = key;
       }));
       setReport(await analyzeEml(eml, keys));

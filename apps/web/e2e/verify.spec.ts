@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
+import { signSubjectAlert, subjectBankKey } from "../../testbank/src/subjectbank";
 
 test.describe("Verify an alert (traders on any platform)", () => {
   test("a forged alert is stopped before anything can be proven", async ({ page }) => {
@@ -72,6 +73,50 @@ test.describe("Verify an alert (traders on any platform)", () => {
     const report = await page.getByTestId("bank-check-report").innerText();
     for (const secret of ["50,013", "@", "Transfer Successful", "0123453456"]) expect(report).not.toContain(secret);
     for (const s of sent) expect(s).not.toContain("DKIM-Signature");
+  });
+
+  // Signed here with a throwaway key, never by the bank. Its public half is served as the DNS answer,
+  // so this is also what a forger who controlled nothing but their own key could reach: a proof that
+  // Stellar's verifier accepts and that the page and the API still refuse to call a payment.
+  test("beta: an Access-style alert is proven and checked on Stellar, and never reads as a payment", async ({ page }) => {
+    test.setTimeout(420_000);
+    const key = subjectBankKey(2048);
+    const txt = key.publicKeyPem.replace(/-----[^-]+-----|\s/g, "");
+    const eml = signSubjectAlert({ to: "you@example.com", subject: "AccessAlert Transaction Alert [Credit: 50,013.00 NGN]", signer: "accessbankplc.com", from: "no_reply@accessbankplc.com" }, key.privateKeyPem);
+    await page.route("https://cloudflare-dns.com/**", (r) => r.fulfill({ json: { Answer: [{ type: 16, data: `"v=DKIM1; p=${txt.slice(0, 200)}" "${txt.slice(200)}"` }] }, headers: { "access-control-allow-origin": "*" } }));
+    const sent: string[] = [];
+    page.on("request", (r) => sent.push(`${r.url()}\n${r.postData() ?? ""}`));
+    await page.goto("/verify");
+    await page.getByRole("tab", { name: "Use my email" }).click();
+    await expect(page.getByTestId("beta-banks")).toContainText("Access Bank and Zenith Bank");
+    await page.locator('input[type="file"]').setInputFiles({ name: "alert.eml", mimeType: "message/rfc822", buffer: Buffer.from(eml) });
+    await expect(page.getByTestId("beta-note")).toContainText("Access Bank is in beta");
+    await expect(page.getByTestId("dkim-verdict")).toContainText("key published by accessbankplc.com");
+    await page.getByRole("button", { name: "Make the proof" }).click();
+    await page.getByRole("button", { name: "Check it on Stellar" }).click({ timeout: 300_000 });
+    const result = page.getByTestId("beta-result");
+    await expect(result).toContainText("Stellar's verifier accepted the proof", { timeout: 60_000 });
+    await expect(result).toContainText("Not proof of payment yet");
+    await expect(page.getByRole("button", { name: "Publish the receipt" })).toHaveCount(0);
+    for (const s of sent) { expect(s).not.toContain("DKIM-Signature"); expect(s).not.toContain("you@example.com"); }
+  });
+
+  test("beta: an edited Zenith-style alert reads as forged, and a key missing from DNS isn't trusted", async ({ page }) => {
+    const key = subjectBankKey(1024);
+    const txt = key.publicKeyPem.replace(/-----[^-]+-----|\s/g, "");
+    const eml = signSubjectAlert({ to: "you@example.com", subject: "ZENITH BANK TRANSACTION ALERT[CREDIT:NGN50,013.00]", signer: "zenithbank.com", from: "ebusinessgroup@zenithbank.com" }, key.privateKeyPem);
+    let published = true;
+    await page.route("https://cloudflare-dns.com/**", (r) => r.fulfill({ json: published ? { Answer: [{ type: 16, data: `"v=DKIM1; p=${txt}"` }] } : {}, headers: { "access-control-allow-origin": "*" } }));
+    await page.goto("/verify");
+    await page.getByRole("tab", { name: "Use my email" }).click();
+    const upload = (text: string) => page.locator('input[type="file"]').setInputFiles({ name: "alert.eml", mimeType: "message/rfc822", buffer: Buffer.from(text) });
+    await upload(eml.replace("NGN50,013", "NGN90,013"));
+    await expect(page.getByTestId("dkim-verdict")).toContainText("FORGED");
+    await expect(page.getByRole("button", { name: "Make the proof" })).toBeDisabled();
+    published = false;
+    await upload(eml);
+    await expect(page.getByTestId("key-missing")).toContainText("Don't release anything");
+    await expect(page.getByRole("button", { name: "Make the proof" })).toBeDisabled();
   });
 
   test("an unknown receipt id says so", async ({ page }) => {

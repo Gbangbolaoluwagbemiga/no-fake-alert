@@ -8,7 +8,7 @@ For AI coding agents (and humans) working in this repo. `CLAUDE.md` is the produ
 | Path | What | Language |
 |---|---|---|
 | `contracts/` | Soroban contracts (cargo workspace, soroban-sdk 30): `nfa-escrow`, `nfa-registry`, `nfa-verifier`, `nfa-arbitration`, `nfa-match-fund`, and the `nfa-interface` crate | Rust |
-| `circuits/` | Noir circuits: `lib` (DKIM, parsing, hashing), `testbank_credit`, `testbank_debit` | Noir 1.0.0 |
+| `circuits/` | Noir circuits: `lib` (DKIM, parsing, hashing), `testbank_*`, `gtbank_credit`, `opay_debit`, and the beta `access_credit_*` and `zenith_credit_*` | Noir 1.0.0 |
 | `packages/bank-templates` | One definition per bank alert format | TS |
 | `packages/prover` | `.eml` → circuit inputs; browser (bb.js) and native (`bb`) proving | TS |
 | `packages/sdk` | `@nofakealert/sdk`: generated contract clients, readers, error messages | TS |

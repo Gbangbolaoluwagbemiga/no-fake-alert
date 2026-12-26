@@ -36,5 +36,29 @@
       "kinds": "debit"
     }
   },
+  "beta_banks": {
+    "ACCESS": {
+      "circuits": {
+        "1024": "acc_cr1024",
+        "2048": "acc_cr2048"
+      },
+      "verifier_proposals": [
+        5,
+        6
+      ],
+      "key": null
+    },
+    "ZENITH": {
+      "circuits": {
+        "1024": "zen_cr1024",
+        "2048": "zen_cr2048"
+      },
+      "verifier_proposals": [
+        7,
+        8
+      ],
+      "key": null
+    }
+  },
   "previous_escrow": "CDPKONTYQTU46NOSPXVDJWS6ASNX5JZFI7VIQI4BTLBFFZSWAQQF4YVP"
 }

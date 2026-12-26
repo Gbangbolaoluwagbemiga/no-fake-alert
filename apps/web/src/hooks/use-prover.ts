@@ -13,7 +13,7 @@ export type ProverState =
 export const PROVE_TIMEOUT_MS = 6 * 60_000;
 
 /**
- * Proves a TestBank alert in a Web Worker. The email is posted to the worker and never sent anywhere.
+ * Proves a bank alert in a Web Worker. The email is posted to the worker and never sent anywhere.
  * Every call settles: done, an error, a timeout, or "cancelled" when a newer proof, reset or
  * unmount stops the worker, so a caller's spinner can never hang forever.
  */
@@ -24,7 +24,7 @@ export function useProver() {
 
   useEffect(() => () => cancel.current?.("The page closed before the proof finished."), []);
 
-  const prove = useCallback((eml: string, salts: { to: bigint; name: bigint }, kind: "credit" | "debit" = "credit", bank: ProverBank = "TESTBANK") => {
+  const prove = useCallback((eml: string, salts: { to: bigint; name: bigint }, kind: "credit" | "debit" = "credit", bank: ProverBank = "TESTBANK", key?: string) => {
     cancel.current?.("A newer proof replaced this one.");
     const w = new Worker(new URL("../workers/prove.worker.ts", import.meta.url), { type: "module" });
     worker.current = w;
@@ -53,7 +53,7 @@ export function useProver() {
       };
       w.onerror = (e) => finish(e.message || "The prover crashed. Try a desktop browser.");
       w.onmessageerror = () => finish("The prover sent back a message this browser couldn't read.");
-      w.postMessage({ eml, kind, bank, salts: { to: salts.to.toString(), name: salts.name.toString() } });
+      w.postMessage({ eml, kind, bank, ...(key ? { key } : {}), salts: { to: salts.to.toString(), name: salts.name.toString() } });
     });
   }, []);
 
