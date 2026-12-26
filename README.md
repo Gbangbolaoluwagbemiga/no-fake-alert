@@ -101,13 +101,13 @@ The pinned verifier (Nethermind's `rs-soroban-ultrahonk` at `1b40928`) checks th
 | Indicative naira rate (CBN official, display only) | Live | API `rate` tests |
 | MCP server (platform orders, alert receipts, reference marketplace); `skill.md` and `llms.txt` for agents | Built and tested; the files are live | MCP 19 tests (3 live on testnet), e2e `agents.spec` |
 | Bank template kit (`nfa template test`) | Built and tested; runs locally | 10 tests, [ADD_A_BANK](docs/ADD_A_BANK.md) |
-| KYC-backed name match | **Mock provider (labelled MOCK)** in the demo. Didit adapter (ID document + liveness; signed webhooks, decision re-read from Didit) built and tested; goes live when the Didit keys are set. With a Didit sandbox key the site labels it as test data | API tests (KYC 2, Didit 11) |
+| KYC-backed name match | **Mock provider (labelled MOCK)** in the demo. Didit adapter (ID document + liveness; signed webhooks, decision re-read from Didit) connected with a live Didit key on 2026-12-26: a buyer reaches Didit's real ID check from the deal page, and its webhook signature is checked. **No ID check has been completed through it yet.** With a Didit sandbox key the site labels it as test data | API tests (KYC 2, Didit 11) |
 
 **Built and tested, not run live (each needs an owner item).**
 
 | Feature | Status | Checked by |
 |---|---|---|
-| EURC ads (Circle testnet EURC), alongside USDC | Contracts live; the desk's EURC ad **waits for testnet EURC** (no testnet DEX sells it; Circle's faucet is a web form, owner item) | contract test `a_second_asset_trades_on_its_own_ledger` |
+| EURC ads (Circle testnet EURC), alongside USDC | **Live on testnet** since 2026-12-26: the desk's EURC ad released 1 EURC on a proven alert ([`437133ef…0635`](https://stellar.expert/explorer/testnet/tx/437133ef55308cba00eff857a8cca9d70225b7aaceffe33d759cfab9d1800635)). The desk holds about 16 EURC, topped up by hand from Circle's faucet | contract test `a_second_asset_trades_on_its_own_ledger`, e2e `eurc.spec` |
 | Deposit from any chain: USDC burned on Ethereum or Base Sepolia arrives in the merchant's Stellar wallet (Circle CCTP V2, Stellar forwarder) | Built; the claim path is live (`POST /cctp/claim`). Not run end to end: needs a Sepolia key with test USDC (owner) | SDK 6 tests on a real Sepolia→Stellar message; live probes: a replayed message is refused (`#6908`) and a corrupted attestation too (`#6002`) |
 | Telegram: one shared bot, [@noFakeAlertBot](https://t.me/noFakeAlertBot), for every user | **Live** on the hosted API. Any wallet links from the wallet menu → *Get Telegram updates* (one-time code, D-037) and gets its deal, dispute and receipt events; a Teller links its private alerts with a signature from its scoped key | API tests (telegram, 14), Teller tests (shared bot) |
 | Teller's own-bot chat and WhatsApp (rule-based commands; the LLM only talks) | Built and tested; the free-form AI replies need a Groq key, WhatsApp needs Meta credentials | Teller tests (WhatsApp: signature check, webhook, commands) |
@@ -201,7 +201,7 @@ pnpm -r test                                    # 277 TypeScript tests (+4 IMAP 
 cd contracts && cargo test --workspace          # 116 contract tests, incl. real-proof tests and property tests
 cd circuits && nargo test --workspace           # 46 circuit tests
 E2E_BASE_URL=https://no-fake-alert.vercel.app pnpm --filter @nofakealert/web exec playwright test
-                                                # 30 browser tests: 29 on real testnet (passkeys included), 1 with a stubbed API
+                                                # 31 browser tests: 30 on real testnet (passkeys included), 1 with a stubbed API
 ```
 
 Toolchain (pinned, see [docs/VERSIONS.md](docs/VERSIONS.md)):
@@ -315,9 +315,9 @@ Anyone can check their own bank locally with `nfa template test` ([docs/ADD_A_BA
 
 **Mocked or demo-only:**
 - **TestBank** is fictional. Its signing key is a public test key (D-006): anyone can sign TestBank alerts, and that's the point of a test bank. Buyer payments on the deal and Fund pages come out of a TestBank account with faucet test naira (₦200,000 per top-up, up to ₦1,000,000; D-039), but the alert generators on /testbank and /verify still sign alerts without a balance, for trying your own Teller or the prover.
-- **KYC is a labelled MOCK** (`KYC_PROVIDER=mock`): a typed name, stored once. The Didit adapter (ID document + liveness) is offered as soon as `DIDIT_API_KEY`, `DIDIT_WORKFLOW_ID` and `DIDIT_WEBHOOK_SECRET` are set; it's tested against a stand-in for Didit's API and hasn't run against Didit itself yet. Starting a Didit session doesn't prove the caller owns the address, so someone could attach their own verified name to another person's address; the name check only ever holds a trade for review, it never moves or blocks funds.
+- **KYC is a labelled MOCK** (`KYC_PROVIDER=mock`): a typed name, stored once. The Didit adapter (ID document + liveness) is offered as soon as `DIDIT_API_KEY`, `DIDIT_WORKFLOW_ID` and `DIDIT_WEBHOOK_SECRET` are set; it's tested against a stand-in for Didit's API, and the hosted site opens real Didit sessions (2026-12-26), but no ID check has been completed yet. Starting a Didit session doesn't prove the caller owns the address, so someone could attach their own verified name to another person's address; the name check only ever holds a trade for review, it never moves or blocks funds.
 - **The demo desk** holds its merchant and Teller keys on the server, because it's a hosted demo of a fictional bank account. A real merchant runs Teller on their own machine with only the scoped teller key. The **NFA Cloud Desk** (ad 0 on escrow v0.6.0, "Cloud Teller" on /market) is the other model: its Teller is its own Railway service, deployed from `apps/teller/Dockerfile` as any merchant would, and the API holds none of its keys ([docs/TELLER_CLOUD.md](docs/TELLER_CLOUD.md), D-040).
-- **The faucet** buys testnet USDC on the testnet DEX (D-011). Testnet EURC can't be bought there, so the desk's EURC ad opens only once EURC from Circle's faucet is sent to it.
+- **The faucet** buys testnet USDC on the testnet DEX (D-011). Testnet EURC can't be bought there, so the desk's EURC ad runs on EURC sent to it by hand from Circle's faucet.
 - **The demo arbiter** is a key the API holds; a real deployment recruits independent arbiters.
 
 **Limits:**
@@ -334,7 +334,7 @@ Anyone can check their own bank locally with `nfa template test` ([docs/ADD_A_BA
 - **Telegram AI replies.** The shared bot is live with fixed commands; free-form AI replies run only in a merchant's own Teller (own Telegram bot or WhatsApp) with a Groq key. The chat code has answered from live testnet data through Groq, but not yet through a live Telegram or WhatsApp chat.
 - **USDT0:** Tether has no testnet deployment on Stellar, so it isn't offered (we don't fake one).
 - **stellar.expert verified-source badge:** not shown yet. The wasm the contracts run is attested by GitHub ([run](https://github.com/Gbangbolaoluwagbemiga/no-fake-alert/actions/runs/50071756674)) and reproducible (`scripts/verify-wasm.sh`), and the release workflow now sends every deployed wasm to StellarExpert's contract-validation endpoint (accepted, HTTP 200, 2026-12-22), but the badge hasn't appeared on stellar.expert yet.
-- **Live runs needing owner credentials:** WhatsApp (Meta Cloud API), Gmail (OAuth client), a CCTP burn (a Sepolia key with test USDC), and testnet EURC for the desk's EURC ad (Circle faucet).
+- **Live runs needing owner credentials:** WhatsApp (Meta Cloud API), Gmail (OAuth client), and a CCTP burn (a Sepolia key with test USDC).
 
 Progress is tracked in [PROGRESS.md](PROGRESS.md).
 

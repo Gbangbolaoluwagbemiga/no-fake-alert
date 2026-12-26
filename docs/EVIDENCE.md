@@ -291,3 +291,7 @@ What went wrong first, recorded as it happened: Teller's first two attempts fail
 | Teller matches deal 30, proves the alert locally and calls `release_with_proof` 19 s after the file arrived; deal 30 → `Released`, buyer balance 0.1 USDC | [`96226d8b…e26b`](https://stellar.expert/explorer/testnet/tx/96226d8b4b3de23dad9ac21b17efdd0af89169548f4a4e1f570ae245a511e26b) |
 
 Also observed: the owner first forwarded the older ₦119 alert to the Telegram bot (opt-in upload, D-036). Teller held it: no open deal for ₦119, and that alert's nullifier was already spent. Nothing was released.
+
+## EURC trade (2026-12-26)
+
+Circle's faucet sent 20 testnet EURC to the desk ([`40f3fe06…8cf5`](https://stellar.expert/explorer/testnet/tx/40f3fe0633c2fdf429051a47dccac2b77ce2abf9c13b816477a0eeae40ff8cf5)) and the desk opened its EURC ad (ad 7) by itself. On the live site (`eurc.spec`), a test buyer took 1 EURC (deal 13), a forged alert was blocked, and the genuine TestBank alert released the EURC: [`437133ef…0635`](https://stellar.expert/explorer/testnet/tx/437133ef55308cba00eff857a8cca9d70225b7aaceffe33d759cfab9d1800635).

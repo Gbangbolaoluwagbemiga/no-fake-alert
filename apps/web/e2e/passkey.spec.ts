@@ -28,7 +28,7 @@ test("passkey buyer: create a smart wallet, open a deal, pay with TestBank, rece
   const address = (await page.getByTestId("wallet-button").first().textContent())?.trim();
   expect(address).toMatch(/^C/);
 
-  await page.locator("text=NFA Demo Desk").locator("xpath=ancestor::div[contains(@class,'rounded-3xl')][1]").getByRole("button", { name: "Buy" }).click();
+  await page.locator("text=NFA Demo Desk").locator("xpath=ancestor::div[contains(@class,'rounded-3xl')][1]").filter({ hasText: "/ USDC" }).getByRole("button", { name: "Buy" }).click();
   await page.getByLabel("You get").fill("3");
   await page.getByRole("button", { name: "Lock USDC and open deal" }).click();
   await page.waitForURL(/\/deal\/\d+/, { timeout: 120_000 });

@@ -18,7 +18,7 @@ async function claimWithDebit(page: Page, context: BrowserContext) {
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.getByRole("button", { name: "Create a new wallet" }).click();
   await expect(page.getByText("Wallet created")).toBeVisible({ timeout: 120_000 });
-  await page.locator("text=NFA Demo Desk").locator("xpath=ancestor::div[contains(@class,'rounded-3xl')][1]").getByRole("button", { name: "Buy" }).click();
+  await page.locator("text=NFA Demo Desk").locator("xpath=ancestor::div[contains(@class,'rounded-3xl')][1]").filter({ hasText: "/ USDC" }).getByRole("button", { name: "Buy" }).click();
   await page.getByLabel("You get").fill("4");
   await page.getByRole("button", { name: "Lock USDC and open deal" }).click();
   await page.waitForURL(/\/deal\/\d+/, { timeout: 120_000 });
