@@ -112,7 +112,7 @@ The pinned verifier (Nethermind's `rs-soroban-ultrahonk` at `1b40928`) checks th
 | Deposit from any chain: USDC burned on Ethereum or Base Sepolia arrives in the merchant's Stellar wallet (Circle CCTP V2, Stellar forwarder) | Built; the claim path is live (`POST /cctp/claim`). Not run end to end: needs a Sepolia key with test USDC (owner) | SDK 6 tests on a real Sepolia→Stellar message; live probes: a replayed message is refused (`#6908`) and a corrupted attestation too (`#6002`) |
 | Teller's own-bot chat and WhatsApp (rule-based commands; the LLM only talks) | Built and tested; the free-form AI replies need a Groq key, WhatsApp needs Meta credentials | Teller tests (WhatsApp: signature check, webhook, commands) |
 
-**Not done:** a live on-chain `claim_paid` with a real Opay debit (the circuit, key and verifier are registered and a real alert verifies in simulation); GTBank debit alerts and banks other than GTBank and Opay; USDT0 (Tether has no testnet deployment on Stellar); the stellar.expert verified-source badge (the contracts carry `source_repo` meta and a GitHub attestation, but stellar.expert doesn't show a validation for them yet); live runs of WhatsApp, Gmail and a CCTP burn (owner credentials).
+**Not done:** GTBank credit alerts in a second line-wrap (some genuine GTBank alerts are refused until the circuit accepts both; see [EVIDENCE](docs/EVIDENCE.md#real-bank-payers-side-run-c)); GTBank debit alerts and banks other than GTBank and Opay; USDT0 (Tether has no testnet deployment on Stellar); the stellar.expert verified-source badge (the contracts carry `source_repo` meta and a GitHub attestation, but stellar.expert doesn't show a validation for them yet); live runs of WhatsApp, Gmail and a CCTP burn (owner credentials).
 
 ![A forged alert is blocked; the real one is proven and releases USDC](docs/media/deal-released.png)
 
@@ -290,7 +290,7 @@ Security review: [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md) covers:
 |---|---|
 | TestBank (fictional) | Supported on testnet: RSA-2048, header-only, `ToAddress` binding, credit and debit |
 | GTBank | Supported on testnet, credit alerts: RSA-1024 (weaker; flagged), body proof (the amount is only in the signed HTML body), `ToAddress` binding |
-| Opay | Registered on testnet, debit alerts: RSA-2048, body proof, `BodyAccount` binding (the recipient's account last 4 and name, both required). The signed headers don't cover Date, so the time is read from the signed body (D-042). A payer can prove an Opay debit against a deal at another bank. No live claim yet |
+| Opay | Registered on testnet, debit alerts: RSA-2048, body proof, `BodyAccount` binding (the recipient's account last 4 and name, both required). The signed headers don't cover Date, so the time is read from the signed body (D-042). A payer can prove an Opay debit against a deal at another bank: a real ₦208 Opay transfer moved a GTBank deal to `PaidClaimed` on 2026-12-26 ([`1ee14a27…f01e`](https://stellar.expert/explorer/testnet/tx/1ee14a272cf858030bcb2f011998db8564b1a8da18889bf464f18092808bf01e)) |
 | Kuda, Moniepoint, Access, Zenith, UBA, First Bank, PalmPay | Not verified yet: each needs a real alert's DKIM header checked (bank-owned `d=`, `h=` covering from/to/subject/date, no `l=`) |
 
 Anyone can check their own bank locally with `nfa template test` ([docs/ADD_A_BANK.md](docs/ADD_A_BANK.md)). See [docs/BANKS.md](docs/BANKS.md).
@@ -330,7 +330,7 @@ Anyone can check their own bank locally with `nfa template test` ([docs/ADD_A_BA
 - Testnet only.
 
 **Not done yet:**
-- **More real banks.** GTBank credit alerts are done and proven with a real transfer; Opay debit alerts are registered (D-042); GTBank debit alerts and the other banks in the matrix still need a real alert checked.
+- **More real banks.** GTBank credit alerts are done and proven with a real transfer; Opay debit alerts are proven with a real transfer ([`1ee14a27…f01e`](https://stellar.expert/explorer/testnet/tx/1ee14a272cf858030bcb2f011998db8564b1a8da18889bf464f18092808bf01e)); GTBank debit alerts and the other banks in the matrix still need a real alert checked.
 - **Telegram AI replies.** The shared bot is live with fixed commands; free-form AI replies run only in a merchant's own Teller (own Telegram bot or WhatsApp) with a Groq key. The chat code has answered from live testnet data through Groq, but not yet through a live Telegram or WhatsApp chat.
 - **USDT0:** Tether has no testnet deployment on Stellar, so it isn't offered (we don't fake one).
 - **stellar.expert verified-source badge:** not shown yet. The wasm the contracts run is attested by GitHub ([run](https://github.com/Gbangbolaoluwagbemiga/no-fake-alert/actions/runs/50071756674)) and reproducible (`scripts/verify-wasm.sh`), and the release workflow now sends every deployed wasm to StellarExpert's contract-validation endpoint (accepted, HTTP 200, 2026-12-22), but the badge hasn't appeared on stellar.expert yet.

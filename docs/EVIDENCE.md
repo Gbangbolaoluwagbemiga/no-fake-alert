@@ -260,7 +260,18 @@ Opay passed Gate 0 for **debit** alerts (docs/BANKS.md): `d=opay-nigeria.com`, `
 | Cloud desk migrated: liquidity and reserve withdrawn from its ad on the old escrow | [`4b88391d…67d3`](https://stellar.expert/explorer/testnet/tx/4b88391d155efcd91ce3ad87a7c753e3171bbef6f9ff30c39bfd703e14b667d3), [`f3093d56…bd72`](https://stellar.expert/explorer/testnet/tx/f3093d56dd7162988e1fea6c306f7203e101e03af3fde63c7f493cd87834bd72) |
 | Cloud desk ad 0 on the new escrow: created, liquidity, bond reserve | [`69900694…a264`](https://stellar.expert/explorer/testnet/tx/69900694be88162098b2be37eac6ce3a5831a2fcf2149c86808ff7952235a264), [`985f56c3…7e79`](https://stellar.expert/explorer/testnet/tx/985f56c3c126c649aa366f44a0cee1b5a3f0433130190a99d5512c3d30b47e79), [`bbd7941c…2b67`](https://stellar.expert/explorer/testnet/tx/bbd7941c41c3d8cda433b557158bde8e4bb7d06cd534a41b1e6667dd7a502b67) |
 
-A real Opay debit alert (it stays in `~/nfa-private/`) proves natively in 7–9.4 s, and a simulated `nfa_verifier.verify("opay_db", …)` with that proof returns bank `OPAY`, kind debit, recipient bound. On-chain cost per verification: 84.4M CPU (docs/BENCHMARKS.md). Not done yet: a live `claim_paid` on testnet with a real Opay debit against a GTBank deal (needs a fresh transfer).
+A real Opay debit alert (it stays in `~/nfa-private/`) proves natively in 7–9.4 s, and a simulated `nfa_verifier.verify("opay_db", …)` with that proof returns bank `OPAY`, kind debit, recipient bound. On-chain cost per verification: 84.4M CPU (docs/BENCHMARKS.md). The live claim ran on 2026-12-26 (Run C, below).
+
+## Real bank, payer's side (Run C)
+
+**Claim done (2026-12-26).** A payer proved a real Opay debit alert against a deal at another bank (GTBank), and the escrow accepted it. The deal is `PaidClaimed`; its USDC has not been released yet.
+
+| Step | Tx / detail |
+|---|---|
+| A test buyer takes 0.1 USDC from the GTBank ad (ad 3, escrow v0.6.0); the contract picks **₦208.00** (deal 15) | [`5ba35e23…503e`](https://stellar.expert/explorer/testnet/tx/5ba35e2368952529f030912a4f8f4ca9946f9e354e9f60f075fccb3e60ce503e) |
+| The owner sends ₦208 from Opay to the GTBank account; Opay emails its signed debit alert | the email stays on the owner's Mac |
+| `scripts/real-claim.ts` proves the Opay alert locally (9.5 s) and calls `claim_paid`; deal 15 → `PaidClaimed` | [`1ee14a27…f01e`](https://stellar.expert/explorer/testnet/tx/1ee14a272cf858030bcb2f011998db8564b1a8da18889bf464f18092808bf01e) |
+| GTBank's credit alert for the same transfer goes to Teller | **refused, nothing released.** GTBank wraps one fixed sentence of its alert at a different word in some emails, and the `gtbank_credit` circuit accepts only one of the two wraps, so a genuine alert with the other wrap is refused (fails closed; found on a real alert, 2026-12-26). Its DKIM signature is valid |
 
 ## Real bank proof
 

@@ -38,8 +38,11 @@ const escrow = (fn: string, args: string[], send = true) =>
   cli(["contract", "invoke", "--network", "testnet", "--source", "nfa-gtb-buyer", "--id", dep.escrow, ...(send ? [] : ["--send=no"]), "--", fn, ...args]);
 
 await initHasher();
-const deal = JSON.parse(escrow("get_deal", ["--deal_id", dealId], false).out) as { naira_kobo: string | number; state: string };
-if (deal.state !== "Funded") throw new Error(`deal ${dealId} is ${deal.state}; a claim needs Funded`);
+const deal = JSON.parse(escrow("get_deal", ["--deal_id", dealId], false).out) as { naira_kobo: string | number; state: number };
+// The CLI prints the contract's DealState as its number (nfa-escrow types.rs).
+const STATES = ["Funded", "PaidClaimed", "Disputed", "Released", "Refunded", "Resolved"];
+const stateName = (n: number) => STATES[n] ?? `unknown (${n})`;
+if (stateName(deal.state) !== "Funded") throw new Error(`deal ${dealId} is ${stateName(deal.state)}; a claim needs Funded`);
 
 const opayKey = readFileSync(join(root, "fixtures/banks/opay-nigeria.com-nc2048.public.pem"), "utf8");
 const { inputs, facts } = buildOpayDebitInputs(readFileSync(resolve(emlPath), "utf8"), modulusFromKey(opayKey), { to: 1n, name: BigInt(env.NAME_SALT) });
@@ -56,7 +59,7 @@ const claim = escrow("claim_paid", [
   "--deal_id", dealId, "--circuit_id", "opay_db",
   "--proof", Buffer.from(p.proof).toString("hex"), "--public_inputs", JSON.stringify(pis),
 ]);
-const after = JSON.parse(escrow("get_deal", ["--deal_id", dealId], false).out) as { state: string };
-const summary = { run: "C (cross-bank claim)", payer_bank: "OPAY", deal_id: dealId, prove_secs: Number(proveSecs), claim_paid_tx: claim.tx, state: after.state };
+const after = JSON.parse(escrow("get_deal", ["--deal_id", dealId], false).out) as { state: number };
+const summary = { run: "C (cross-bank claim)", payer_bank: "OPAY", deal_id: dealId, prove_secs: Number(proveSecs), claim_paid_tx: claim.tx, state: stateName(after.state) };
 console.log(JSON.stringify(summary, null, 2));
 appendFileSync(join(homedir(), "nfa-private", "real-orders.jsonl"), JSON.stringify({ ...summary, at: new Date().toISOString() }) + "\n", { mode: 0o600 });
