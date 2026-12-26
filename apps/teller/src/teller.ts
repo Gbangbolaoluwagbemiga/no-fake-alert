@@ -91,20 +91,20 @@ export class Teller extends EventEmitter {
 
   /**
    * Auto-flag (T25): a payer proved a debit (deal is PaidClaimed) but no matching credit has
-   * been proven within `autoFlagAfter` seconds. Teller raises "not received", bonded from the
+   * been proven by `flagAt`, the claim time plus the deal's own `auto_flag_after`. Teller raises "not received", bonded from the
    * ad's reserve, so a reversed or fake transfer goes to an arbiter instead of defaulting.
    * A late credit proof still releases the deal and refunds the bonds (T29).
    */
   private flagged = new Set<string>();
 
   /** One auto-flag pass over PaidClaimed deals. Returns the ids it flagged. */
-  async autoFlagOnce(deals: Array<{ id: bigint; paidClaimedAt: bigint }>, autoFlagAfter: number, nowSecs = BigInt(Math.floor(Date.now() / 1000))): Promise<string[]> {
+  async autoFlagOnce(deals: Array<{ id: bigint; flagAt: bigint }>, nowSecs = BigInt(Math.floor(Date.now() / 1000))): Promise<string[]> {
     const chain = this.chain as unknown as { flagNotReceived?: (id: bigint) => Promise<string> };
     if (typeof chain.flagNotReceived !== "function") return [];
     const out: string[] = [];
     for (const d of deals) {
       const id = d.id.toString();
-      if (this.flagged.has(id) || nowSecs < d.paidClaimedAt + BigInt(autoFlagAfter)) continue;
+      if (this.flagged.has(id) || nowSecs < d.flagAt) continue;
       // Skip a deal whose credit Teller released or is proving (a matched credit whose submission
       // failed still means the payer paid). A credit Teller *held* (it also matched a platform
       // order, or the sender's name didn't match) settled nothing here, so the deal is flagged:
@@ -127,12 +127,12 @@ export class Teller extends EventEmitter {
 
   /**
    * Auto-flag (T25): a payer proved a debit (deal is PaidClaimed) but no matching credit has
-   * been proven within `autoFlagAfter` seconds. Teller raises "not received", bonded from the
+   * been proven by `flagAt`, the claim time plus the deal's own `auto_flag_after`. Teller raises "not received", bonded from the
    * ad's reserve, so a reversed or fake transfer goes to an arbiter instead of defaulting.
    * A late credit proof still releases the deal and refunds the bonds (T29).
    */
-  startAutoFlag(paidClaimed: () => Promise<Array<{ id: bigint; paidClaimedAt: bigint }>>, autoFlagAfter: () => Promise<number>, everySecs = 30) {
-    const tick = async () => this.autoFlagOnce(await paidClaimed(), await autoFlagAfter());
+  startAutoFlag(paidClaimed: () => Promise<Array<{ id: bigint; flagAt: bigint }>>, everySecs = 30) {
+    const tick = async () => this.autoFlagOnce(await paidClaimed());
     this.flagTimer = setInterval(() => { tick().catch((e) => this.log("auto-flag loop error", { error: errMsg(e, 200) })); }, everySecs * 1000);
   }
 

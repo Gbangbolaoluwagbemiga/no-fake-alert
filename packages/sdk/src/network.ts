@@ -6,6 +6,8 @@ export interface NfaNetwork {
   networkPassphrase: string;
   explorer: string;
   contracts: { escrow: string; registry: string; verifier: string; arbitration: string; usdc: string; eurc: string; matchFund: string; attest: string };
+  /** The escrow the last release replaced, if any. Its ads can still be paused, emptied and refunded. */
+  previousEscrow?: string;
   /** The circuit id TESTBANK credit proofs are verified under. */
   circuits: { testbankCredit: string; testbankDebit: string; gtbankCredit: string };
 }

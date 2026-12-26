@@ -197,7 +197,7 @@ match-fund and TestBank Playwright specs against the local stack all pass.
 
 ```sh
 pnpm install
-pnpm -r test                                    # 279 TypeScript tests (+4 IMAP tests against a real mail server in CI; the SDK's native-proof test needs bb on PATH)
+pnpm -r test                                    # 285 TypeScript tests (+4 IMAP tests against a real mail server in CI; the SDK's native-proof test needs bb on PATH)
 cd contracts && cargo test --workspace          # 116 contract tests, incl. real-proof tests and property tests
 cd circuits && nargo test --workspace           # 51 circuit tests
 E2E_BASE_URL=https://no-fake-alert.vercel.app pnpm --filter @nofakealert/web exec playwright test

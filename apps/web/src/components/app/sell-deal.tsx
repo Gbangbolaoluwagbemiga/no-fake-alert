@@ -68,7 +68,7 @@ export function SellDeal({ deal, isDesk }: { deal: DealView; isDesk: boolean }) 
   }, "Your own bank alert released the USDC, proven on-chain.");
 
   const claimed = Number(deal.paid_claimed_at);
-  const defaultAt = cfg.data ? claimed + Number(cfg.data.window_classic) : null;
+  const defaultAt = claimed + Number(deal.terms.default_window);
   const bond = cfg.data ? (() => { const pct = (deal.amount * BigInt(cfg.data.bond_bps)) / 10_000n; return pct > cfg.data.min_bond ? pct : cfg.data.min_bond; })() : null;
   const eml = job.data?.creditEml ?? null;
   const last4 = String(deal.recipient.last4).padStart(4, "0");
@@ -117,7 +117,7 @@ export function SellDeal({ deal, isDesk }: { deal: DealView; isDesk: boolean }) 
       {isSeller && open && (
         <section className="rounded-3xl border bg-card/70 p-6">
           <p className="flex items-center gap-2 font-semibold"><ShieldCheck className="size-4 text-verified" /> {deal.state === 1 ? "The merchant proved they paid" : "When the naira lands"}</p>
-          {deal.state === 1 && defaultAt !== null && (
+          {deal.state === 1 && (
             <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
               <Hourglass className="size-4 text-naira" />
               A debit proof to ****{last4} is on-chain. {now < defaultAt ? `If you do nothing, the merchant can take the USDC in ${formatDuration(defaultAt - now)}.` : "The window has passed: the merchant can finalize now."}
@@ -127,7 +127,7 @@ export function SellDeal({ deal, isDesk }: { deal: DealView; isDesk: boolean }) 
             <Button className="gap-2" disabled={!!busy} onClick={release}>{busy?.startsWith("Releasing") ? <Loader2 className="animate-spin" /> : <BadgeCheck />} I got the naira: release</Button>
             {eml && <Button variant="outline" className="gap-2" disabled={!!busy} onClick={proveAndRelease}>{busy?.startsWith("Proving") ? <Loader2 className="animate-spin" /> : <ShieldCheck />} Prove my alert and release</Button>}
             {deal.state === 1 && (
-              <Button variant="outline" className="gap-2 border-forged/40 text-forged hover:bg-forged/10 hover:text-forged" disabled={!!busy || (defaultAt !== null && now >= defaultAt)} onClick={flag}>
+              <Button variant="outline" className="gap-2 border-forged/40 text-forged hover:bg-forged/10 hover:text-forged" disabled={!!busy || now >= defaultAt} onClick={flag}>
                 <Flag /> Not received{bond !== null ? ` (bond ${formatAsset(bond)} USDC)` : ""}
               </Button>
             )}

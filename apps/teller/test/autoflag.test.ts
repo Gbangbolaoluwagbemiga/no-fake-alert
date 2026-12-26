@@ -21,25 +21,25 @@ function teller() {
 describe("Teller auto-flag (T25)", () => {
   it("flags a PaidClaimed deal once auto_flag_after has passed with no credit", async () => {
     const { t, flags } = teller();
-    expect(await t.autoFlagOnce([{ id: 7n, paidClaimedAt: 1000n }], 180, 1181n)).toEqual(["7"]);
+    expect(await t.autoFlagOnce([{ id: 7n, flagAt: 1180n }], 1181n)).toEqual(["7"]);
     expect(flags).toEqual([7n]);
     expect(t.metrics.flags).toBe(1);
   });
   it("waits until the window has passed", async () => {
     const { t, flags } = teller();
-    expect(await t.autoFlagOnce([{ id: 7n, paidClaimedAt: 1000n }], 180, 1100n)).toEqual([]);
+    expect(await t.autoFlagOnce([{ id: 7n, flagAt: 1180n }], 1100n)).toEqual([]);
     expect(flags).toEqual([]);
   });
   it("flags each deal only once", async () => {
     const { t, flags } = teller();
-    await t.autoFlagOnce([{ id: 7n, paidClaimedAt: 1000n }], 180, 2000n);
-    await t.autoFlagOnce([{ id: 7n, paidClaimedAt: 1000n }], 180, 2100n);
+    await t.autoFlagOnce([{ id: 7n, flagAt: 1180n }], 2000n);
+    await t.autoFlagOnce([{ id: 7n, flagAt: 1180n }], 2100n);
     expect(flags).toEqual([7n]);
   });
   it("never flags a deal whose credit Teller has already matched or released", async () => {
     const { t, flags } = teller();
     t.jobs.set("j", { id: "j", receivedAt: 0, outcome: "released", dealId: "7", tx: "x", steps: [] });
-    expect(await t.autoFlagOnce([{ id: 7n, paidClaimedAt: 1000n }], 180, 5000n)).toEqual([]);
+    expect(await t.autoFlagOnce([{ id: 7n, flagAt: 1180n }], 5000n)).toEqual([]);
     expect(flags).toEqual([]);
   });
 
@@ -70,25 +70,25 @@ describe("Teller auto-flag (T25)", () => {
     const job = t.submit(signCreditAlert({ to: inbox, amountKobo: 5_099_500n, last4: "3456", senderName: "TEST BUYER", narration: "NFA-EHQMN9" }, loadOrCreateKey()));
     await vi.waitFor(() => expect(t.job(job)?.steps.at(-1)).toMatchObject({ step: "held", reason: expect.stringMatching(/both deal #4 and an order/) }));
     expect(prove).not.toHaveBeenCalled();
-    expect(await t.autoFlagOnce([{ id: 4n, paidClaimedAt: created }], 180, created + 181n)).toEqual(["4"]);
+    expect(await t.autoFlagOnce([{ id: 4n, flagAt: created + 180n }], created + 181n)).toEqual(["4"]);
     expect(flags).toEqual([4n]);
   });
   it("T53/T19: flags a deal whose credit was matched but held for a name mismatch", async () => {
     const { t, flags } = teller();
     t.jobs.set("j", { id: "j", receivedAt: 0, outcome: "held", dealId: "7", tx: null, steps: [{ step: "matched", at: 0, dealId: "7" }, { step: "held", at: 1, reason: "name mismatch" }] });
-    expect(await t.autoFlagOnce([{ id: 7n, paidClaimedAt: 1000n }], 180, 5000n)).toEqual(["7"]);
+    expect(await t.autoFlagOnce([{ id: 7n, flagAt: 1180n }], 5000n)).toEqual(["7"]);
     expect(flags).toEqual([7n]);
   });
   it("never flags a deal whose matched credit is still being proven", async () => {
     const { t, flags } = teller();
     t.jobs.set("j", { id: "j", receivedAt: 0, outcome: "held", dealId: "7", tx: null, steps: [{ step: "matched", at: 0, dealId: "7" }] });
-    expect(await t.autoFlagOnce([{ id: 7n, paidClaimedAt: 1000n }], 180, 5000n)).toEqual([]);
+    expect(await t.autoFlagOnce([{ id: 7n, flagAt: 1180n }], 5000n)).toEqual([]);
     expect(flags).toEqual([]);
   });
   it("never flags a deal whose matched credit failed to submit: the payer did pay", async () => {
     const { t, flags } = teller();
     t.jobs.set("j", { id: "j", receivedAt: 0, outcome: "failed", dealId: "7", tx: null, steps: [{ step: "matched", at: 0, dealId: "7" }, { step: "failed", at: 1, reason: "rpc" }] });
-    expect(await t.autoFlagOnce([{ id: 7n, paidClaimedAt: 1000n }], 180, 5000n)).toEqual([]);
+    expect(await t.autoFlagOnce([{ id: 7n, flagAt: 1180n }], 5000n)).toEqual([]);
     expect(flags).toEqual([]);
   });
 });

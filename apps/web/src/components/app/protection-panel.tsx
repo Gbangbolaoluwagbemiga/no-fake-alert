@@ -169,16 +169,14 @@ function TestbankClaim({ deal }: { deal: DealView }) {
 
 function Claimed({ deal }: { deal: DealView }) {
   const w = useWallet();
-  const cfg = useConfig();
   const now = useNowSecs();
   const { busy, run } = useRun();
   const canDefault = useQuery({ queryKey: ["can-default", deal.id.toString()], queryFn: () => chain.canFinalizeDefault(deal.id), refetchInterval: 10_000 });
-  if (!cfg.data) return null;
   const teller = deal.protection_mode === 0;
   const claimed = Number(deal.paid_claimed_at);
-  const defaultAt = claimed + Number(teller ? cfg.data.window_teller : cfg.data.window_classic);
-  const flagBy = claimed + Number(cfg.data.auto_flag_after);
-  const escalateAt = claimed + Number(cfg.data.escalate_after);
+  const defaultAt = claimed + Number(deal.terms.default_window);
+  const flagBy = claimed + Number(deal.terms.auto_flag_after);
+  const escalateAt = claimed + Number(deal.terms.escalate_after);
   const steps = [
     { t: "Debit proven on-chain", d: new Date(claimed * 1000).toLocaleTimeString(), done: true },
     ...(teller ? [{ t: "Merchant's Teller checks for the credit", d: now < flagBy ? `flags in ${formatDuration(flagBy - now)} if no credit arrives` : "window passed", done: now >= flagBy }] : []),
@@ -204,7 +202,7 @@ function Claimed({ deal }: { deal: DealView }) {
           </Button>
         )}
       </div>
-      <p className="mt-3 text-[11px] text-muted-foreground">Testnet timers are short for demos ({formatDuration(Number(cfg.data.window_teller))} default window; mainnet uses hours).</p>
+      <p className="mt-3 text-[11px] text-muted-foreground">Testnet timers are short for demos ({formatDuration(Number(deal.terms.default_window))} default window; mainnet uses hours).</p>
     </Shell>
   );
 }

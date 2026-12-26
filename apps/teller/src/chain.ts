@@ -49,7 +49,7 @@ export function oneAtATime(attempts = 3, waitMs = 2000) {
  * valid proof), so a stolen Teller key can never move funds (T32).
  */
 /** A deal as auto-flag needs it. */
-export type DealSummary = { id: bigint; ad_id: number; merchant: string; state: number; paid_claimed_at: bigint };
+export type DealSummary = { id: bigint; ad_id: number; merchant: string; state: number; paid_claimed_at: bigint; terms: { auto_flag_after: bigint } };
 
 /** Deal states that never change again (Released, Refunded, Resolved). */
 const FINAL = new Set([3, 4, 5]);
@@ -57,12 +57,13 @@ const FINAL = new Set([3, 4, 5]);
 /**
  * The deals auto-flag must watch (T25, T53): this merchant's deals on this Teller's own ads that a
  * payer moved to PaidClaimed (state 1) with a debit proof. Other ads' deals are left alone: this
- * Teller's key can only flag deals on ads that name it as `teller_signer`.
+ * Teller's key can only flag deals on ads that name it as `teller_signer`. The time to flag comes
+ * from the deal's own terms, which a later config change can't move (D-046).
  */
 export function pickPaidClaimed(deals: DealSummary[], merchant: string, adIds: number[]) {
   return deals
     .filter((d) => d.state === 1 && d.merchant === merchant && adIds.includes(d.ad_id))
-    .map((d) => ({ id: d.id, paidClaimedAt: d.paid_claimed_at }));
+    .map((d) => ({ id: d.id, flagAt: d.paid_claimed_at + d.terms.auto_flag_after }));
 }
 
 /**
@@ -81,7 +82,7 @@ export function dealScanner(count: () => Promise<number>, deal: (id: number) => 
   };
 }
 
-export function rpcChain(net: NfaNetwork, merchant: string, tellerSecret: string, attestRecipient?: AttestRecipient): TellerChain & { heartbeat(adId: number): Promise<string>; flagNotReceived(dealId: bigint): Promise<string>; paidClaimedDeals(adIds: number[]): Promise<Array<{ id: bigint; paidClaimedAt: bigint }>>; autoFlagAfter(): Promise<number>; tellerAddress: string } {
+export function rpcChain(net: NfaNetwork, merchant: string, tellerSecret: string, attestRecipient?: AttestRecipient): TellerChain & { heartbeat(adId: number): Promise<string>; flagNotReceived(dealId: bigint): Promise<string>; paidClaimedDeals(adIds: number[]): Promise<Array<{ id: bigint; flagAt: bigint }>>; tellerAddress: string } {
   const kp = Keypair.fromSecret(tellerSecret);
   const signer = basicNodeSigner(kp, net.networkPassphrase);
   const { escrow, attest, verifier } = clients(net, { publicKey: kp.publicKey(), ...signer });
@@ -100,15 +101,9 @@ export function rpcChain(net: NfaNetwork, merchant: string, tellerSecret: string
     }
   };
   const scan = dealScanner(async () => Number(await read.dealCount()), (id) => read.deal(id));
-  let flagAfter = { v: 0, at: 0 };
   return {
     tellerAddress: kp.publicKey(),
     async paidClaimedDeals(adIds: number[]) { return pickPaidClaimed(await scan(), merchant, adIds); },
-    /** The escrow's `auto_flag_after`, re-read every 5 minutes. */
-    async autoFlagAfter() {
-      if (Date.now() - flagAfter.at > 5 * 60_000) flagAfter = { v: Number((await escrow.config()).result.unwrap().auto_flag_after), at: Date.now() };
-      return flagAfter.v;
-    },
     async openDealForAmount(nairaKobo: bigint): Promise<OpenDeal | null> {
       const id = (await escrow.open_deal_for_amount({ recipient_owner: merchant, naira_kobo: nairaKobo })).result;
       if (id === undefined || id === null) return null;

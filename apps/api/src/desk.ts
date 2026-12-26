@@ -9,6 +9,7 @@ import { clients, reader, type AdView, type NfaNetwork } from "@nofakealert/sdk"
 import { Teller, nativeProver, rpcChain, sentHash, watchInbox } from "@nofakealert/teller";
 import type { AppEnv } from "./env";
 import type { Kyc } from "./kyc";
+import { retireOldAds } from "./migrate";
 import { EURC, UNIT, type StellarOps } from "./stellar";
 import { errMsg } from "./err";
 
@@ -250,6 +251,23 @@ export async function startDesk(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
     }
   }
 
+  /** After an escrow release: brings the desk's funds over from its ads on the replaced one. */
+  async function migrate() {
+    if (!net.previousEscrow) return;
+    const oldNet = { ...net, contracts: { ...net.contracts, escrow: net.previousEscrow } };
+    const { escrow: old } = clients(oldNet, { publicKey: merchant.publicKey(), ...basicNodeSigner(merchant, net.networkPassphrase) });
+    const me = merchant.publicKey();
+    await retireOldAds({
+      ads: () => reader(oldNet).ads(),
+      pause: async (ad_id) => sentHash(await ops.submit(me, () => old.set_ad_active({ ad_id, active: false }))),
+      withdrawLiquidity: async (ad_id, amount) => sentHash(await ops.submit(me, () => old.withdraw_liquidity({ ad_id, amount }))),
+      withdrawReserve: async (ad_id, amount) => sentHash(await ops.submit(me, () => old.withdraw_bond_reserve({ ad_id, amount }))),
+    }, me, log);
+  }
+
+  // The new ads don't wait on the old escrow being readable; the next start tries again.
+  await migrate().catch((e) => log("escrow migration failed", { error: errMsg(e) }));
+
   const boot = async () => {
     try { await bootstrap(); log("desk ready", { ad: state.adId, merchant: merchant.publicKey(), teller: tellerKp.publicKey() }); }
     catch (e) { state.error = (e as Error).message.slice(0, 300); log("desk bootstrap failed; retrying in 60s", { error: state.error }); setTimeout(boot, 60_000); }
@@ -265,15 +283,10 @@ export async function startDesk(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
     watchInbox(env.INBOX_DIR, (eml, file) => log("inbox alert", { file, job: teller.submit(eml) }));
     log("desk watching inbox", { dir: env.INBOX_DIR });
   }
-  let autoFlagAfter = { v: 180, at: 0 };
   teller.startAutoFlag(
     async () => (await read.recentDeals(60))
       .filter((d) => d.merchant === merchant.publicKey() && d.state === 1)
-      .map((d) => ({ id: d.id, paidClaimedAt: d.paid_claimed_at })),
-    async () => {
-      if (Date.now() - autoFlagAfter.at > 5 * 60_000) autoFlagAfter = { v: Number((await escrow.config()).result.unwrap().auto_flag_after), at: Date.now() };
-      return autoFlagAfter.v;
-    },
+      .map((d) => ({ id: d.id, flagAt: d.paid_claimed_at + d.terms.auto_flag_after })),
   );
   setInterval(() => {
     refundExpired().then(topUp).then(topUpEurc).catch((e) => log("desk upkeep failed", { error: errMsg(e) }));

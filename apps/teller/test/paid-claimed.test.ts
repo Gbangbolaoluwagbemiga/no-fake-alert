@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { dealScanner, pickPaidClaimed, type DealSummary } from "../src/chain";
 
 const M = "GMERCHANT";
-const d = (id: number, o: Partial<DealSummary> = {}): DealSummary => ({ id: BigInt(id), ad_id: 3, merchant: M, state: 0, paid_claimed_at: 0n, ...o });
+const d = (id: number, o: Partial<DealSummary> = {}): DealSummary => ({ id: BigInt(id), ad_id: 3, merchant: M, state: 0, paid_claimed_at: 0n, terms: { auto_flag_after: 180n }, ...o });
 
 describe("auto-flag inputs (T25, T53)", () => {
   it("watches only this merchant's PaidClaimed deals on this Teller's own ads", () => {
@@ -12,7 +12,11 @@ describe("auto-flag inputs (T25, T53)", () => {
       d(3, { state: 1, merchant: "GOTHER" }),    // another merchant
       d(4, { state: 0 }), d(5, { state: 2 }), d(6, { state: 3 }),
     ];
-    expect(pickPaidClaimed(deals, M, [3])).toEqual([{ id: 1n, paidClaimedAt: 100n }]);
+    expect(pickPaidClaimed(deals, M, [3])).toEqual([{ id: 1n, flagAt: 280n }]);
+  });
+  it("times each flag from the deal's own terms, not the escrow's current config (D-046)", () => {
+    const deals = [d(1, { state: 1, paid_claimed_at: 100n }), d(2, { state: 1, paid_claimed_at: 100n, terms: { auto_flag_after: 600n } })];
+    expect(pickPaidClaimed(deals, M, [3]).map((x) => x.flagAt)).toEqual([280n, 700n]);
   });
   it("re-reads only deals that can still change", async () => {
     const states: Record<number, number> = { 0: 3, 1: 1, 2: 0 };
