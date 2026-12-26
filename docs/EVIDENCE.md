@@ -10,14 +10,16 @@ Current ids are in [`deployments/testnet.json`](../deployments/testnet.json).
 |---|---|
 | nfa_verifier | `CADD6P54E7J6EUXZKF3MCWZZB5ZH7ZXPS6W252SHMOEZFM6U5RBFEHLD` (release v0.4.2, since 2026-12-17 13:09; zero-knowledge UltraHonk) |
 | nfa_registry | `CCAGVCWZSVJK7HBS7GTKBGEYH22ZTA7TPUHIDMR76KPRQGW4AVCSQZVF` (release v0.4.2) |
-| nfa_escrow | `CDPKONTYQTU46NOSPXVDJWS6ASNX5JZFI7VIQI4BTLBFFZSWAQQF4YVP` (release v0.6.0: debit proofs from the payer's own bank, D-042; v0.4.2 `CCNJTA6N…W3Q6` before it) |
-| nfa_arbitration | `CAYT3ZCXBIWTZUDGLHQSL6PG2WI2G6NGDBQ2LNN537GKH776BNUPFFDR` (release v0.6.0, bound to the new escrow; v0.4.2 `CAZJPYNK…VAS2` before it) |
+| nfa_escrow | `CCBNUX6SELQH5PA2XJXGU7XGV64JBS5KQCZIHSBXTRS4GV77NX6OGEJV` (release v0.7.0: late-alert grace, terms fixed per deal, D-046) |
+| nfa_arbitration | `CARIBLTWT7QEC3D2K5KIXTOWXI56OYSEOW6KOV7J74ZBKNTEGSPI44YX` (release v0.7.0, bound to the new escrow) |
 | nfa_match_fund | `CB7TTIXHNS56377P7WL77HCMHHEWMMJ2TTQYCEOOWEC7X7N6P5PEIAHK` (release v0.4.2) |
 | nfa_attest | `CDUENQ5PV2FXEGQ5TE4SKNSJWAKNFUMSME2D62MLFACNDAZEIK5TEMMZ` (release v0.5.0, CI-built and attested; deployed 2026-12-17 by `scripts/deploy-attest.sh v0.5.0`, D-031) |
 | nfa_attest v2 (retired 2026-12-17 for the v0.5.0 build) | `CBEYDDBG6G73MULA4F5RWWDYX4W5HMO7TINMPDYI3NFG5CAWGYJ3RST3`: same source, built locally. Removed as a verifier consumer in `c27a6e2f95dfee62f184bcecbe9ff782366c3509527b18701487d21c70e49a35` |
 | nfa_attest v1 (retired 2026-12-17, the same day) | `CA3XLN7KEHNJOGSUS2IGUSWKBSPVWFXR4YX3DIQQ6NIVSUUOE6DA6I5A`: it had no `order_for_amount` view, so Teller couldn't find orders. Removed as a verifier consumer in `0677b416f5b4f833dbf402937eb551219b5f1b68f5a55ba2befbfb44abd6e25d` |
 | Admin of verifier, registry, escrow and arbitration | `GAVA6PZ2SVXDECRSVCGZ6FUHYTABB3X6HMLUCUIW2DIGSVCDAPFIK6MQ`: a 2-of-3 multisig account (master key weight 0) |
 | EURC (Circle testnet, SAC) | `CCUUDM434BMZMYWYDITHFXHDMIVTGGD6T2I5UKNX5BSLXLW7HVR4MCGZ` (issuer `GB3Q6QDZ…NM2ZTVO`, home domain circle.com) |
+| nfa_escrow v0.6.0 (retired 2026-12-26 13:29) | `CDPKONTYQTU46NOSPXVDJWS6ASNX5JZFI7VIQI4BTLBFFZSWAQQF4YVP`: deals from 2026-12-24 to 2026-12-26 ran here, including the real Opay claim and GTBank release (deal 15). v0.4.2 `CCNJTA6N…W3Q6` came before it |
+| nfa_arbitration v0.6.0 (retired) | `CAYT3ZCXBIWTZUDGLHQSL6PG2WI2G6NGDBQ2LNN537GKH776BNUPFFDR` (v0.4.2 `CAZJPYNK…VAS2` came before it) |
 | nfa_verifier v2 (retired 2026-12-17 13:09) | `CCFQVQL6U3DLBD5U6TVIJQ3T4GOUVQB4UM57BGSETTSMLWIM4C3HYU2E`: the "Zero-knowledge release (v3)" section below ran here |
 | nfa_registry (retired) | `CDLIJBI3NTT3WIT54ZUHAWQSZ5OIN2RDHPR4MWGBD4WKDF3J4TS3H6Y6` |
 | nfa_escrow v3 (retired) | `CBRCERVBEHC4V4CFGBJYVFMH2Q6TZBVWWKOR24T4AEMFADGEREH5OQPW` |
@@ -261,6 +263,16 @@ Opay passed Gate 0 for **debit** alerts (docs/BANKS.md): `d=opay-nigeria.com`, `
 | Cloud desk ad 0 on the new escrow: created, liquidity, bond reserve | [`69900694…a264`](https://stellar.expert/explorer/testnet/tx/69900694be88162098b2be37eac6ce3a5831a2fcf2149c86808ff7952235a264), [`985f56c3…7e79`](https://stellar.expert/explorer/testnet/tx/985f56c3c126c649aa366f44a0cee1b5a3f0433130190a99d5512c3d30b47e79), [`bbd7941c…2b67`](https://stellar.expert/explorer/testnet/tx/bbd7941c41c3d8cda433b557158bde8e4bb7d06cd534a41b1e6667dd7a502b67) |
 
 A real Opay debit alert (it stays in `~/nfa-private/`) proves natively in 7–9.4 s, and a simulated `nfa_verifier.verify("opay_db", …)` with that proof returns bank `OPAY`, kind debit, recipient bound. On-chain cost per verification: 84.4M CPU (docs/BENCHMARKS.md). The live claim ran on 2026-12-26 (Run C, below).
+
+## Release v0.7.0: late alerts, fixed terms (2026-12-26; D-046)
+
+| Step | Tx |
+|---|---|
+| Two expired, unpaid v0.6.0 deals (10 and 12) refunded to their ads before the move | [`f11cc593…db53`](https://stellar.expert/explorer/testnet/tx/f11cc593f1e2e10c4ee76d46650dca80a448d194d1d0d3c75e7a48bcfa61db53), [`0891b10a…5d13`](https://stellar.expert/explorer/testnet/tx/0891b10a35bbf63a586c245ed97dae363ee8ca02c035da0f500ec1e129015d13) |
+| Escrow v0.7.0 deployed from the attested release wasm (sha256 `0259d0bf…a1f9`) | [`75fc7415…83d8`](https://stellar.expert/explorer/testnet/tx/75fc7415a4276f17ca6b951f3ca939a36ac96f9a9a8108934e8a273d55d383d8) |
+| Arbitration v0.7.0 deployed, bound to the new escrow (sha256 `1c298727…26d7`) | [`7649158e…5f83`](https://stellar.expert/explorer/testnet/tx/7649158eac918d23495220403b2b8d3cf7f7308549ed22835dc44d34f5e55f83) |
+| Cloud desk moved: funds withdrawn from the old ad, ad 0 created on the new escrow | [`f64113bf…e23f`](https://stellar.expert/explorer/testnet/tx/f64113bf1b986c7e958396dec3fa0943372c4c5030e5599fa700bae3a872e23f), [`34efe8db…b9c1`](https://stellar.expert/explorer/testnet/tx/34efe8db4014d7a770b8f3fe96341df5560f91981056843ca6020d1cf2b3b9c1), [`f82f89fc…e4d3`](https://stellar.expert/explorer/testnet/tx/f82f89fc251cbbdc45627dbce1a415045f608dbfd7a5f60cd6ab2834324ae4d3) |
+| GTBank merchant moved: old ad 3 emptied, ad 1 created on the new escrow | [`9ead82b2…2296`](https://stellar.expert/explorer/testnet/tx/9ead82b2b86a83248047b7ff19ab030b0f7ddf1367d6dda6ec95016d7f442296), [`bc65d2e9…b727`](https://stellar.expert/explorer/testnet/tx/bc65d2e945172ddf085412124cf78f86102ed7094fe592b62078226ddc6fb727), [`29232aea…ed92`](https://stellar.expert/explorer/testnet/tx/29232aea9b42eb9eff1ae4f36ed995c248d2aa25d1b9c1fa9a3f3e408834ed92) |
 
 ## Real bank, payer's side (Run C)
 

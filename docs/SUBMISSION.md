@@ -50,7 +50,7 @@ The reference marketplace is at https://no-fake-alert.vercel.app/market (a passk
 | A late genuine credit closes a dispute | [tx ef90f893](https://stellar.expert/explorer/testnet/tx/ef90f893ac9dabee24ff5ad7121342fc504bebf01d941608d5c85dce3ff0644d) |
 | A second app on the same proof | [tx b2b8e0b4](https://stellar.expert/explorer/testnet/tx/b2b8e0b4a14074121d04ff08ac2abf20ad81d81a5a2fc7561e837c8f6b5549a4) |
 | Admin changes need two of three signers | [tx a1a02eb3](https://stellar.expert/explorer/testnet/tx/a1a02eb3bec653a1f5a01402b594c2f9594fccb7d189f62c995c3182cf0e0d58) |
-| Deployed wasm equals the source (all six contracts: v0.6.0 for escrow and arbitration, v0.5.0 for nfa-attest, v0.4.2 for the rest) | `gh attestation verify`, or `scripts/verify-wasm.sh` |
+| Deployed wasm equals the source (all six contracts: v0.7.0 for escrow and arbitration, v0.5.0 for nfa-attest, v0.4.2 for the rest) | `gh attestation verify`, or `scripts/verify-wasm.sh` |
 | Every hash in the docs is real | `pnpm --filter @nofakealert/scripts verify-claims` (runs in CI) |
 
 All transactions are listed in [EVIDENCE.md](EVIDENCE.md).

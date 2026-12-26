@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-const PAGES = ["/", "/platforms", "/banks", "/market", "/verify", "/proofs", "/stats", "/developers", "/merchant", "/testbank", "/fund", "/deal/13"];
+const PAGES = ["/", "/platforms", "/banks", "/market", "/verify", "/proofs", "/stats", "/developers", "/merchant", "/testbank", "/fund", "/deal/0"];
 
 // Wide content (code samples, hashes) must scroll or shrink inside its own box. When it widens the
 // page instead, the whole site slides sideways on a phone, which is how most traders open it.

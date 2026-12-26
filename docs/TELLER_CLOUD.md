@@ -94,7 +94,7 @@ here is rejected like any other. Without the exact token both endpoints answer 4
 Tested: the image builds from a clean checkout and boots with `/healthz` answering, the link
 endpoint refuses requests without the token and passes them with it (`apps/teller/test/link-access.test.ts`),
 and the merchant browser test sets a dashboard-made key on a real testnet ad (`e2e/merchant.spec.ts`).
-**Deployed and tested on Railway (2026-12-23): the "NFA Cloud Desk".** A second demo merchant (ad 11; ad 0 since escrow v0.6.0)
+**Deployed and tested on Railway (2026-12-23): the "NFA Cloud Desk".** A second demo merchant (ad 11; ad 0 since escrow v0.6.0, and still ad 0 on v0.7.0)
 whose Teller is its own Railway service, built from `apps/teller/Dockerfile` with
 `RAILWAY_DOCKERFILE_PATH=apps/teller/Dockerfile` and the variables above, exactly as a merchant would
 deploy theirs. The API holds none of its keys: a TestBank payment on ad 11 is delivered to the

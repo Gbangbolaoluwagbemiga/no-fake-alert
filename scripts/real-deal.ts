@@ -5,13 +5,15 @@
  * (AD_IDS=<ad>) then proves the bank's credit alert and calls release_with_proof, and the USDC
  * goes to the buyer. The alert address, salt and account digits come from .env and are never printed.
  *
- *   pnpm --filter @nofakealert/scripts real-deal [--ad <existing ad id>] [--usdc <deal size, default 0.1>] [--dry]
+ *   pnpm --filter @nofakealert/scripts real-deal [--ad <existing ad id>] [--usdc <deal size, default 0.1>] [--dry] [--ad-only]
  *     [--name-from <a payer bank's debit alert to this account>]
  *
  * `--name-from` sets the ad's salted name commitment to the account name exactly as a payer's
  * bank prints it (read from an Opay debit alert to this account, locally, never printed). A
  * payer at another bank can then claim "I've paid" with their debit alert: cross-bank debit
  * proofs must match both the account's last 4 digits and this name (D-042).
+ *
+ * `--ad-only` stops once the ad exists and is funded, without opening a deal (after an escrow redeploy).
  *
  * Identities (testnet, by alias only): nfa-gtb-merchant (the ad), nfa-gtb-buyer (the taker; a test
  * account, not a person). Both are funded by friendbot; the merchant buys testnet USDC on the DEX.
@@ -98,6 +100,7 @@ if (!adId) {
   txs.deposit_bond_reserve = call("nfa-gtb-merchant", "deposit_bond_reserve", ["--ad_id", adId, "--amount", String(UNIT)]).tx;
 }
 log("ad", adId);
+if (process.argv.includes("--ad-only")) { log("txs", txs); process.exit(0); }
 
 trust("nfa-gtb-buyer");
 const take = call("nfa-gtb-buyer", "take_ad", ["--ad_id", adId, "--taker", buyer, "--amount", String(dealUnits)], !dry);

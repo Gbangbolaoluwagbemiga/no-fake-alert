@@ -11,7 +11,7 @@ Everything here is live on testnet: https://no-fake-alert.vercel.app. Record at 
 1. **Three browser windows:**
    - [/platforms](https://no-fake-alert.vercel.app/platforms), the fictional two-platform demo;
    - [/market](https://no-fake-alert.vercel.app/market), signed in with a passkey wallet that already has a little test USDC;
-   - [stellar.expert](https://stellar.expert/explorer/testnet/contract/CDPKONTYQTU46NOSPXVDJWS6ASNX5JZFI7VIQI4BTLBFFZSWAQQF4YVP), on the escrow's page.
+   - [stellar.expert](https://stellar.expert/explorer/testnet/contract/CCBNUX6SELQH5PA2XJXGU7XGV64JBS5KQCZIHSBXTRS4GV77NX6OGEJV), on the escrow's page.
 2. **Warm-up run:** do one buy beforehand, so the circuit and the passkey prompt are warm.
 3. **Test naira:** on /platforms, press **Get ₦200,000 test naira** in the *You are the buyer* card, so the TestBank balance is on screen before the take.
 4. **Health check:** `curl https://api-production-01a06e64.up.railway.app/healthz` must show `"desk":{"ready":true`; `curl https://api-production-01a06e64.up.railway.app/demo/platforms` must show `"webhooks":true` and both merchants (`desk`, `cloud`); `curl https://teller-cloud-production.up.railway.app/healthz` must show `"ok":true`.

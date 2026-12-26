@@ -6,7 +6,7 @@
 # multisig takes over both admins, allowlists the new escrow as a nullifier consumer on the
 # verifier and revokes the old one.
 #
-#   scripts/deploy-escrow.sh v0.6.0
+#   scripts/deploy-escrow.sh v0.7.0
 #
 # Each wasm's build-provenance attestation and source_ref meta are checked before anything is
 # deployed. Uses the nfa-deployer identity by alias only. Ads, deals and reputation live in the
