@@ -1,0 +1,32 @@
+# The whole browser suite against the deployed site and real testnet. Started by hand after a deploy:
+#   gh workflow run e2e-full.yml
+# It opens real testnet deals and uses the demo desks, so it doesn't run on every push (ci.yml runs two tests).
+name: e2e-full
+on: workflow_dispatch
+permissions:
+  contents: read
+concurrency: e2e-full
+jobs:
+  browser:
+    name: browser (${{ matrix.group.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        group:
+          - { name: deals, specs: "deal eurc sell" }
+          - { name: disputes and merchants, specs: "dispute merchant fund passkey" }
+          - { name: platforms and pages, specs: "platforms verify testbank agents i18n mobile-width onboarding pwa receipt" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @nofakealert/web exec playwright install --with-deps chromium
+      - run: pnpm --filter @nofakealert/web exec playwright test ${{ matrix.group.specs }} --workers=1
+        env:
+          E2E_BASE_URL: https://no-fake-alert.vercel.app
