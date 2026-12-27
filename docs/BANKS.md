@@ -11,16 +11,24 @@ template plus circuit exist for it. Nothing here is assumed from a bank's reputa
 | Kuda | Open for testing: not supported, no real alert checked yet | – | – | – | – | |
 | Moniepoint | Open for testing: not supported, no real alert checked yet | – | – | – | – | |
 | Access Bank | **Beta, credit alerts** (D-048): a proof can be made on /verify and checked on Stellar, but **can't pay anything**. No real alert checked yet | `accessbankplc.com` (expected) | None registered. Its DNS has 1024- and 2048-bit keys, so there is a circuit for each | `ToAddress` | header-only | Subject from one published sample: `AccessAlert Transaction Alert [Credit: 30,000.00 NGN]` |
-| Zenith Bank | **Beta, credit alerts** (D-048): same as Access. No real alert checked yet | `zenithbank.com` (expected) | None registered; a circuit for each key size | `ToAddress` | header-only | Only a debit sample is published (`ZENITH BANK TRANSACTION ALERT[DEBIT:NGN53.75]`); the credit wording is inferred from it |
+| Zenith Bank | **Beta on testnet (credit alerts)** (D-049): one real alert checked on 2026-12-27; circuit `zenith_credit` and key registered, so a proof gets a receipt and can pay a platform order. Not yet for escrow deals through Teller or for ads | `zenithbank.com` (bank-owned; `s=selector1`) | RSA-2048, in the on-chain registry | Account holder: the name and the 6 account digits the alert shows, as a salted hash (`to` is **not** in `h=`) | body, with the amount and type from the signed Subject | `ZENITH BANK TRANSACTION ALERT[CREDIT:NGN<amount>]`. Signature and `bh=` verify with the public DNS key; no `l=`, no duplicate headers; Date is signed. The account is masked as `123****789`, so there is no full last 4 |
 | UBA | Open for testing: not supported, no real alert checked yet | – | – | – | – | |
 | First Bank | Open for testing: not supported, no real alert checked yet | – | – | – | – | |
 | PalmPay | Open for testing: not supported, no real alert checked yet | – | – | – | – | |
 
-**"Beta"** means the circuits are written, tested and registered on testnet, but from published samples
-([sources](research/2026-12-26-bank-email-alerts.md)), not from a real alert. No key of these banks is in
-`nfa_registry`, so no contract accepts their proofs as payment, Teller ignores them, and the API gives them no
-receipt. One real money-received alert per bank would show the signing key, whether `To:` is signed, and whether
-the Subject matches. If it all matches, only the key needs registering; if not, the circuit changes first.
+**"Beta" means two different things here.**
+- **Access:** the circuits are registered on testnet, but come from published samples
+  ([sources](research/2026-12-26-bank-email-alerts.md)). No Access key is in `nfa_registry`, so no contract
+  accepts its proofs as payment, Teller ignores them, and the API gives them no receipt. It needs one real alert.
+- **Zenith:** the circuit was built from a real alert and the bank's key is registered, but only **one** alert
+  from one account has been checked. Another account type or a changed layout could be refused. A refusal costs
+  a retry; it can't release money.
+
+Zenith shows why a real alert comes first: its published sample got the Subject right, but the first beta relied
+on a signed `To:`, which Zenith doesn't sign, so it would have refused every real alert.
+
+**Zenith's key may sign staff mail too.** `selector1` is the usual name for a Microsoft 365 signing key, so the
+circuit accepts only mail from `ebusinessgroup@`.
 
 "Open for testing" means anyone can load an alert from that bank on
 [/verify](https://no-fake-alert.vercel.app/verify) and see whether the bank can be added. It reads the
@@ -37,8 +45,8 @@ well as Opay, to sign as `opay-nigeria.com` only for Opay.
 
 What a bank needs (from the Gate 0 checklist): a `DKIM-Signature` whose `d=` is the bank's own
 domain (never a shared provider such as amazonses.com, T27), `h=` covering from, subject, date
-and to, no `l=` tag, and either the signed `To:` address or the account digits in the signed
-body to bind the recipient (T30). Banks that fail any of these are listed here with the reason.
+and to, no `l=` tag, and the signed `To:` address, the account digits, or the holder's name with the visible
+digits in the signed body to bind the recipient (T30). Banks that fail any of these are listed here with the reason.
 
 ## GTBank: Gate 0 result (2026-12-22)
 

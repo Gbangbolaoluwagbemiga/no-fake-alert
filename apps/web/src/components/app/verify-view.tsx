@@ -38,11 +38,13 @@ const BANKS: Record<string, { id: ProverBank; name: string; /** Missing for beta
   // Real bank, sent transfers only (Opay's "Transfer Successful" email). Its own RSA-2048 key is in
   // nfa_registry; the email service's second signature on the same alert is never used (T27).
   "opay-nigeria.com": { id: "OPAY", name: "Opay", pem: "/circuits/opay-nc2048.pem", circuits: { debit: NET.circuits.opayDebit }, note: "Opay proofs cover the email body, so they take longer: about 15–40 s on a laptop, longer on a phone." },
+  // Real bank, checked against one real credit alert so far. Its own RSA-2048 key is in nfa_registry.
+  "zenithbank.com": { id: "ZENITH", name: "Zenith Bank", pem: "/circuits/zenith-selector1.pem", circuits: { credit: NET.circuits.zenithCredit }, note: "Zenith is in beta: checked against one real alert so far. Its proofs cover the email body, so they take about 15–40 s on a laptop, longer on a phone." },
   // Beta: which key signs their alerts isn't confirmed, so the circuit id depends on the key found.
   ...Object.fromEntries(Object.entries(BETA_BANKS).map(([domain, b]) => [domain, { id: b.id, name: b.name, beta: true, circuits: { credit: NET.betaCircuits[b.id][2048] } }])),
 };
 const DOMAINS = Object.keys(BANKS);
-const SUPPORTED = "TestBank (demo), GTBank credit alerts (money received) and Opay transfer alerts (money sent)";
+const SUPPORTED = "TestBank (demo), GTBank and Zenith (beta) credit alerts (money received) and Opay transfer alerts (money sent)";
 
 const STAGES = [
   { k: "loading", t: "Loading the circuit" },
@@ -132,7 +134,7 @@ export function VerifyView() {
 
   /** Beta proofs: Stellar checks them (read-only), but they get no shareable receipt (the API refuses unregistered keys). */
   const checkOnStellar = async () => {
-    if (prover.state.status !== "done" || !betaKey || (bank?.id !== "ACCESS" && bank?.id !== "ZENITH")) return;
+    if (prover.state.status !== "done" || !betaKey || bank?.id !== "ACCESS") return;
     setPublishing(true);
     try {
       const { proof, publicInputs } = prover.state.result;
@@ -170,7 +172,7 @@ export function VerifyView() {
                 <TabsTrigger value="upload" className="flex-1">Use my email</TabsTrigger>
               </TabsList>
               <TabsContent value="demo" className="mt-4 space-y-4">
-                <p className="rounded-2xl border border-naira/30 bg-naira/8 p-3 text-xs text-muted-foreground" data-testid="testbank-explainer"><span className="font-semibold text-naira">Demo bank.</span> TestBank is fictional and run by this site: it signs an alert for whatever amount and name you type, with a real DKIM key that&apos;s in the on-chain registry. So the signature check and the proof are real, but the payment isn&apos;t. Its receipts are marked as demo. Real banks are added only after their alerts pass our checks: GTBank credit alerts and Opay transfer alerts are supported (choose &quot;Use my email&quot; above to load your own).</p>
+                <p className="rounded-2xl border border-naira/30 bg-naira/8 p-3 text-xs text-muted-foreground" data-testid="testbank-explainer"><span className="font-semibold text-naira">Demo bank.</span> TestBank is fictional and run by this site: it signs an alert for whatever amount and name you type, with a real DKIM key that&apos;s in the on-chain registry. So the signature check and the proof are real, but the payment isn&apos;t. Its receipts are marked as demo. Real banks are added only after their alerts pass our checks: GTBank and Zenith credit alerts and Opay transfer alerts are supported (choose &quot;Use my email&quot; above to load your own).</p>
                 <div className="grid grid-cols-2 gap-2">
                   {(["debit", "credit"] as const).map((k) => (
                     <button key={k} type="button" onClick={() => setDemo({ ...demo, kind: k })}

@@ -49,15 +49,14 @@
       "key": null
     },
     "ZENITH": {
-      "circuits": {
-        "1024": "zen_cr1024",
-        "2048": "zen_cr2048"
-      },
-      "verifier_proposals": [
-        7,
-        8
-      ],
-      "key": null
+      "circuit": "zenith_cr",
+      "verifier_proposal": 9,
+      "registry_proposal": 3,
+      "key": "selector1._domainkey.zenithbank.com",
+      "retired_circuits": [
+        "zen_cr1024",
+        "zen_cr2048"
+      ]
     }
   },
   "previous_escrow": "CDPKONTYQTU46NOSPXVDJWS6ASNX5JZFI7VIQI4BTLBFFZSWAQQF4YVP"

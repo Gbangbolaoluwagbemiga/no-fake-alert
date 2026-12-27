@@ -112,3 +112,19 @@ test("platforms: an order to the visitor's own account is proven in their browse
   await expect(own.getByTestId("own-bank-paid")).toContainText("Demo payment proven on Stellar", { timeout: 90_000 });
   await expect(own.getByRole("link", { name: "See the transaction" })).toBeVisible();
 });
+
+/** Zenith's alerts identify the account holder, not the inbox (D-049), so the order asks for that and keeps it here. */
+test("platforms: a Zenith order asks for the account holder and never sends the name or number", async ({ page }) => {
+  await page.goto("/platforms");
+  const own = page.getByTestId("own-bank");
+  await own.getByRole("radio", { name: "Zenith Bank (beta)" }).click();
+  await own.getByLabel("Account name, as on your alerts").fill("Ada Fictional Customer");
+  await own.getByLabel("Your account number (10 digits)").fill("0123456789");
+  const opened = page.waitForRequest((r) => r.url().endsWith("/own-orders"));
+  await own.getByRole("button", { name: "Open an order to my account" }).click();
+  const sent = (await opened).postData() ?? "";
+  expect(sent).toContain('"last4":6789');
+  for (const secret of ["0123456789", "ADA", "Ada", "FICTIONAL"]) expect(sent).not.toContain(secret);
+  await expect(own.getByTestId("own-bank-amount")).toBeVisible({ timeout: 60_000 });
+  await expect(own.getByTestId("own-bank-file")).toBeAttached();
+});

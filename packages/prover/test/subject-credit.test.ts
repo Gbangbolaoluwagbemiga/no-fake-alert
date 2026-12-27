@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { Noir, type CompiledCircuit, type InputMap } from "@noir-lang/noir_js";
-import { ACCESS_SUBJECT, TEMPLATES, ZENITH_SUBJECT, accessCredit, zenithCredit, type SubjectCreditTemplate } from "@nofakealert/bank-templates";
+import { ACCESS_SUBJECT, TEMPLATES, accessCredit, type SubjectCreditTemplate } from "@nofakealert/bank-templates";
 import { SUBJECT_DOMAIN, signSubjectAlert, subjectBankKey, subjectBankTemplate, type SubjectAlert } from "@nofakealert/testbank";
 import { buildAlertInputs, buildSubjectCreditInputs, commitments, identifyAlert, initHasher, keyHash, modulusFromKey, OUTPUT_NAMES, type SubjectCreditCircuitInputs } from "../src/index";
 
@@ -19,25 +19,23 @@ async function run(t: SubjectCreditTemplate, inputs: SubjectCreditCircuitInputs)
 }
 const BANKS = [
   { name: "Access", make: accessCredit, subject: (a: string) => `AccessAlert Transaction Alert [Credit: ${a} NGN]`, debit: "AccessAlert Transaction Alert [Debit: 50,013.00 NGN]" },
-  { name: "Zenith", make: zenithCredit, subject: (a: string) => `ZENITH BANK TRANSACTION ALERT[CREDIT:NGN${a}]`, debit: "ZENITH BANK TRANSACTION ALERT[DEBIT:NGN50,013.00]" },
 ] as const;
 const cases = BANKS.flatMap((b) => ([1024, 2048] as const).map((bits) => ({ ...b, bits, label: `${b.name} ${bits}-bit` })));
 
 beforeAll(async () => { await initHasher(); });
 
-describe("Access and Zenith templates (beta)", () => {
+describe("Access template (beta)", () => {
   it("Subject text is identical in the circuits and in TypeScript", () => {
-    for (const [pkg, s] of [["access_credit", ACCESS_SUBJECT], ["zenith_credit", ZENITH_SUBJECT]] as const)
-      for (const bits of [1024, 2048]) {
-        const src = readFileSync(join(root, `circuits/${pkg}_${bits}/src/main.nr`), "utf8");
-        expect(src).toContain(`SUBJECT_PREFIX: [u8; ${s.prefix.length}] = "${s.prefix}"`);
-        expect(src).toContain(`SUBJECT_SUFFIX: [u8; ${s.suffix.length}] = "${s.suffix}"`);
-      }
+    const s = ACCESS_SUBJECT;
+    for (const bits of [1024, 2048]) {
+      const src = readFileSync(join(root, `circuits/access_credit_${bits}/src/main.nr`), "utf8");
+      expect(src).toContain(`SUBJECT_PREFIX: [u8; ${s.prefix.length}] = "${s.prefix}"`);
+      expect(src).toContain(`SUBJECT_SUFFIX: [u8; ${s.suffix.length}] = "${s.suffix}"`);
+    }
   });
 
-  it("stay out of the templates Teller acts on until a real alert confirms them", () => {
+  it("stays out of the templates Teller acts on until a real alert confirms it", () => {
     expect(TEMPLATES.map((t) => t.bankId)).not.toEqual(expect.arrayContaining(["ACCESS"]));
-    expect(TEMPLATES.map((t) => t.bankId)).not.toEqual(expect.arrayContaining(["ZENITH"]));
   });
 });
 

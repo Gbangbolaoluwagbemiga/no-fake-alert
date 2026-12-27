@@ -45,6 +45,8 @@ sign as `opay-nigeria.com` only for Opay.
 
 ## Order to try
 
+*Update, 2026-12-27: a real Zenith alert showed that `To:` isn't signed, so Zenith needed a body proof after all (D-049). The Subject was as expected. The list below is as written before that.*
+
 1. **Access and Zenith.** With the amount in a signed Subject they could use the small, fast circuit
    TestBank uses, and `nfa-interface` already accepts a credit proof bound by `To:` alone. No contract
    change is expected.

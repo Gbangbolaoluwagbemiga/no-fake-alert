@@ -1,7 +1,7 @@
 /**
  * BETA credit templates: the signed Subject is fixed bank text around the amount. The layouts come
  * from published samples, not from a real alert we checked (docs/BANKS.md), so these are kept out
- * of TEMPLATES (Teller never acts on them) and no key of these banks is in nfa_registry.
+ * of TEMPLATES (Teller never acts on them) and no key of this bank is in nfa_registry.
  */
 import type { BankTemplate } from "./index";
 
@@ -30,11 +30,8 @@ function template(bankId: string, circuit: string, domain: string, subject: Subj
 }
 
 export const ACCESS_SUBJECT: SubjectShape = { prefix: "AccessAlert Transaction Alert [Credit: ", suffix: " NGN]" };
-/** Inferred from a published debit sample ("...ALERT[DEBIT:NGN53.75]"); no credit sample was found. */
-export const ZENITH_SUBJECT: SubjectShape = { prefix: "ZENITH BANK TRANSACTION ALERT[CREDIT:NGN", suffix: "]" };
 
-/** Which key signs these banks' alerts isn't known yet, and both publish 1024- and 2048-bit ones. */
+/** Which key signs Access alerts isn't known yet, and the bank publishes 1024- and 2048-bit ones. */
 export const accessCredit = (keyBits: 1024 | 2048) => template("ACCESS", "access_credit", "accessbankplc.com", ACCESS_SUBJECT, keyBits);
-export const zenithCredit = (keyBits: 1024 | 2048) => template("ZENITH", "zenith_credit", "zenithbank.com", ZENITH_SUBJECT, keyBits);
 
 export const isSubjectCredit = (t: BankTemplate): t is SubjectCreditTemplate => "subject" in t;

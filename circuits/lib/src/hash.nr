@@ -15,6 +15,7 @@ pub global TAG_TO_ADDRESS: Field = 4;
 pub global TAG_NULLIFIER: Field = 5;
 pub global TAG_NAME: Field = 6;
 pub global TAG_SESSION_ID: Field = 7;
+pub global TAG_ACCOUNT_HOLDER: Field = 8;
 
 /// Packs bytes 31 per field, big-endian. `F` must be at least ceil(M / 31).
 pub fn pack_bytes<let M: u32, let F: u32>(bytes: [u8; M]) -> [Field; F] {

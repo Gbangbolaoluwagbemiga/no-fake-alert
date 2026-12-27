@@ -161,7 +161,7 @@ export function OnboardingWizard({ profile, save }: { profile: MerchantProfile; 
             </motion.ol>
           )}
         </AnimatePresence>
-        <p className="mt-3 text-[11px] text-muted-foreground">Live in the testnet registry: TestBank (demo) and GTBank (real; load one of your own GTBank credit alerts). Other banks&apos; alerts are read and reported here, and unlock once that bank&apos;s key is registered.</p>
+        <p className="mt-3 text-[11px] text-muted-foreground">Live in the testnet registry: TestBank (demo) and GTBank (real; load one of your own GTBank credit alerts). Other banks&apos; alerts are read and reported here. Zenith (beta) works on the Verify page and for platform orders, but not for ads yet.</p>
       </Step>
     </section>
   );

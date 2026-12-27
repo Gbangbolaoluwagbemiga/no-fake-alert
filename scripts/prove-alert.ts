@@ -14,7 +14,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { CompiledCircuit, InputMap } from "@noir-lang/noir_js";
-import { TEMPLATES } from "@nofakealert/bank-templates";
+import { TEMPLATES as LIVE, ZENITH_CREDIT } from "@nofakealert/bank-templates";
 import { buildAlertInputs, initHasher, modulusFromKey, proveNative, writeVk } from "@nofakealert/prover";
 
 const { values } = parseArgs({
@@ -29,6 +29,7 @@ const { values } = parseArgs({
   },
 });
 const root = join(import.meta.dirname, "..");
+const TEMPLATES = [...LIVE, ZENITH_CREDIT];
 const base = TEMPLATES.find((t) => t.circuit === values.template);
 if (!base || !values.eml || !values.key || !values.out) {
   console.error(`usage: prove-alert --template <${TEMPLATES.map((t) => t.circuit).join("|")}> --eml <file> --key <pem> --out <dir> [--to-salt 0x..] [--template-bank <domain>]`);

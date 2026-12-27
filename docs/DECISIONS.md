@@ -358,3 +358,15 @@ Every non-obvious choice, with the date, the options considered and why. Newest 
 - **Not chosen:** listing the banks as supported (their proofs can't pay yet), or registering a likely key from DNS (a guess about whose signature counts is the one thing the registry must never hold).
 - **Debit alerts** are left out: the samples don't show the recipient in the Subject (T31).
 - **Tests:** circuit library 7, prover 30 (every bank and key size: edited digit, wrong key, debit alert, added text, `l=`, duplicate or unsigned headers, other signers), API 1, browser 2; `scripts/beta-banks.ts` checks all four circuits on the live contracts. Fixtures are signed with throwaway keys.
+
+## D-049 Zenith is bound by account holder, not by inbox (2026-12-27)
+
+- **Found on a real alert.** A Zenith credit alert for a transfer the owner made (checked locally) matched the inferred Subject exactly. But Zenith's `h=` leaves out `To:`, and the body shows the account as `123****789`. So neither binding we had works, and the header-only circuits from D-048 would have refused every real Zenith alert.
+- **Choice:** a body proof that reads the account holder's name and the 6 visible digits from one fixed chain of bank text at the top of the signed body, and outputs their salted hash as `to_hash`. The recipient commits to the same hash when the order opens. The contracts compare that field exactly as they do an address hash, so **no contract changed**; the circuit is registered with binding `ToAddress`. The hash has its own domain tag, so it can never equal an address hash.
+- **Why it's strong enough (T30):** a self-transfer would need another Zenith account with the same holder name and the same first 3 and last 3 digits. Digits alone would be too weak, so both are always required.
+- **A sender can't fake it:** sender-written text appears only in the Description row, after the chain, and the chain must start in the first 2,048 bytes of the body.
+- **Sender pinned:** `selector1` looks like a Microsoft 365 key, which can sign staff mail, so the circuit requires the mailbox `ebusinessgroup@`.
+- **Key registered,** through the 2-of-3 governance account and the timelock: the alert's signature verifies with the key in Zenith's own DNS. The two guessed Zenith circuits are revoked.
+- **Receipts** say that they can't show whose account was paid, because the proof hides it.
+- **Limits:** one real alert checked. Names over 46 characters are refused (the mailer would wrap the line). Teller and ads don't support Zenith yet, because their setup commits to an inbox.
+- **Tests:** circuit 5, prover 11 (other holder, digits or salt; a narration imitating the account block; edited name or amount; staff mailbox; debit; added text; `l=`; duplicate headers; other signers), browser 2.

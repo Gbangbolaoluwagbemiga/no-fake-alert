@@ -9,9 +9,9 @@ export interface NfaNetwork {
   /** The escrow the last release replaced, if any. Its ads can still be paused, emptied and refunded. */
   previousEscrow?: string;
   /** The circuit id each bank's proofs are verified under. */
-  circuits: { testbankCredit: string; testbankDebit: string; gtbankCredit: string; opayDebit: string };
-  /** Beta circuits by DKIM key size: registered, but no key of these banks is, so they can't pay anything yet. */
-  betaCircuits: Record<"ACCESS" | "ZENITH", Record<1024 | 2048, string>>;
+  circuits: { testbankCredit: string; testbankDebit: string; gtbankCredit: string; opayDebit: string; zenithCredit: string };
+  /** Beta circuits by DKIM key size: registered, but no key of the bank is, so they can't pay anything yet. */
+  betaCircuits: Record<"ACCESS", Record<1024 | 2048, string>>;
 }
 
 export const TESTNET: NfaNetwork = {
@@ -34,8 +34,8 @@ export const TESTNET: NfaNetwork = {
     attest: "CDUENQ5PV2FXEGQ5TE4SKNSJWAKNFUMSME2D62MLFACNDAZEIK5TEMMZ",
   },
   previousEscrow: "CDPKONTYQTU46NOSPXVDJWS6ASNX5JZFI7VIQI4BTLBFFZSWAQQF4YVP",
-  circuits: { testbankCredit: "tb_credit", testbankDebit: "tb_debit", gtbankCredit: "gtb_cred2", opayDebit: "opay_db" },
-  betaCircuits: { ACCESS: { 1024: "acc_cr1024", 2048: "acc_cr2048" }, ZENITH: { 1024: "zen_cr1024", 2048: "zen_cr2048" } },
+  circuits: { testbankCredit: "tb_credit", testbankDebit: "tb_debit", gtbankCredit: "gtb_cred2", opayDebit: "opay_db", zenithCredit: "zenith_cr" },
+  betaCircuits: { ACCESS: { 1024: "acc_cr1024", 2048: "acc_cr2048" } },
 };
 
 /** Display symbol for an asset contract the escrow allows ("USDC", "EURC"); the id itself otherwise. */

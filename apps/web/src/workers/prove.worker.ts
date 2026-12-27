@@ -15,7 +15,7 @@
  */
 import { Noir, type CompiledCircuit, type InputMap } from "@noir-lang/noir_js";
 import { Barretenberg, UltraHonkBackend } from "@aztec-foundation/bb.js";
-import { accessCredit, GTBANK_CREDIT, OPAY_DEBIT, TESTBANK_CREDIT, TESTBANK_DEBIT, zenithCredit, type BankTemplate } from "@nofakealert/bank-templates";
+import { accessCredit, GTBANK_CREDIT, OPAY_DEBIT, TESTBANK_CREDIT, TESTBANK_DEBIT, ZENITH_CREDIT, type BankTemplate } from "@nofakealert/bank-templates";
 import { buildAlertInputs, decodePublicOutputs, decodeReference, hexToBytes, initHasher, keyLimbs, modulusFromKey } from "@nofakealert/prover/browser";
 
 export type ProverBank = "TESTBANK" | "GTBANK" | "OPAY" | "ACCESS" | "ZENITH";
@@ -51,7 +51,7 @@ self.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
 };
 
 /** What each bank needs here: its circuit file, its public DKIM key and its template. */
-const SETUP: Record<Exclude<ProverBank, "ACCESS" | "ZENITH">, Partial<Record<"credit" | "debit", { circuit: string; pem: string; template: BankTemplate; srsSize?: number }>>> = {
+const SETUP: Record<Exclude<ProverBank, "ACCESS">, Partial<Record<"credit" | "debit", { circuit: string; pem: string; template: BankTemplate; srsSize?: number }>>> = {
   TESTBANK: {
     credit: { circuit: "/circuits/testbank_credit.json", pem: "/circuits/testbank-nfa2026.pem", template: TESTBANK_CREDIT },
     debit: { circuit: "/circuits/testbank_debit.json", pem: "/circuits/testbank-nfa2026.pem", template: TESTBANK_DEBIT },
@@ -59,9 +59,9 @@ const SETUP: Record<Exclude<ProverBank, "ACCESS" | "ZENITH">, Partial<Record<"cr
   // GTBank: credit alerts only, a body proof (the amount is only in the signed HTML body).
   GTBANK: { credit: { circuit: "/circuits/gtbank_credit.json", pem: "/circuits/gtbank-mail4.pem", template: GTBANK_CREDIT, srsSize: 2 ** 20 } },
   OPAY: { debit: { circuit: "/circuits/opay_debit.json", pem: "/circuits/opay-nc2048.pem", template: OPAY_DEBIT, srsSize: 2 ** 20 } },
+  ZENITH: { credit: { circuit: "/circuits/zenith_credit.json", pem: "/circuits/zenith-selector1.pem", template: ZENITH_CREDIT, srsSize: 2 ** 20 } },
 };
 const NAMES: Record<ProverBank, string> = { GTBANK: "GTBank", OPAY: "Opay", TESTBANK: "TestBank", ACCESS: "Access Bank", ZENITH: "Zenith Bank" };
-const BETA = { ACCESS: accessCredit, ZENITH: zenithCredit };
 const circuits = new Map<string, CompiledCircuit>();
 const pems = new Map<string, string>();
 
@@ -73,8 +73,8 @@ self.onmessage = async (ev: MessageEvent<ProveRequest>) => {
     const kind = ev.data.kind ?? "credit";
     const bank = ev.data.bank ?? "TESTBANK";
     // Beta banks: the page passes the signer's key from the bank's DNS, and its size picks the circuit.
-    const beta = bank === "ACCESS" || bank === "ZENITH";
-    const template = beta ? (kind === "credit" && ev.data.key ? BETA[bank](keyLimbs(modulusFromKey(ev.data.key)).bits) : undefined) : SETUP[bank][kind]?.template;
+    const beta = bank === "ACCESS";
+    const template = beta ? (kind === "credit" && ev.data.key ? accessCredit(keyLimbs(modulusFromKey(ev.data.key)).bits) : undefined) : SETUP[bank][kind]?.template;
     const setup = beta ? template && { circuit: `/circuits/${template.circuit}.json`, pem: null, srsSize: undefined } : SETUP[bank][kind];
     if (!setup || !template) throw new Error(`${NAMES[bank]} ${kind} alerts can't be proven yet.`);
     if (!circuits.has(setup.circuit)) circuits.set(setup.circuit, (await (await fetch(setup.circuit)).json()) as CompiledCircuit);
@@ -104,7 +104,7 @@ self.onmessage = async (ev: MessageEvent<ProveRequest>) => {
 
     post({ type: "stage", stage: "proving", at: performance.now() });
     const threads = self.crossOriginIsolated ? Math.min(navigator.hardwareConcurrency || 4, 8) : 1;
-    // bb.js loads 2^19 CRS points by default; GTBank's body circuit (797k gates) needs 2^20, which
+    // bb.js loads 2^19 CRS points by default; the body circuits (GTBank, Opay, Zenith) need 2^20, which
     // /crs serves (scripts/fetch-crs.mjs). TestBank keeps the smaller download.
     const api = await Barretenberg.new({ threads, ...(setup.srsSize ? { srsSize: setup.srsSize } : {}) });
     let p: Awaited<ReturnType<UltraHonkBackend["generateProof"]>>;

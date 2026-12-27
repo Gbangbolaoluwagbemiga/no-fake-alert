@@ -1,5 +1,5 @@
 /**
- * Test fixture: fictional alerts with the Subject layouts published for Access and Zenith Bank,
+ * Test fixture: fictional alerts with the Subject layout published for Access Bank,
  * signed with a throwaway key under a made-up domain. Never a real bank's email: the real
  * domains aren't used, and the registry would refuse the key.
  */

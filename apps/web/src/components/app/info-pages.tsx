@@ -72,6 +72,7 @@ const MATRIX: Array<{ bank: string; status: "supported" | "beta" | "pending"; no
   { bank: "TestBank (fictional)", status: "supported", note: "RSA-2048 · header-only · ToAddress binding · in the on-chain registry" },
   { bank: "GTBank", status: "supported", note: "Credit alerts · RSA-1024 (weaker than 2048) · body proof · ToAddress binding · in the on-chain registry (testnet)" },
   { bank: "Opay", status: "supported", note: "Debit alerts (\"I've paid\") · RSA-2048 · body proof · BodyAccount binding · in the on-chain registry (testnet). Two real transfers (₦208, ₦1,025) were claimed on testnet on 2026-12-26" },
+  { bank: "Zenith Bank", status: "beta", note: "Beta, credit alerts · RSA-2048 · body proof · bound to the account holder's name and visible digits (Zenith doesn't sign To:) · in the on-chain registry (testnet). Checked against one real alert on 2026-12-27" },
   ...BETA_BANK_NAMES.map((bank) => ({
     bank,
     status: "beta" as const,
@@ -136,7 +137,7 @@ export function BanksView() {
             ))}
           </div>
           <p className="mt-3 text-xs text-muted-foreground">
-            A bank is listed as supported only after a real alert&apos;s DKIM header is checked: bank-owned <code>d=</code> (never a shared email service), <code>h=</code> covering from, to and subject, a signed date (in the header, or for Opay in the signed body), and no <code>l=</code>.
+            A bank is listed as supported only after a real alert&apos;s DKIM header is checked: bank-owned <code>d=</code> (never a shared email service), <code>h=</code> covering from and subject, a signed sign of who was paid (the To: address, or the account in the body), a signed date (in the header, or for Opay in the signed body), and no <code>l=</code>.
           </p>
         </div>
       </div>

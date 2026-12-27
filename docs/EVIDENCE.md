@@ -355,7 +355,7 @@ Circle's faucet sent 20 testnet EURC to the desk ([`40f3fe06…8cf5`](https://st
 
 ## Access and Zenith beta circuits (2026-12-27; D-048)
 
-Registered through the 2-of-3 governance account and the timelock. **No Access or Zenith key is registered,** and no real alert from either bank has been proven.
+Registered through the 2-of-3 governance account and the timelock. At that point no Access or Zenith key was registered. The two Zenith circuits were replaced the same day (next section).
 
 | Circuit | Proposed | Executed |
 |---|---|---|
@@ -364,4 +364,14 @@ Registered through the 2-of-3 governance account and the timelock. **No Access o
 | Zenith Bank, RSA-1024: `zen_cr1024` (VK sha256 `75afea645cec56e6…`) | [`c90ae971…eb1f`](https://stellar.expert/explorer/testnet/tx/c90ae97128ed13aff422145cadf352cd9e263f27493a792066fda11ed5e5eb1f) | [`e050f8e6…4ce8`](https://stellar.expert/explorer/testnet/tx/e050f8e6e8b71396a6d1edf0349ba3e6db1ed10dbc404769ad0e023a4f9e4ce8) |
 | Zenith Bank, RSA-2048: `zen_cr2048` (VK sha256 `6d41acc98d314536…`) | [`fab49b92…9dd9`](https://stellar.expert/explorer/testnet/tx/fab49b9275ed40326361603c00da958af75a23609ce2a4c91be2698665aa9dd9) | [`5a8c02aa…288f`](https://stellar.expert/explorer/testnet/tx/5a8c02aa241fd0bc8f62af3717222f8264fcb2f9c0c605edaeaefa4383a3288f) |
 
-`pnpm --filter @nofakealert/scripts beta-banks` proves one fictional alert per circuit (throwaway keys) and asks the live contracts, read-only: the verifier accepts all four, and the registry knows none of the keys.
+`pnpm --filter @nofakealert/scripts beta-banks` proves one fictional alert per circuit (throwaway keys) and asks the live contracts, read-only: the verifier accepted all four, and the registry knew none of the keys. The script now covers the two Access circuits.
+
+## Zenith credit alerts (2026-12-27; D-049)
+
+| Step | Transaction |
+|---|---|
+| Circuit `zenith_cr` (VK sha256 `b5fe29278c69c127…`) proposed, then executed after the timelock | [`1e957740…f8b4`](https://stellar.expert/explorer/testnet/tx/1e957740121e5e86b88886863c14301094fdf0dec6689521fe58dc713368f8b4), [`969942d6…be89`](https://stellar.expert/explorer/testnet/tx/969942d6368ff4e4e5132ff9c530f4130cc4353835d220e8ca9dcb8191d3be89) |
+| Zenith's key (`selector1`, RSA-2048, from its public DNS) proposed, then executed after the timelock | [`e52b10bd…4075`](https://stellar.expert/explorer/testnet/tx/e52b10bd5730f78cd3d33763279f784c735292d006f626829ab2d71c3ff34075), [`29215caa…270f`](https://stellar.expert/explorer/testnet/tx/29215caaded996e833f39ea0cff309050a814d437e48a6b59549ca22d4b4270f) |
+| Guessed circuits `zen_cr1024` and `zen_cr2048` revoked | [`fdd1ba31…3eb6`](https://stellar.expert/explorer/testnet/tx/fdd1ba312d87f790743a7de40cc2007ea7f5bd491f423d20656a32b0756b3eb6), [`08a214f5…7414`](https://stellar.expert/explorer/testnet/tx/08a214f508d105b7e46f687a45f69e5cff4f85c2e98832f38044a41302277414) |
+
+A **real Zenith credit alert** was proven locally, natively and in a browser. `checkReceipt` against the live contracts (read-only): the verifier accepted the proof and the registry recognised the key as Zenith's. **No transaction was made with that proof,** so there is no hash for it, and no real Zenith transfer has paid an order yet.

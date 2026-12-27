@@ -1,5 +1,5 @@
 /**
- * Checks the beta bank circuits (Access, Zenith) against the live testnet contracts: proves one
+ * Checks the beta bank circuits (Access) against the live testnet contracts: proves one
  * fictional alert per circuit, signed by a throwaway key, and asks the contracts about it (read-only).
  * Expected: the verifier accepts every proof, and the registry knows none of the keys, so none can pay.
  *   pnpm --filter @nofakealert/scripts beta-banks
@@ -8,14 +8,14 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { CompiledCircuit, InputMap } from "@noir-lang/noir_js";
-import { accessCredit, zenithCredit } from "@nofakealert/bank-templates";
+import { accessCredit } from "@nofakealert/bank-templates";
 import { buildSubjectCreditInputs, initHasher, modulusFromKey, proveNative } from "@nofakealert/prover";
 import { checkReceipt, TESTNET } from "@nofakealert/sdk";
 import { signSubjectAlert, subjectBankKey, subjectBankTemplate } from "@nofakealert/testbank";
 
 await initHasher();
 let ok = true;
-for (const [bank, make] of [["ACCESS", accessCredit], ["ZENITH", zenithCredit]] as const)
+for (const [bank, make] of [["ACCESS", accessCredit]] as const)
   for (const bits of [1024, 2048] as const) {
     const template = subjectBankTemplate(make(bits));
     const key = subjectBankKey(bits);

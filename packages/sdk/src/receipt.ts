@@ -24,6 +24,8 @@ export interface ReceiptFacts {
   amountKobo: bigint;
   /** Credit: the credited account's last 4 digits. Debit: the account the payer sent to. */
   accountLast4: string;
+  /** False when the alert doesn't show 4 digits (Zenith): `accountLast4` then means nothing, so don't display it. */
+  showsAccount: boolean;
   /** Unix seconds, from the bank's signed Date header. */
   timestamp: number;
   reference: string | null;
@@ -77,6 +79,7 @@ export async function checkReceipt(r: ReceiptBytes, net: NfaNetwork = TESTNET): 
       kind: debit ? "debit" : "credit",
       amountKobo: BigInt(f.amount_kobo),
       accountLast4: String(debit ? f.recipient_last4 : f.account_last4).padStart(4, "0"),
+      showsAccount: r.circuit !== net.circuits.zenithCredit && f.bank_id !== "ACCESS",
       timestamp: Number(f.timestamp),
       reference: decodeReference(f.reference),
       nullifier: Buffer.from(f.nullifier).toString("hex"),

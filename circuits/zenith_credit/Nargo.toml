@@ -1,5 +1,5 @@
 [package]
-name = "zenith_credit_2048"
+name = "zenith_credit"
 type = "bin"
 authors = ["No Fake Alert"]
 compiler_version = ">=1.0.0"

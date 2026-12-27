@@ -8,6 +8,7 @@ import { bytesToBigint, hex, toLimbs } from "./limbs";
 import { keyLimbs } from "./pubkey";
 import { SHA256_IV, sha256FromState, sha256Midstate } from "./sha256-state";
 import { buildOpayDebitInputs, type OpayDebitCircuitInputs } from "./opay-inputs";
+import { buildZenithCreditInputs, type ZenithCreditCircuitInputs } from "./zenith-inputs";
 import { buildSubjectCreditInputs, type SubjectCreditCircuitInputs } from "./subject-inputs";
 
 /** Inputs for a body-proof credit circuit (circuits/gtbank_credit). */
@@ -157,15 +158,16 @@ export function bodyHeaderInputs(text: string, lines: string[], template: BankTe
 
 /**
  * Inputs for any supported template: header-only templates (TestBank, credit and debit) or
- * body-proof templates (GTBank credit, Opay debit). Callers pass the result to the template's circuit.
+ * body-proof templates (GTBank and Zenith credit, Opay debit). Callers pass the result to the template's circuit.
  */
 export function buildAlertInputs(
   eml: string,
   template: BankTemplate,
   modulus: bigint,
   salts: { to: bigint; name: bigint },
-): { inputs: CreditCircuitInputs | BodyCreditCircuitInputs | OpayDebitCircuitInputs | SubjectCreditCircuitInputs; facts: AlertFacts } {
+): { inputs: CreditCircuitInputs | BodyCreditCircuitInputs | OpayDebitCircuitInputs | SubjectCreditCircuitInputs | ZenithCreditCircuitInputs; facts: AlertFacts } {
   if (isSubjectCredit(template)) return buildSubjectCreditInputs(eml, template, modulus, { to: salts.to });
+  if (template.circuit === "zenith_credit") return buildZenithCreditInputs(eml, template, modulus, { to: salts.to });
   if (template.circuit === "opay_debit") return buildOpayDebitInputs(eml, modulus, salts, template);
   return template.proof === "body"
     ? buildBodyCreditInputs(eml, template, modulus, { to: salts.to })

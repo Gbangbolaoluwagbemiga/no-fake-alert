@@ -9,6 +9,7 @@ export const TAG = {
   NULLIFIER: 5n,
   NAME: 6n,
   SESSION_ID: 7n,
+  ACCOUNT_HOLDER: 8n,
 } as const;
 
 let api: BarretenbergSync | undefined;
@@ -69,6 +70,8 @@ export const commitments = {
   fromDomain: (domain: string) => hashString(TAG.FROM_DOMAIN, utf8(domain.toLowerCase()), 64, 3),
   toAddress: (address: string, salt: bigint) => hashString(TAG.TO_ADDRESS, utf8(address.toLowerCase()), 64, 3, salt),
   name: (name: string, salt: bigint) => hashString(TAG.NAME, utf8(name), 64, 3, salt),
+  /** Zenith: the 6 account digits its alerts show, then the holder's name as printed. Used where other banks use the address hash (D-049). */
+  accountHolder: (first3: string, last3: string, name: string, salt: bigint) => hashString(TAG.ACCOUNT_HOLDER, utf8(first3 + last3 + name), 64, 3, salt),
   /** The session ID hash a debit proof outputs; the arbiter recomputes it from the ID the payer reveals. */
   sessionId: (sessionId: string) => hashString(TAG.SESSION_ID, utf8(sessionId), 32, 2, 0n),
 };

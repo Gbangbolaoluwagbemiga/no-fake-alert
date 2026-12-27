@@ -48,11 +48,12 @@ jobs:
         working-directory: circuits
       - name: web app serves the same circuit the verifier knows
         run: |
-          for c in testbank_credit testbank_debit gtbank_credit opay_debit access_credit_1024 access_credit_2048 zenith_credit_1024 zenith_credit_2048; do
+          for c in testbank_credit testbank_debit gtbank_credit opay_debit access_credit_1024 access_credit_2048 zenith_credit; do
             diff <(jq -r .bytecode circuits/target/$c.json) <(jq -r .bytecode apps/web/public/circuits/$c.json)
           done
           # and the TestBank public key the browser checks DKIM against (a fresh clone must have it)
           diff fixtures/testbank/keys/nfa2026.public.pem apps/web/public/circuits/testbank-nfa2026.pem
+          diff fixtures/banks/zenithbank.com-selector1.public.pem apps/web/public/circuits/zenith-selector1.pem
       - uses: actions/upload-artifact@v4
         with:
           name: circuits-target

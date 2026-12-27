@@ -8,16 +8,16 @@ import { RECEIPT_LIMITS, type NfaNetwork } from "@nofakealert/sdk";
  */
 
 /** Banks whose alerts for money received can be proven, with the circuit that proves them. */
-export const ownBankCircuits = (net: NfaNetwork) => ({ GTBANK: net.circuits.gtbankCredit, TESTBANK: net.circuits.testbankCredit }) as const;
+export const ownBankCircuits = (net: NfaNetwork) => ({ GTBANK: net.circuits.gtbankCredit, ZENITH: net.circuits.zenithCredit, TESTBANK: net.circuits.testbankCredit }) as const;
 export type OwnBank = keyof ReturnType<typeof ownBankCircuits>;
 
 /** Real transfers take longer than the TestBank demo's, so these orders stay open for 2 hours. */
 export const OWN_ORDER_SECS = 7200;
 
 export const ownOrderBody = z.object({
-  bank: z.enum(["GTBANK", "TESTBANK"]),
+  bank: z.enum(["GTBANK", "ZENITH", "TESTBANK"]),
   naira: z.number().int().min(100).max(10_000),
-  /** Salted hash of the visitor's alert address. Never zero: the proof must bind their inbox (T30). */
+  /** Salted hash of the visitor's alert address, or of the account holder for Zenith (D-049). Never zero: the proof must bind the recipient (T30). */
   emailHash: z.string().regex(/^[0-9a-f]{64}$/).refine((h) => !/^0+$/.test(h)),
   last4: z.number().int().min(0).max(9999),
 });

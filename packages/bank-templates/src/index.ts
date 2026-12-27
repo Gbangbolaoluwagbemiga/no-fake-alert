@@ -8,8 +8,12 @@ import { GTBANK_CREDIT } from "./gtbank";
 import { OPAY_DEBIT } from "./opay";
 
 export type AlertKind = "credit" | "debit";
-/** How a proof shows who was paid (CLAUDE.md 1.1a): the signed To: address, or account digits in the signed body. */
-export type BindingMethod = "ToAddress" | "BodyAccount";
+/**
+ * How a proof shows who was paid (CLAUDE.md 1.1a): the signed To: address, account digits in the
+ * signed body, or the account holder's name and visible digits there (a salted hash that the
+ * contracts compare in the same slot as the address hash, so it is registered as ToAddress; D-049).
+ */
+export type BindingMethod = "ToAddress" | "BodyAccount" | "BodyHolder";
 
 export interface SubjectFields {
   amount: string; // as printed, e.g. "50,013.00"
@@ -33,6 +37,8 @@ export interface BankTemplate {
   dkimDomain: string;
   fromDomain: string;
   binding: BindingMethod;
+  /** The mailbox (up to and including "@") alerts must come from, when the bank's key may sign other mail too. */
+  sender?: string;
   maxHeaderLength: number;
   keyBits: 1024 | 2048;
   /** Parses the signed Subject; returns null when it isn't this template's alert. */
@@ -119,3 +125,4 @@ export * from "./names";
 export * from "./gtbank";
 export * from "./opay";
 export * from "./subject-credit";
+export * from "./zenith";

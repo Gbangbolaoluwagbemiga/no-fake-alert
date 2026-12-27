@@ -44,6 +44,9 @@ export function OwnBankOrder({ platform }: { platform: string }) {
   const [pick, setPick] = useState<string>("GTBANK");
   const [email, setEmail] = useState("");
   const [last4, setLast4] = useState("");
+  /** Banks bound by account holder: the name on the account and its full number. Neither leaves this browser. */
+  const [holder, setHolder] = useState("");
+  const [account, setAccount] = useState("");
   const [naira, setNaira] = useState("100");
   const [order, setOrder] = useState<Saved | null>(null);
   const [busy, setBusy] = useState<"open" | "prove" | "submit" | null>(null);
@@ -66,17 +69,22 @@ export function OwnBankOrder({ platform }: { platform: string }) {
   const open = async () => {
     setProblem(null);
     const n = Number(naira.replace(/,/g, ""));
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setProblem("Enter the email address your bank sends alerts to.");
-    if (!/^\d{4}$/.test(last4)) return setProblem("Enter the last 4 digits of your account.");
+    const name = holder.trim().replace(/\s+/g, " ").toUpperCase();
+    if (bank!.holder) {
+      if (!/^[A-Z .'-]{2,46}$/.test(name)) return setProblem("Enter the account name exactly as your bank prints it in its alerts.");
+      if (!/^\d{10}$/.test(account)) return setProblem("Enter your 10-digit account number.");
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setProblem("Enter the email address your bank sends alerts to.");
+    const digits = bank!.holder ? account.slice(6) : last4;
+    if (!/^\d{4}$/.test(digits)) return setProblem("Enter the last 4 digits of your account.");
     if (!Number.isInteger(n) || n < 100 || n > 10_000) return setProblem("Enter a whole amount between ₦100 and ₦10,000.");
     setBusy("open");
     try {
       const { initHasher, commitments } = await import("@nofakealert/prover/browser");
       await initHasher();
       const s = salt();
-      const emailHash = commitments.toAddress(email.trim(), s).toString(16).padStart(64, "0");
-      const { order: o } = await api.ownOrder(P, { bank: bank!.id, naira: n, emailHash, last4: Number(last4) });
-      keep({ id: o.id, bank: bank!.id, amountKobo: String(o.amount_kobo), expiresAt: Number(o.expires_at), emailHash, salt: s.toString(), last4 });
+      const emailHash = (bank!.holder ? commitments.accountHolder(account.slice(0, 3), account.slice(7), name, s) : commitments.toAddress(email.trim(), s)).toString(16).padStart(64, "0");
+      const { order: o } = await api.ownOrder(P, { bank: bank!.id, naira: n, emailHash, last4: Number(digits) });
+      keep({ id: o.id, bank: bank!.id, amountKobo: String(o.amount_kobo), expiresAt: Number(o.expires_at), emailHash, salt: s.toString(), last4: digits });
     } catch (e) { setProblem((e as Error).message); } finally { setBusy(null); }
   };
 
@@ -90,8 +98,8 @@ export function OwnBankOrder({ platform }: { platform: string }) {
       // The contract checks all of this again. Saying it here gives a readable reason and saves a call.
       const { decodePublicOutputs } = await import("@nofakealert/prover/browser");
       const out = decodePublicOutputs(r.publicInputs);
-      if (out.toHash !== BigInt(`0x${order.emailHash}`)) throw new Error("This alert was sent to a different email address from the one on this order.");
-      if (String(out.accountLast4).padStart(4, "0") !== order.last4) throw new Error("This alert is for a different account from the one on this order.");
+      if (out.toHash !== BigInt(`0x${order.emailHash}`)) throw new Error(bank.holder ? "This alert is for a different account name or number from the one on this order." : "This alert was sent to a different email address from the one on this order.");
+      if (!bank.holder && String(out.accountLast4).padStart(4, "0") !== order.last4) throw new Error("This alert is for a different account from the one on this order.");
       if (out.amountKobo !== BigInt(order.amountKobo)) throw new Error(`This alert is for ${formatNaira(out.amountKobo)}, but the order needs exactly ${formatNaira(BigInt(order.amountKobo))}.`);
       setBusy("submit");
       const { tx } = await api.ownProof(P, order.id, { proof: base64(r.proof), publicInputs: base64(r.publicInputs) });
@@ -142,11 +150,20 @@ export function OwnBankOrder({ platform }: { platform: string }) {
             {bank ? (
               <>
                 <div className="mt-5 grid gap-3 sm:grid-cols-3">
-                  <Field id="own-email" label="Email your bank sends alerts to" value={email} on={setEmail} type="email" />
-                  <Field id="own-last4" label="Your account, last 4 digits" value={last4} on={(v) => setLast4(v.replace(/\D/g, "").slice(0, 4))} numeric />
+                  {bank.holder ? (
+                    <>
+                      <Field id="own-holder" label="Account name, as on your alerts" value={holder} on={setHolder} />
+                      <Field id="own-account" label="Your account number (10 digits)" value={account} on={(v) => setAccount(v.replace(/\D/g, "").slice(0, 10))} numeric />
+                    </>
+                  ) : (
+                    <>
+                      <Field id="own-email" label="Email your bank sends alerts to" value={email} on={setEmail} type="email" />
+                      <Field id="own-last4" label="Your account, last 4 digits" value={last4} on={(v) => setLast4(v.replace(/\D/g, "").slice(0, 4))} numeric />
+                    </>
+                  )}
                   <Field id="own-naira" label="About how much (₦100 to ₦10,000)" value={naira} on={setNaira} numeric />
                 </div>
-                <p className="mt-3 text-xs text-muted-foreground">Your address stays in this browser: only a scrambled version is sent. The bank, the last 4 digits and the amount are public on Stellar. The contract adds ₦1 to ₦999 to make the amount unique.</p>
+                <p className="mt-3 text-xs text-muted-foreground">{bank.holder ? "Your name and account number stay in this browser: only a scrambled version of them and the last 4 digits are sent. Zenith's alerts go by name, so type it in the same order." : "Your address stays in this browser: only a scrambled version is sent."} The bank, the last 4 digits and the amount are public on Stellar. The contract adds ₦1 to ₦999 to make the amount unique.</p>
                 <Button className="mt-4 gap-2" disabled={!!busy} onClick={open}>{busy === "open" && <Loader2 className="animate-spin" />} Open an order to my account</Button>
               </>
             ) : (

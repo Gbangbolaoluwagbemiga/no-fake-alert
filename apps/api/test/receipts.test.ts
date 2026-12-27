@@ -8,7 +8,7 @@ const ok = (nullifier: string): ReceiptCheck => ({
   ok: true,
   keyRegistered: true,
   alertSpent: false,
-  facts: { bankId: "TESTBANK", kind: "credit", amountKobo: 5_001_300n, accountLast4: "3456", timestamp: 1_766_000_000, reference: null, nullifier },
+  facts: { bankId: "TESTBANK", kind: "credit", amountKobo: 5_001_300n, accountLast4: "3456", showsAccount: true, timestamp: 1_766_000_000, reference: null, nullifier },
 });
 
 async function setup(check: (r: { proof: Uint8Array }) => Promise<ReceiptCheck>) {

@@ -8,10 +8,12 @@ describe("own-bank orders", () => {
   it("accepts a supported bank with a bound inbox and a small amount", () => {
     expect(ownOrderBody.safeParse(ok).success).toBe(true);
     expect(ownBankCircuits(TESTNET).GTBANK).toBe("gtb_cred2");
+    expect(ownOrderBody.safeParse({ ...ok, bank: "ZENITH" }).success).toBe(true);
+    expect(ownBankCircuits(TESTNET).ZENITH).toBe("zenith_cr");
   });
 
   it("refuses unsupported banks, an unbound inbox (T30) and amounts outside ₦100–₦10,000", () => {
-    for (const bad of [{ bank: "KUDA" }, { bank: "OPAY" }, { emailHash: "0".repeat(64) }, { emailHash: "me@example.com" }, { naira: 99 }, { naira: 10_001 }, { naira: 100.5 }, { last4: 12345 }])
+    for (const bad of [{ bank: "KUDA" }, { bank: "OPAY" }, { bank: "ACCESS" }, { emailHash: "0".repeat(64) }, { emailHash: "me@example.com" }, { naira: 99 }, { naira: 10_001 }, { naira: 100.5 }, { last4: 12345 }])
       expect(ownOrderBody.safeParse({ ...ok, ...bad }).success, JSON.stringify(bad)).toBe(false);
   });
 

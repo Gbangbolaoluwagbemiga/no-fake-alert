@@ -78,7 +78,7 @@ export function AlertReceipt({ id }: { id: string }) {
           </p>
         )}
         <p className="mt-4 font-display text-4xl font-semibold tabular sm:text-5xl">{formatNaira(f.amountKobo)}</p>
-        <p className="mt-1 text-muted-foreground">{debit ? "sent to" : "received into"} account <span className="font-mono text-foreground">****{f.accountLast4}</span></p>
+        <p className="mt-1 text-muted-foreground">{debit ? "sent to" : "received into"} {f.showsAccount ? <>account <span className="font-mono text-foreground">****{f.accountLast4}</span></> : <span data-testid="account-hidden">an account at {BANK_NAMES[f.bankId] ?? f.bankId}. This receipt can&apos;t show whose</span>}</p>
         <dl className="mt-6 grid gap-3 text-sm sm:grid-cols-2">
           <Row k="Bank" v={BANK_NAMES[f.bankId] ?? f.bankId} />
           <Row k="Alert type" v={debit ? "Debit (the payer's alert)" : "Credit (the receiver's alert)"} />
@@ -103,7 +103,7 @@ export function AlertReceipt({ id }: { id: string }) {
             <p className="mb-3 font-semibold">Before you release anything, check</p>
             <ul className="space-y-2 text-sm text-muted-foreground">
               <li>• The amount is exactly what your trade says.</li>
-              <li>• {debit ? "The last 4 digits are your account." : "The last 4 digits are the account you expected the payer to pay into."}</li>
+              <li>• {!f.showsAccount ? "Whose account it is: this bank's alerts don't show the last 4 digits, so ask for the account another way." : debit ? "The last 4 digits are your account." : "The last 4 digits are the account you expected the payer to pay into."}</li>
               <li>• The bank&apos;s time is after your trade started.</li>
             </ul>
             <p className="mt-3 text-xs text-muted-foreground">A receipt proves the bank sent this alert. To make sure one alert can only ever pay one order, a platform opens orders on nfa_attest, which spends the alert on-chain.</p>
@@ -118,7 +118,7 @@ export function AlertReceipt({ id }: { id: string }) {
         <Button asChild><Link href="/verify">Prove your own alert</Link></Button>
         <Button asChild variant="outline"><Link href="/platforms">For platforms</Link></Button>
       </div>
-      <p className="mt-6 text-xs text-muted-foreground">Stellar testnet. TestBank is a fictional bank with a real DKIM key in the on-chain registry, so anyone can try the full flow. GTBank credit alerts and Opay transfer alerts are supported too; other banks get receipts once a real alert of theirs passes the checks in the bank matrix.</p>
+      <p className="mt-6 text-xs text-muted-foreground">Stellar testnet. TestBank is a fictional bank with a real DKIM key in the on-chain registry, so anyone can try the full flow. GTBank and Zenith (beta) credit alerts and Opay transfer alerts are supported too; other banks get receipts once a real alert of theirs passes the checks in the bank matrix.</p>
     </Wrap>
   );
 }

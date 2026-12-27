@@ -37,7 +37,7 @@ The report covers:
 | No duplicate From/Subject/Date/To | Duplicates are a known DKIM confusion trick (T5). |
 | Signature verifies locally | The key, the canonicalization and the body hash all check out. |
 | Amount, type and masked account in the signed Subject | If they are there, a header-only proof works: fast and cheap. |
-| Binding method | `ToAddress` (signed To: is your address) or `BodyAccount` (signed body shows the account digits). |
+| Binding method | `ToAddress` (signed To: is your address) or `BodyAccount` (signed body shows the account digits). If `To:` isn't signed and the digits are masked, the holder's name plus the visible digits can work: see `circuits/zenith_credit` (D-049). |
 
 The exit code is `0` for SUPPORTABLE and `2` for NOT SUPPORTABLE, so the check can run in a
 script.
