@@ -26,6 +26,16 @@ async function freshBuyer() {
   return kp;
 }
 
+/** The buyer's new deal. Public RPC is several servers, and one can lag a ledger behind the one that took the transaction. */
+async function dealOf(payer: string, before: number): Promise<number> {
+  let id = -1;
+  await expect.poll(async () => {
+    for (let i = Number(await reader().dealCount()) - 1; i >= before; i--) if ((await reader().deal(i)).payer === payer) return (id = i);
+    return -1;
+  }, { timeout: 30_000 }).toBeGreaterThanOrEqual(0);
+  return id;
+}
+
 test("full buy flow on testnet: take the demo desk's ad, a forged alert is blocked, the real alert releases USDC", async ({ page }) => {
   const desk = (await (await fetch(`${API}/desk`)).json()) as { adId: number; ready: boolean };
   expect(desk.ready).toBe(true);
@@ -34,10 +44,7 @@ test("full buy flow on testnet: take the demo desk's ad, a forged alert is block
   const { escrow } = clients(TESTNET, { publicKey: buyer.publicKey(), ...basicNodeSigner(buyer, TESTNET.networkPassphrase) });
   const before = Number(await reader().dealCount());
   await (await escrow.take_ad({ ad_id: desk.adId, taker: buyer.publicKey(), amount: 20_000_000n, recipient: undefined })).signAndSend();
-  const n = Number(await reader().dealCount());
-  let dealId = -1;
-  for (let i = n - 1; i >= before; i--) if ((await reader().deal(i)).payer === buyer.publicKey()) { dealId = i; break; }
-  expect(dealId).toBeGreaterThanOrEqual(0);
+  const dealId = await dealOf(buyer.publicKey(), before);
 
   await page.goto(`/deal/${dealId}`);
   await expect(page.getByText("Waiting for payment")).toBeVisible();
@@ -70,10 +77,7 @@ test("cloud desk: the alert goes to a Teller running as its own service, which p
   const { escrow } = clients(TESTNET, { publicKey: buyer.publicKey(), ...basicNodeSigner(buyer, TESTNET.networkPassphrase) });
   const before = Number(await reader().dealCount());
   await (await escrow.take_ad({ ad_id: desk.cloud!.adId, taker: buyer.publicKey(), amount: 2_000_000n, recipient: undefined })).signAndSend();
-  const n = Number(await reader().dealCount());
-  let dealId = -1;
-  for (let i = n - 1; i >= before; i--) if ((await reader().deal(i)).payer === buyer.publicKey()) { dealId = i; break; }
-  expect(dealId).toBeGreaterThanOrEqual(0);
+  const dealId = await dealOf(buyer.publicKey(), before);
 
   await page.goto(`/deal/${dealId}`);
   await expect(page.getByText("Waiting for payment")).toBeVisible();
