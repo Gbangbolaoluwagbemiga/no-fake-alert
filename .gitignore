@@ -10,6 +10,7 @@
 !fixtures/banks/*.public.pem
 # TestBank's PUBLIC key, served to browsers for the in-page DKIM check (CI checks it matches the fixture).
 !apps/web/public/circuits/testbank-nfa2026.pem
+!apps/web/public/circuits/zenith-selector1.pem
 
 # Real bank emails are private and live outside the repo (~/nfa-private/).
 # Only TESTBANK-generated fixtures may be committed.

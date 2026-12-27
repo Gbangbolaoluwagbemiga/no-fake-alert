@@ -26,7 +26,7 @@ const stored = (sameAlert = [RID]): StoredReceipt => ({ id: RID, circuit: "tb_de
 const genuine: ReceiptCheck = {
   ok: true, keyRegistered: true, alertSpent: false,
   // A made-up registered bank id: the genuine path. TestBank receipts are always demo (below).
-  facts: { bankId: "SOMEBANK", kind: "debit", amountKobo: 5_001_300n, accountLast4: "3456", timestamp: 1797500000, reference: null, nullifier: "aa" },
+  facts: { bankId: "SOMEBANK", kind: "debit", amountKobo: 5_001_300n, accountLast4: "3456", showsAccount: true, timestamp: 1797500000, reference: null, nullifier: "aa" },
 };
 
 function fakeReader(over: Partial<Reader> = {}): Reader {
@@ -80,6 +80,13 @@ describe("check_receipt (alert receipts traders share)", () => {
     expect(check).toHaveBeenCalledWith(expect.objectContaining({ circuit: "tb_debit", proof: Buffer.alloc(64, 7) }));
     expect(out).toMatchObject({ verdict: "Genuine bank alert, proven on Stellar", amount: "₦50,013.00", account: "****3456", account_role: "sent to", receipts_for_this_alert: 1 });
     expect(out.advice).toHaveLength(1);
+  });
+
+  it("never invents account digits for a bank whose proofs hide them (Zenith, D-049)", async () => {
+    const c = await connect(fakeReader({ checkReceipt: async () => ({ ...genuine, facts: { ...genuine.facts, bankId: "ZENITH", kind: "credit", accountLast4: "0000", showsAccount: false } }) as ReceiptCheck }));
+    const text = (await call(c, "check_receipt", { receipt: RID })).text;
+    expect(text).not.toContain("0000");
+    expect(JSON.parse(text).account).toMatch(/^not shown/);
   });
 
   it("never calls a TestBank receipt genuine: anyone can make a TestBank alert", async () => {

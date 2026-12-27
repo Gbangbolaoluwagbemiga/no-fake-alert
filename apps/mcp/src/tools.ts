@@ -223,7 +223,7 @@ function extraTools(r: Reader, w: Writer | null, appUrl: string) {
           bank: f.bankId,
           kind: f.kind,
           amount: formatNaira(f.amountKobo),
-          account: `****${f.accountLast4}`,
+          account: f.showsAccount ? `****${f.accountLast4}` : "not shown: this bank's proofs hide whose account it is",
           account_role: f.kind === "debit" ? "sent to" : "received into",
           alert_time: iso(f.timestamp),
           reference: f.reference,
