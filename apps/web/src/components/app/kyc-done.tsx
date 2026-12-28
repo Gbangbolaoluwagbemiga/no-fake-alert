@@ -40,10 +40,10 @@ export function KycDone() {
   return (
     <div className="mx-auto max-w-xl px-4 py-16 text-center">
       {state.kind === "loading" && <><Loader2 className="mx-auto size-10 animate-spin text-muted-foreground" /><p className="mt-4">Reading the result from Didit…</p></>}
-      {state.kind === "approved" && <><BadgeCheck className="mx-auto size-12 text-verified" /><h1 className="mt-4 font-display text-3xl font-semibold">ID verified</h1><p className="mt-2 text-muted-foreground">Teller will now check that the naira comes from an account in your name. A payment from someone else&apos;s account is held for the merchant to review.</p></>}
+      {state.kind === "approved" && <><BadgeCheck className="mx-auto size-12 text-verified" /><h1 className="mt-4 font-display text-3xl font-semibold">ID verified</h1><p className="mt-2 text-muted-foreground">This is a one-time check: it covers every deal you make with this wallet. Teller will now check that the naira comes from an account in your name. A payment from someone else&apos;s account is held for the merchant to review.</p></>}
       {state.kind === "pending" && <><Clock className="mx-auto size-12 text-naira" /><h1 className="mt-4 font-display text-3xl font-semibold">Not decided yet</h1><p className="mt-2 text-muted-foreground">{state.text}</p></>}
       {state.kind === "failed" && <><ShieldX className="mx-auto size-12 text-forged" /><h1 className="mt-4 font-display text-3xl font-semibold">Not verified</h1><p className="mt-2 text-muted-foreground">{state.text}</p></>}
-      {state.kind !== "loading" && <Button asChild className="mt-8"><Link href={back}>Back to your deal</Link></Button>}
+      {state.kind !== "loading" && <Button asChild className="mt-8"><Link href={back}>{back.startsWith("/deal/") ? "Back to your deal" : "Continue"}</Link></Button>}
     </div>
   );
 }

@@ -20,6 +20,7 @@ import { SellDeal } from "@/components/app/sell-deal";
 import { NotifyButton } from "@/components/app/notify-button";
 import { TelegramButton } from "@/components/app/telegram-connect";
 import { useT } from "@/lib/i18n";
+import { startIdCheck } from "@/lib/id-check";
 import { api, useDealJobs, useDesk, type JobStep, type TellerJob } from "@/lib/api";
 import { useWallet } from "@/lib/wallet";
 import { NET } from "@/lib/config";
@@ -397,9 +398,7 @@ function NameCheck({ payer, busy, onOtherAccount }: { payer: string; busy: boole
   const withId = async () => {
     setSaving(true);
     try {
-      const s = await api.kycDiditStart(payer);
-      sessionStorage.setItem("nfa-kyc-return", window.location.pathname);
-      window.location.assign(s.url);
+      await startIdCheck(payer);
     } catch (e) {
       toast.error((e as Error).message);
       setSaving(false);
@@ -412,14 +411,14 @@ function NameCheck({ payer, busy, onOtherAccount }: { payer: string; busy: boole
       <p className="flex items-center gap-2 font-medium"><UserCheck className="size-4 text-verified" /> Stolen-account check {viaDidit && status.data?.sandbox ? <Badge variant="outline" className="text-[10px]">Didit sandbox: test data, no real ID checked</Badge> : viaDidit ? <Badge variant="outline" className="text-[10px] border-verified/40 text-verified">Verified with ID (Didit)</Badge> : status.data?.verified || (offers.mock && !offers.didit) ? <Badge variant="outline" className="text-[10px]">MOCK KYC: test only</Badge> : null}</p>
       {status.data?.verified ? (
         <>
-          <p className="mt-1 text-xs text-muted-foreground">Your name is verified. TestBank pays from your own account; Teller checks the sender&apos;s name on the alert against it.</p>
+          <p className="mt-1 text-xs text-muted-foreground">Your name is verified for this wallet, so you won&apos;t be asked again. TestBank pays from your own account; Teller checks the sender&apos;s name on the alert against it.</p>
           <Button variant="ghost" size="sm" className="mt-2 gap-2 text-forged hover:text-forged" disabled={busy} onClick={onOtherAccount}>
             <UserX className="size-4" /> Pay from someone else&apos;s account instead
           </Button>
         </>
       ) : (
         <>
-          <p className="mt-1 text-xs text-muted-foreground">Optional. With a verified name, a payment from a different account holder (a common stolen-account scam) is held for the merchant instead of released.</p>
+          <p className="mt-1 text-xs text-muted-foreground">Optional, and only once per wallet: it covers every later deal. With a verified name, a payment from a different account holder (a common stolen-account scam) is held for the merchant instead of released.</p>
           {offers.didit && (
             <Button className="mt-2 gap-2" disabled={saving} onClick={withId}>
               {saving ? <Loader2 className="animate-spin" /> : <UserCheck className="size-4" />} {offers.diditSandbox ? "Try the Didit ID check (sandbox: test data)" : "Verify with your ID (Didit: document + selfie)"}

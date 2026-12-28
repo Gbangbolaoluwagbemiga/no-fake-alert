@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Fingerprint, Loader2, LogOut, Copy, ExternalLink, Send, Wallet } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { BadgeCheck, Fingerprint, Loader2, LogOut, Copy, ExternalLink, Send, UserCheck, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { accountUrl, shortAddress } from "@nofakealert/sdk";
 import { Button } from "@/components/ui/button";
@@ -11,7 +12,27 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useWallet } from "@/lib/wallet";
 import { NET } from "@/lib/config";
+import { api } from "@/lib/api";
+import { startIdCheck } from "@/lib/id-check";
 import { TelegramDialog } from "./telegram-connect";
+
+/** One ID check per wallet: the result is stored against the address and covers every later deal. */
+function IdCheckItem({ address }: { address: string }) {
+  const kyc = useQuery({ queryKey: ["kyc", address], queryFn: () => api.kyc(address), retry: 1 });
+  if (!kyc.data?.offers?.didit) return null;
+  if (kyc.data.verified && kyc.data.provider === "didit") {
+    return (
+      <DropdownMenuItem disabled data-testid="id-check" className="data-[disabled]:opacity-100">
+        <BadgeCheck className="text-verified" /> {kyc.data.sandbox ? "ID check done (sandbox: test data)" : "ID verified for this wallet"}
+      </DropdownMenuItem>
+    );
+  }
+  return (
+    <DropdownMenuItem data-testid="id-check" onClick={() => void startIdCheck(address).catch((e: Error) => toast.error(e.message))}>
+      <UserCheck /> Verify your ID (one time)
+    </DropdownMenuItem>
+  );
+}
 
 export function ConnectButton({ size = "sm" }: { size?: "sm" | "default" | "lg" }) {
   const w = useWallet();
@@ -43,6 +64,7 @@ export function ConnectButton({ size = "sm" }: { size?: "sm" | "default" | "lg" 
           <DropdownMenuItem onClick={() => setTelegram(true)} data-testid="telegram-link">
             <Send /> Get Telegram updates
           </DropdownMenuItem>
+          <IdCheckItem address={w.address} />
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onClick={() => w.disconnect()}>
             <LogOut /> Disconnect
