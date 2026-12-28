@@ -119,7 +119,7 @@ The pinned verifier (Nethermind's `rs-soroban-ultrahonk` at `1b40928`) checks th
 
 **Not done:** GTBank debit alerts and banks other than GTBank, Opay, Zenith (beta) and Access (beta: /verify only, can't pay an order); USDT0 (Tether has no testnet deployment on Stellar); the stellar.expert verified-source badge (the contracts carry `source_repo` meta and a GitHub attestation, but stellar.expert doesn't show a validation for them yet); live runs of WhatsApp, Gmail and a CCTP burn (owner credentials).
 
-![A forged alert is blocked; the real one is proven and releases USDC](docs/media/deal-released.png)
+![A forged alert is rejected, the real payment is proven, and reusing the alert on a second platform is refused](docs/media/platform-order-proven.png)
 
 | | |
 |---|---|
@@ -203,7 +203,7 @@ match-fund and TestBank Playwright specs against the local stack all pass.
 
 ```sh
 pnpm install
-pnpm -r test                                    # 334 TypeScript tests (+4 IMAP tests against a real mail server in CI; the SDK's native-proof test needs bb on PATH)
+pnpm -r test                                    # 345 TypeScript tests (+5 IMAP tests against a real mail server in CI; the SDK's native-proof test needs bb on PATH)
 cd contracts && cargo test --workspace          # 120 contract tests, incl. real-proof tests and property tests
 cd circuits && nargo test --workspace           # 63 circuit tests
 E2E_BASE_URL=https://no-fake-alert.vercel.app pnpm --filter @nofakealert/web exec playwright test
