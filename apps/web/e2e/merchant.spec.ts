@@ -33,13 +33,22 @@ test("passkey merchant: faucet, create an ad, and release a buyer's deal by prov
   await page.getByLabel("Account name (as the bank prints it)").fill("TEST MERCHANT");
   // Onboarding: ads stay locked until one alert passes every check a buyer's payment will face.
   await expect(page.getByRole("button", { name: "Create ad and lock USDC" })).toBeDisabled();
-  await page.getByRole("button", { name: /Send me a ₦1.00 TestBank alert/ }).click();
+  // The page shifts as checks finish, and a click can miss a moving button: a press counts once work starts.
+  const sendAlert = page.getByRole("button", { name: /Send me a ₦1.00 TestBank alert/ });
+  await expect(async () => {
+    if (await sendAlert.isEnabled()) await sendAlert.click({ timeout: 2_000 });
+    await expect(sendAlert).toBeDisabled({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
   const wizard = page.getByTestId("onboarding");
   await expect(wizard.getByText("verified", { exact: true })).toBeVisible({ timeout: 240_000 });
   for (const id of ["bank", "inbox", "signed", "proof", "verifier", "binding", "account", "registry"]) {
     await expect(wizard.locator(`[data-check=${id}]`)).toHaveAttribute("data-ok", "true");
   }
-  await page.getByRole("button", { name: "Create ad and lock USDC" }).click();
+  const createAd = page.getByRole("button", { name: "Create ad and lock USDC" });
+  await expect(async () => {
+    if (await createAd.isEnabled()) await createAd.click({ timeout: 2_000 });
+    await expect(page.getByText("Create ad: confirm with your passkey…")).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
   await expect(page.getByText("Ad live with USDC locked in the escrow")).toBeVisible({ timeout: 180_000 });
 
   // Find the new ad and take it as a separate buyer (plain G account with a USDC trustline).
