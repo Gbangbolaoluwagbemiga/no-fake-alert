@@ -67,7 +67,7 @@ There's no prover server to rent. Proofs are made where the email already sits, 
 
 ## What would prove us wrong
 
-- **Platforms won't depend on an outside check for releases.** Mitigation: nothing to trust (no funds, no admin, on-chain result), and the integration is one call. Unconfirmed until the owner talks to platforms.
+- **Platforms won't depend on an outside check for releases.** Mitigation: little to trust (`nfa_attest` holds no funds and has no admin, and the result is on-chain; the bank-key registry has a 2-of-3 admin behind a timelock), and the integration is one call. Unconfirmed until the owner talks to platforms.
 
 - **Merchants won't forward alerts to a Teller.** That's the cost of auto-release: Teller needs read access to the inbox. Mitigations: a dedicated forwarding mailbox, and proving that happens only on the merchant's machine. This is unconfirmed until the owner's merchant interviews.
 - **Banks drop or change their DKIM email alerts.** Templates need upkeep, and a bank with SMS-only alerts can't be supported. The template kit makes checking a bank a 10-minute job ([ADD_A_BANK](ADD_A_BANK.md)). Real-bank coverage is still the open Gate 0 item.
