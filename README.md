@@ -374,4 +374,4 @@ Every package has its own README.
 | `scripts/` | deploy, e2e, toolchain |
 | `docs/` | Documentation |
 
-Built for **Stellar Hacks: Full Orbit** by Gbangbola Oluwagbemiga Philip, founder of SecureFlow (winner, Scaffold Stellar Hackathon 2025) and organiser of a Lagos community meetup. Licence: Apache-2.0.
+Built for **Stellar Hacks: Full Orbit** by Gbangbola Oluwagbemiga Philip, founder of SecureFlow (winner, Scaffold Stellar Hackathon 2025). Licence: Apache-2.0.
