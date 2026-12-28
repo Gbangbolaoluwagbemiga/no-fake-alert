@@ -9,6 +9,9 @@ docs
 **/teller-inbox
 **/*.eml
 !fixtures/testbank/**/*.eml
+# Keys generated for a local run, and local Stellar config.
+.local
+.stellar
 **/.env
 **/.env.*
 !**/.env.example
