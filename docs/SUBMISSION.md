@@ -57,7 +57,7 @@ All transactions are listed in [EVIDENCE.md](EVIDENCE.md).
 
 ## Tested
 
-- 55 threat-model rows, each naming the test that covers it, seven with a stated limit ([THREAT_MODEL.md](THREAT_MODEL.md)).
+- 55 threat-model rows, each naming the test that covers it, seven with a stated limit, plus one known limit with no defence in code, T56 ([THREAT_MODEL.md](THREAT_MODEL.md)).
 - 120 contract tests, including a 2,000-case property run and a real proof through the real verifier for both the escrow and `nfa-attest`.
 - 63 circuit tests, including every forgery we could think of: an edited digit, the wrong key, appended text, duplicate headers, a shared email-service signature, a self-transfer.
 - 334 TypeScript tests, including Teller's any-platform mode, webhook signing and the SSRF guard on webhook URLs.
