@@ -2,13 +2,13 @@
 
 **Open. Pay. Prove. Paid. Never twice.**
 
-**The problem.** Binance ended naira services in March 2024 ([TechCrunch](https://techcrunch.com/2024/03/05/binance-to-halt-naira-services-amid-ongoing-regulatory-probe-in-nigeria)). Since then, every platform, OTC desk and merchant that settles naira with strangers checks payment by looking at a screenshot or an SMS. The "fake alert" (a Photoshopped transfer, a spoofed bank SMS) robs them every day. In a test-trading study by Breet, "over 45 percent" of traders were sent a fake screenshot ([BusinessDay](https://businessday.ng/bd-weekender/article/the-common-problems-with-p2p-inside-breets-new-report-on-nigerias-crypto-cashout-reality/), 2025-12-13). Breet sells a competing service and gives no sample size, so treat that figure as indicative ([docs/BUSINESS.md](docs/BUSINESS.md)).
+**The problem.** Binance ended naira services in March 2024 ([TechCrunch](https://techcrunch.com/2024/03/05/binance-to-halt-naira-services-amid-ongoing-regulatory-probe-in-nigeria)). Since then, most platforms, OTC desks and merchants that settle naira with strangers check payment by looking at a screenshot or an SMS. The "fake alert" (a Photoshopped transfer, a spoofed bank SMS) robs them every day. In a test-trading study by Breet, "over 45 percent" of traders were sent a fake screenshot ([BusinessDay](https://businessday.ng/bd-weekender/article/the-common-problems-with-p2p-inside-breets-new-report-on-nigerias-crypto-cashout-reality/), 2025-12-13). Breet sells a competing service and gives no sample size, so treat that figure as indicative ([docs/BUSINESS.md](docs/BUSINESS.md)).
 
 **The fix.** Proof of naira payment as a public service on Stellar. A platform opens an order; the merchant's bank emails its usual DKIM-signed alert; a zero-knowledge proof (Noir, UltraHonk) of that alert is verified on-chain, and the order is marked paid. One alert can pay one order, across every platform. No screenshots, no SMS, no shared bank logins, and nothing to trust: the contract holds no funds and has no admin.
 
 **For** P2P platforms, OTC desks and wallets that settle naira (first buyer), and their merchants. Traders on any platform can also prove one alert themselves and send a receipt link (**Verify an alert**). NFA's own USDC marketplace is the reference app that runs the full design (escrow, both proofs, bonded disputes); it lives under *Reference app* in the footer, out of the main navigation.
 
-**Proven with real banks.** Four real naira transfers into a GTBank account (₦119 to ₦1,025) were proven from the banks' own DKIM-signed alert emails and verified on Stellar testnet. One released escrowed USDC through Teller in 19 s with no human involved ([`96226d8b…e26b`](https://stellar.expert/explorer/testnet/tx/96226d8b4b3de23dad9ac21b17efdd0af89169548f4a4e1f570ae245a511e26b)); two were proven from both sides, Opay's debit alert and GTBank's credit alert. The builder made all four transfers. Every transaction: [docs/EVIDENCE.md](docs/EVIDENCE.md).
+**Proven with real banks.** Five real naira transfers into a GTBank account (₦119 to ₦1,025) were proven from the banks' own DKIM-signed alert emails and verified on Stellar testnet. One released escrowed USDC through Teller in 19 s with no human involved ([`96226d8b…e26b`](https://stellar.expert/explorer/testnet/tx/96226d8b4b3de23dad9ac21b17efdd0af89169548f4a4e1f570ae245a511e26b)); two were proven from both sides, Opay's debit alert and GTBank's credit alert. The latest, ₦938, paid an order on /platforms ([`bb4d38d4…087a`](https://stellar.expert/explorer/testnet/tx/bb4d38d43577cecc25f9e60a91becd0053d7aad74a2973ce66e1c4f5812e087a)). The builder made all five transfers. Every transaction: [docs/EVIDENCE.md](docs/EVIDENCE.md).
 
 **The agent: Teller.** Teller runs on the merchant's own machine or cloud account and does what no person can do reliably. The merchant's inbox stays with the merchant: Teller reads it there, and only the proof is sent out, never the email. It watches the bank inbox around the clock, checks each alert's DKIM signature and turns a genuine one into a zero-knowledge proof in seconds, then submits it for the matching order on whichever platform opened it (any-platform mode). Forged alerts die at the DKIM check before anything reaches the chain. Its key can only prove, heartbeat and flag: it can't move funds, so a stolen Teller key steals nothing. The money path is fixed rules; the optional chat (Telegram, WhatsApp) only explains.
 
@@ -212,7 +212,7 @@ E2E_BASE_URL=https://no-fake-alert.vercel.app pnpm --filter @nofakealert/web exe
 
 Toolchain (pinned, see [docs/VERSIONS.md](docs/VERSIONS.md)):
 - Rust stable with `wasm32v1-none`, stellar-cli 30.0.1, Node ≥ 22, pnpm 10;
-- `scripts/install-noir-toolchain.sh` installs nargo 1.0.0-beta.9 and bb 0.87.0 (SHA-256 checked).
+- `scripts/install-noir-toolchain.sh` installs nargo 1.0.0 and bb 6.1.0 (SHA-256 checked).
 
 | Run | Command |
 |---|---|

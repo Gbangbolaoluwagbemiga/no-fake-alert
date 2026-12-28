@@ -15,6 +15,8 @@ export interface Store {
   /** Indexer: events and the resumable RPC cursor. */
   cursor(): Promise<string | null>;
   save(events: IndexedEvent[], cursor: string): Promise<void>;
+  /** How many events are stored for this deployment. */
+  eventCount(): Promise<number>;
   /** `payer` matches the `payer` field of the event (deal_opened). */
   events(q: { dealId?: string; contract?: string; topic?: string; payer?: string; limit?: number }): Promise<IndexedEvent[]>;
   /** Off-chain evidence bundles; only their SHA-256 goes on-chain. */
@@ -48,6 +50,7 @@ export async function openStore(url?: string, scope = "default"): Promise<Store>
       async jobsForDeal(d) { return jobs.filter((j) => j.dealId === d); },
       async cursor() { return cur; },
       async save(evs, c) { for (const e of evs) if (!evMap.has(e.id)) { evMap.set(e.id, e); } cur = c; },
+      async eventCount() { return evMap.size; },
       async events(q) {
         return [...evMap.values()].filter((e) => (!q.dealId || e.dealId === q.dealId) && (!q.contract || e.contract === q.contract) && (!q.topic || e.topic === q.topic) && (!q.payer || (e.value as { payer?: unknown }).payer === q.payer))
           .sort((a, b) => b.ledger - a.ledger).slice(0, q.limit ?? 100);
@@ -98,6 +101,10 @@ export async function openStore(url?: string, scope = "default"): Promise<Store>
         }
         await tx`insert into kv (key, value) values (${`indexer.cursor:${scope}`}, ${c}) on conflict (key) do update set value = excluded.value`;
       });
+    },
+    async eventCount() {
+      const r = await sql<{ n: number }[]>`select count(*)::int as n from events where scope = ${scope}`;
+      return r[0]?.n ?? 0;
     },
     async events(q) {
       const rows = await sql<Array<{ id: string; ledger: number; tx: string; contract: string; topic: string; deal_id: string | null; value: unknown; at: Date }>>`

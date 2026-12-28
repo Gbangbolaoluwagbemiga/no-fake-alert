@@ -26,6 +26,18 @@ async function freshBuyer() {
   return kp;
 }
 
+/**
+ * Two buyers can take ads in the same ledger (other tests run beside this one). The second
+ * transaction then fails safely and the buyer tries again, as they would in the app.
+ */
+async function takeAd(take: () => Promise<{ signAndSend(): Promise<{ getTransactionResponse?: { status: string } }> }>) {
+  for (let i = 1; ; i++) {
+    const sent = await (await take()).signAndSend();
+    if (sent.getTransactionResponse?.status === "SUCCESS") return;
+    if (i >= 3) throw new Error(`take_ad failed ${i} times: ${sent.getTransactionResponse?.status}`);
+  }
+}
+
 /** The buyer's new deal. Public RPC is several servers, and one can lag a ledger behind the one that took the transaction. */
 async function dealOf(payer: string, before: number): Promise<number> {
   let id = -1;
@@ -43,7 +55,7 @@ test("full buy flow on testnet: take the demo desk's ad, a forged alert is block
   const buyer = await freshBuyer();
   const { escrow } = clients(TESTNET, { publicKey: buyer.publicKey(), ...basicNodeSigner(buyer, TESTNET.networkPassphrase) });
   const before = Number(await reader().dealCount());
-  await (await escrow.take_ad({ ad_id: desk.adId, taker: buyer.publicKey(), amount: 20_000_000n, recipient: undefined })).signAndSend();
+  await takeAd(() => escrow.take_ad({ ad_id: desk.adId, taker: buyer.publicKey(), amount: 20_000_000n, recipient: undefined }));
   const dealId = await dealOf(buyer.publicKey(), before);
 
   await page.goto(`/deal/${dealId}`);
@@ -76,7 +88,7 @@ test("cloud desk: the alert goes to a Teller running as its own service, which p
   const buyer = await freshBuyer();
   const { escrow } = clients(TESTNET, { publicKey: buyer.publicKey(), ...basicNodeSigner(buyer, TESTNET.networkPassphrase) });
   const before = Number(await reader().dealCount());
-  await (await escrow.take_ad({ ad_id: desk.cloud!.adId, taker: buyer.publicKey(), amount: 2_000_000n, recipient: undefined })).signAndSend();
+  await takeAd(() => escrow.take_ad({ ad_id: desk.cloud!.adId, taker: buyer.publicKey(), amount: 2_000_000n, recipient: undefined }));
   const dealId = await dealOf(buyer.publicKey(), before);
 
   await page.goto(`/deal/${dealId}`);
@@ -99,6 +111,6 @@ test("@mobile landing and market render on a phone", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Fake");
   await page.goto("/market");
   await expect(page.getByText("NFA Demo Desk").first()).toBeVisible({ timeout: 30_000 });
-  // The desk stakes 20 USDC of bond reserve: the on-chain tier (ad_tier) shows as "Verified".
+  // The desk stakes at least 20 USDC of bond reserve: the on-chain tier (ad_tier) shows as "Verified".
   await expect(page.getByTestId("tier-badge").first()).toContainText("Verified", { timeout: 30_000 });
 });

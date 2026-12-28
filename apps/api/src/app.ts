@@ -34,7 +34,7 @@ export { tamperAmount };
 const ADDRESS = /^[GC][A-Z2-7]{55}$/;
 
 export interface Deps {
-  indexer?: { indexed: number; lastLedger: number; error: string | null };
+  indexer?: { indexed: number; caughtUp: boolean; lastLedger: number; error: string | null };
   relayer?: {
     addresses: string[];
     handle(body: unknown, ip: string): Promise<{ status: number; json: Record<string, unknown> }>;

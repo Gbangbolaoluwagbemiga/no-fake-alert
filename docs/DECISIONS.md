@@ -379,3 +379,11 @@ Every non-obvious choice, with the date, the options considered and why. Newest 
 - **Privacy:** only TestBank emails to the two fictional merchants are returned. Orders to a visitor's own bank account never send an email to the API, so there is none to show.
 - **Still true:** TestBank gives out free test naira and signs whatever the demo asks (T47). The demo proves the check, not that real money moved; the real transfers are in EVIDENCE.md.
 - **Also fixed:** two visitors opening an order on the same fictional platform at the same moment collided on its Stellar key, and one got an error. The demo platforms' transactions now go through the API's per-account queue (`serial.ts`). Three orders opened at once: one of three succeeded before (two failed), three of three after.
+
+## D-051 Why the full browser suite failed on 2026-12-28, and what changed
+
+- **First guess, wrong:** the indexer had lost its records in a deploy. It hadn't: events and the cursor are in Postgres, and events from before the restart were still served. `/healthz` showed a count that restarted at 0 with the process. `indexed` is now the stored total, and `caughtUp` says whether anything is left to read.
+- **Badge showed "Starter":** the demo desk staked exactly the 20 USDC the Verified tier needs, and each dispute locks 2 of it, so any dispute dropped the tier until the next 5-minute top-up. The desk now stakes 30.
+- **A genuine alert was dropped:** the public RPC answered "preflight queue full; retry later" while Teller looked up the deal, and Teller gave up without telling the payer. Lookups now retry for up to 30 seconds, sends retry up to 5 times, and an alert that still can't be processed is reported as failed on the deal.
+- **Buy flow:** a buyer's `take_ad` in the same ledger as another one fails safely on-chain. The test ignored that result; it now tries again, as a buyer would. The contract is unchanged.
+- **Match fund:** its budget had run out (see PROGRESS.md, 2026-12-28).

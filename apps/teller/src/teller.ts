@@ -67,7 +67,17 @@ export class Teller extends EventEmitter {
       // Structured log: outcome and ids only, never email content.
       this.log("alert processed", { job: id, outcome: res.outcome, deal: res.dealId, ...(res.order ? { platform: res.order.platform, order: res.order.orderId } : {}), tx: res.tx });
       this.emit("done", id, job);
-    }).catch((e) => this.log("queue error", { error: errMsg(e) }));
+    }).catch((e) => {
+      // Say so on the job: a payer waiting on it must see a failure, not silence.
+      const step: Step = { step: "failed", at: Date.now(), reason: `couldn't reach Stellar: ${errMsg(e, 200)}` };
+      job.outcome = "failed";
+      job.steps.push(step);
+      this.metrics.failed++;
+      this.metrics.lastError = step.reason;
+      this.log("queue error", { job: id, error: errMsg(e) });
+      this.emit("step", id, step);
+      this.emit("done", id, job);
+    });
     // Keep the job map bounded.
     if (this.jobs.size > 500) this.jobs.delete(this.jobs.keys().next().value!);
     return id;

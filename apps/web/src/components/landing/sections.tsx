@@ -41,7 +41,7 @@ export function Problem() {
         <motion.div {...fadeUp}>
           <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-forged">The fake alert</p>
           <h2 className="font-display text-4xl font-semibold leading-[1.05] sm:text-5xl">
-            Every naira P2P platform still checks payment by eye.
+            Most naira P2P platforms still check payment by eye.
           </h2>
           <p className="mt-5 max-w-lg text-muted-foreground sm:text-lg">
             Since the big exchanges left naira P2P, platforms, OTC desks and their merchants settle with strangers on a screenshot or an SMS.

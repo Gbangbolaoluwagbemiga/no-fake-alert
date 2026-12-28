@@ -17,7 +17,7 @@ export function serial<T>(account: string, fn: () => Promise<T>): Promise<T> {
   return run;
 }
 
-const TRANSIENT = /TRY_AGAIN_LATER|tx_bad_seq|txBadSeq|txTooLate|timeout|ECONNRESET|503|504/i;
+const TRANSIENT = /TRY_AGAIN_LATER|tx_bad_seq|txBadSeq|txTooLate|timeout|ECONNRESET|fetch failed|queue full|retry later|503|504/i;
 
 /** Retries a submission that failed for a reason that a fresh attempt can fix. */
 export async function retrying<T>(fn: () => Promise<T>, attempts = 3, waitMs = 2000): Promise<T> {

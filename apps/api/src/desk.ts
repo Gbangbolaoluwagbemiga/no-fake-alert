@@ -30,7 +30,8 @@ export const DESK = {
   maxAmount: 100n * UNIT,
   targetLiquidity: 250n * UNIT,
   lowLiquidity: 80n * UNIT,
-  bondReserve: 20n * UNIT,
+  /** The Verified tier needs 20 USDC. Each open dispute locks 2 of it, so stake enough that a few don't drop the tier. */
+  bondReserve: 30n * UNIT,
 };
 
 /** The desk's second ad: the same merchant and Teller, selling Circle's testnet EURC. */

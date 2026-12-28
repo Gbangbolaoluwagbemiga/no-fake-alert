@@ -47,6 +47,7 @@ export function decodeEvent(e: { id: string; ledger: number; txHash: string; con
 export interface EventSink {
   cursor(): Promise<string | null>;
   save(events: IndexedEvent[], cursor: string): Promise<void>;
+  eventCount(): Promise<number>;
 }
 
 /**
@@ -75,7 +76,8 @@ export function startIndexer(
   const ids = Object.keys(names);
   const filters = Array.from({ length: Math.ceil(ids.length / 5) }, (_, i) => ({ type: "contract" as const, contractIds: ids.slice(i * 5, i * 5 + 5) }));
   let stopped = false;
-  const state = { indexed: 0, lastLedger: 0, error: null as string | null };
+  /** `indexed`: events stored, across restarts. `caughtUp`: nothing older is left to read. */
+  const state = { indexed: 0, caughtUp: false, lastLedger: 0, error: null as string | null };
 
   async function tick() {
     const cursor = await sink.cursor();
@@ -86,7 +88,8 @@ export function startIndexer(
     const events = res.events.map((e) => decodeEvent(e as never, names));
     await sink.save(events, res.cursor);
     if (onEvents && events.length) await onEvents(events).catch((e) => log("indexer hook failed", { error: errMsg(e) }));
-    state.indexed += events.length;
+    if (events.length || !state.indexed) state.indexed = await sink.eventCount();
+    state.caughtUp = events.length < 200;
     state.lastLedger = res.latestLedger;
     return events.length;
   }

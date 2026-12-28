@@ -2,6 +2,7 @@ import { Keypair } from "@stellar/stellar-sdk";
 import { basicNodeSigner } from "@stellar/stellar-sdk/contract";
 import { Buffer } from "node:buffer";
 import { clients, decodeReference, invokeWithFeeBump, isFeeOverflow, reader, type NfaNetwork } from "@nofakealert/sdk";
+import { retrying } from "./err";
 import type { OpenDeal, OpenOrder, TellerChain } from "./pipeline";
 
 /** The merchant's committed recipient, as platforms put it in their nfa-attest orders. */
@@ -17,8 +18,6 @@ export function sentHash(sent: { sendTransactionResponse?: { hash?: string }; ge
   return sent.getTransactionResponse?.txHash ?? sent.sendTransactionResponse?.hash ?? "";
 }
 
-const TRANSIENT = /TRY_AGAIN_LATER|tx_bad_seq|txBadSeq|txTooLate|timeout|ECONNRESET|503|504/i;
-
 /**
  * Sends one transaction at a time for an account. Each call is built (simulated) inside the
  * queue so it sees the current sequence number, and a transient failure rebuilds and resends.
@@ -28,16 +27,7 @@ const TRANSIENT = /TRY_AGAIN_LATER|tx_bad_seq|txBadSeq|txTooLate|timeout|ECONNRE
 export function oneAtATime(attempts = 3, waitMs = 2000) {
   let tail: Promise<unknown> = Promise.resolve();
   return function send<T>(build: () => Promise<{ signAndSend(): Promise<T> }>): Promise<T> {
-    const run = tail.then(async () => {
-      for (let i = 1; ; i++) {
-        try {
-          return await (await build()).signAndSend();
-        } catch (e) {
-          if (i >= attempts || !TRANSIENT.test(String((e as Error)?.message ?? e))) throw e;
-          await new Promise((r) => setTimeout(r, waitMs * i));
-        }
-      }
-    });
+    const run = tail.then(() => retrying(async () => (await build()).signAndSend(), attempts, waitMs));
     tail = run.catch(() => undefined);
     return run;
   };
@@ -87,7 +77,9 @@ export function rpcChain(net: NfaNetwork, merchant: string, tellerSecret: string
   const signer = basicNodeSigner(kp, net.networkPassphrase);
   const { escrow, attest, verifier } = clients(net, { publicKey: kp.publicKey(), ...signer });
   const read = reader(net);
-  const send = oneAtATime();
+  const send = oneAtATime(5);
+  // The payer has already sent the naira, so a busy RPC must not lose the alert: up to 30 s of retries.
+  const look = <T>(fn: () => Promise<T>) => retrying(fn, 6);
   /**
    * Sends a call; if its fee won't fit a transaction's uint32 fee field (testnet write prices
    * spiked in December 2026), resends the same call as a fee-bump paid by the Teller key.
@@ -105,17 +97,17 @@ export function rpcChain(net: NfaNetwork, merchant: string, tellerSecret: string
     tellerAddress: kp.publicKey(),
     async paidClaimedDeals(adIds: number[]) { return pickPaidClaimed(await scan(), merchant, adIds); },
     async openDealForAmount(nairaKobo: bigint): Promise<OpenDeal | null> {
-      const id = (await escrow.open_deal_for_amount({ recipient_owner: merchant, naira_kobo: nairaKobo })).result;
+      const id = await look(async () => (await escrow.open_deal_for_amount({ recipient_owner: merchant, naira_kobo: nairaKobo })).result);
       if (id === undefined || id === null) return null;
-      const d = await read.deal(id);
+      const d = await look(() => read.deal(id));
       if (d.state > 2) return null;
       return { id: d.id, state: d.state, nairaKobo: d.naira_kobo, reference: decodeReference(d.reference), createdAt: d.created_at, payer: d.payer, payBy: d.pay_by };
     },
     async nullifierUsed(nullifierHex: string) {
-      return (await verifier.is_nullifier_used({ nullifier: Buffer.from(nullifierHex, "hex") })).result === true;
+      return look(async () => (await verifier.is_nullifier_used({ nullifier: Buffer.from(nullifierHex, "hex") })).result === true);
     },
     async dealByReference(reference: string): Promise<OpenDeal | null> {
-      const d = (await read.recentDeals(100)).find((x) => x.recipient_owner === merchant && decodeReference(x.reference) === reference);
+      const d = (await look(() => read.recentDeals(100))).find((x) => x.recipient_owner === merchant && decodeReference(x.reference) === reference);
       return d ? { id: d.id, state: d.state, nairaKobo: d.naira_kobo, reference, createdAt: d.created_at, payer: d.payer, payBy: d.pay_by } : null;
     },
     async releaseWithProof(dealId, circuitId, proof, publicInputs) {
@@ -127,9 +119,9 @@ export function rpcChain(net: NfaNetwork, merchant: string, tellerSecret: string
     // Any-platform mode: only with the merchant's recipient commitment and a deployed attest contract.
     ...(attestRecipient && net.contracts.attest ? {
       async openOrderForAmount(nairaKobo: bigint): Promise<OpenOrder | null> {
-        const o = (await attest.order_for_amount({
+        const o = await look(async () => (await attest.order_for_amount({
           bank_id: attestRecipient.bankId, recipient_email_hash: Buffer.from(attestRecipient.emailHash), recipient_last4: attestRecipient.last4, amount_kobo: nairaKobo,
-        })).result;
+        })).result);
         if (!o) return null;
         return { platform: o.platform, orderId: Buffer.from(o.order_id).toString("hex"), amountKobo: o.amount_kobo, reference: decodeReference(o.reference), createdAt: o.created_at, expiresAt: o.expires_at };
       },

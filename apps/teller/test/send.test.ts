@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { oneAtATime } from "../src/chain";
+import { retrying } from "../src/err";
 
 describe("Teller sends one transaction at a time", () => {
   it("builds each call only after the previous one is sent (fresh sequence number)", async () => {
@@ -29,5 +30,19 @@ describe("Teller sends one transaction at a time", () => {
     expect(tries).toBe(1);
     // A failure doesn't jam the queue.
     expect(await send(async () => ({ signAndSend: async () => "next" }))).toBe("next");
+  });
+});
+
+/** What the public RPC threw on 2026-12-28, as a plain object rather than an Error. */
+const BUSY = { code: -32004, message: "preflight queue full; retry later" };
+
+describe("a busy RPC doesn't lose an alert", () => {
+  it("retries a lookup the RPC was too busy for, and gives up on other errors at once", async () => {
+    let n = 0;
+    expect(await retrying(async () => { if (++n < 3) throw BUSY; return "deal"; }, 6, 1)).toBe("deal");
+    expect(n).toBe(3);
+    let m = 0;
+    await expect(retrying(async () => { m++; throw new Error("Error(Contract, #3)"); }, 6, 1)).rejects.toThrow("#3");
+    expect(m).toBe(1);
   });
 });

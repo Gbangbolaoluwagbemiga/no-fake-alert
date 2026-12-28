@@ -319,6 +319,15 @@ Stats, reputation and proof counts on the site read the current escrow, so they 
 | `scripts/real-claim.ts` proves the Opay alert locally (10.6 s) and calls `claim_paid`; deal 19 → `PaidClaimed` | [`7b5997f9…656f`](https://stellar.expert/explorer/testnet/tx/7b5997f9ecabca0347a61fbb2aaf62fdd74781bebcefa60138eafb08d6ff656f) |
 | Teller proves GTBank's credit alert (8.6 s) and calls `release_with_proof`; deal 19 → `Released`, about 20 s after the alert reached Teller's folder | [`a774c876…21f1`](https://stellar.expert/explorer/testnet/tx/a774c876ffb5b6329754ba7b1db44e49f50df9680219ac20d44cad27a3ce21f1) |
 
+### Run E: ₦938 on a platform order
+
+**Done (2026-12-28).** The fifth real transfer, made by the owner like the other four. It paid a "use your own bank account" order on [/platforms](https://no-fake-alert.vercel.app/platforms#own-bank), proven from GTBank's credit alert only.
+
+| Step | Tx / detail |
+|---|---|
+| The owner sends ₦938 from Opay to the GTBank account; GTBank emails its credit alert | the email stays on the owner's Mac |
+| The alert is proven and `nfa_attest` marks the order paid (`GTBANK`, 93,800 kobo) | [`bb4d38d4…087a`](https://stellar.expert/explorer/testnet/tx/bb4d38d43577cecc25f9e60a91becd0053d7aad74a2973ce66e1c4f5812e087a) |
+
 ## Real bank proof
 
 **Done (2026-12-22).** A real ₦119 bank transfer into a GTBank account, proven from GTBank's own DKIM-signed alert and verified on Stellar testnet. No TestBank, no mock: real naira, the bank's real email, GTBank's public DNS key.

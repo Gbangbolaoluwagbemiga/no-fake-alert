@@ -10,7 +10,10 @@ import { nativeProver, sentHash } from "@nofakealert/teller";
 import { loadOrCreateKey, signCreditAlert } from "@nofakealert/testbank";
 import { hex32, salt, type Log } from "./desk";
 import type { AppEnv } from "./env";
-import { UNIT, type StellarOps } from "./stellar";
+import { errMsg } from "./err";
+import { BUDGET, matchOf, refillAmount, usableCampaign } from "./fund-budget";
+import { serial } from "./serial";
+import type { StellarOps } from "./stellar";
 
 /**
  * Hosted demo of the second app on verify_naira_payment: the Naira Match Fund
@@ -26,9 +29,6 @@ export const SCHOOL = {
   last4: 7788,
   rateKobo: 160_000n,
   matchBps: 10_000,
-  budget: 150n * UNIT,
-  /** Keep a campaign open at least this long; otherwise start a fresh one. */
-  minRemainingSecs: 2 * 24 * 3600,
   durationSecs: 30 * 24 * 3600,
 };
 
@@ -50,13 +50,33 @@ export async function startFund(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
 
   async function findCampaign(): Promise<CampaignView | null> {
     const n = await read.campaignCount();
-    const now = BigInt(Math.floor(Date.now() / 1000));
+    const now = Math.floor(Date.now() / 1000);
     for (let i = n - 1; i >= 0 && i >= n - 20; i--) {
       const c = await read.campaign(i);
-      if (c.sponsor === sponsor.publicKey() && !c.closed && c.deadline > now + BigInt(SCHOOL.minRemainingSecs) && c.budget > UNIT) return c;
+      if (usableCampaign(c, sponsor.publicKey(), now)) return c;
     }
     return null;
   }
+
+  /** Up to `want` USDC from the sponsor's balance, buying more on the testnet DEX if it's short. */
+  async function sponsorUsdc(want: bigint) {
+    let bal = await ops.usdcBalance(sponsor.publicKey());
+    if (bal < want) {
+      await ops.buyUsdc(sponsor, 1_500, 1);
+      bal = await ops.usdcBalance(sponsor.publicKey());
+    }
+    return bal < want ? bal : want;
+  }
+
+  /** Refills a campaign that is low, or too small for a donation that needs `need` USDC units. */
+  const refill = (campaignId: number, need = 0n) => serial("nfa-fund-budget", async () => {
+    const want = refillAmount((await read.campaign(campaignId)).budget, need);
+    if (want === 0n) return;
+    const amount = await sponsorUsdc(want);
+    if (amount <= 0n) throw new Error("the demo sponsor has no USDC to add");
+    const sent = await ops.submit(sponsor.publicKey(), () => asSponsor.top_up({ campaign_id: campaignId, from: sponsor.publicKey(), amount }));
+    log("fund budget topped up", { campaign: campaignId, usdc: Number(amount) / 1e7, tx: sentHash(sent) });
+  });
 
   async function bootstrap() {
     await ops.ensureFunded(sponsor.publicKey());
@@ -66,12 +86,7 @@ export async function startFund(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
     await ops.ensureUsdcTrustline(sponsor);
     let c = await findCampaign();
     if (!c) {
-      let bal = await ops.usdcBalance(sponsor.publicKey());
-      if (bal < SCHOOL.budget) {
-        await ops.buyUsdc(sponsor, 1_500, 1);
-        bal = await ops.usdcBalance(sponsor.publicKey());
-      }
-      const budget = bal < SCHOOL.budget ? bal : SCHOOL.budget;
+      const budget = await sponsorUsdc(BUDGET.target);
       const sent = await ops.submit(sponsor.publicKey(), () => asSponsor.create_campaign({
         sponsor: sponsor.publicKey(),
         beneficiary: school.publicKey(),
@@ -90,6 +105,7 @@ export async function startFund(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
     state.campaignId = c.id;
     state.ready = true;
     state.error = null;
+    await refill(c.id); // last: a failed refill is retried, and the campaign stays usable meanwhile
   }
 
   const boot = async () => {
@@ -97,6 +113,10 @@ export async function startFund(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
     catch (e) { state.error = (e as Error).message.slice(0, 300); log("fund bootstrap failed; retrying in 60s", { error: state.error }); setTimeout(boot, 60_000); }
   };
   void boot();
+  // Also replaces a campaign that is about to end: bootstrap() finds or creates a usable one.
+  setInterval(() => {
+    if (state.ready) void bootstrap().catch((e) => log("fund budget check failed", { error: errMsg(e) }));
+  }, 5 * 60_000).unref();
 
   /**
    * The donor's naira "arrives" at TestBank: the school's inbox gets a DKIM-signed credit
@@ -106,10 +126,10 @@ export async function startFund(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
   async function donate(pledgeId: bigint) {
     const p = await read.pledge(pledgeId);
     if (p.settled) throw new Error("This pledge has already been matched.");
-    if (state.campaignId === null || p.campaign_id !== state.campaignId) {
-      const c = await read.campaign(p.campaign_id);
-      if (c.beneficiary !== school.publicKey()) throw new Error("That pledge isn't for the demo school.");
-    }
+    const campaign = await read.campaign(p.campaign_id);
+    if (campaign.beneficiary !== school.publicKey()) throw new Error("That pledge isn't for the demo school.");
+    // If this fails, the contract still matches whatever budget is left.
+    await refill(p.campaign_id, matchOf(p.amount_kobo, campaign)).catch((e) => log("fund top-up before a donation failed", { error: errMsg(e) }));
     // The alert is dated after the pledge (the contract checks timestamp >= pledge time).
     const date = new Date(Math.max(Date.now(), (Number(p.created_at) + 1) * 1000));
     const eml = signCreditAlert({

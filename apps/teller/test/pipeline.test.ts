@@ -5,6 +5,7 @@ import { TESTBANK_CREDIT } from "@nofakealert/bank-templates";
 import { initHasher } from "@nofakealert/prover";
 import { loadOrCreateKey, signCreditAlert } from "@nofakealert/testbank";
 import { processAlert, type PipelineConfig, type Prover, type TellerChain } from "../src/pipeline";
+import { Teller, type Job } from "../src/teller";
 
 const root = join(import.meta.dirname, "../../..");
 const key = loadOrCreateKey();
@@ -138,6 +139,22 @@ describe("Teller pipeline", () => {
     const { chain, releases } = chainWith({ "5019000": { id: 4n, reference: "NFA-KKMMZG" } });
     chain.nullifierUsed = async () => false;
     expect((await processAlert(alert(), cfg, chain, prover)).outcome).toBe("released");
+    expect(releases).toEqual([4n]);
+  });
+});
+
+describe("Teller queue", () => {
+  it("reports an alert it couldn't look up as failed, and still processes the next one", async () => {
+    const { chain, releases } = chainWith({ "5019000": { id: 4n, reference: "NFA-KKMMZG" } });
+    let down = true;
+    const teller = new Teller(cfg, { ...chain, openDealForAmount: async (k) => { if (down) { down = false; throw { code: -32004, message: "preflight queue full; retry later" }; } return chain.openDealForAmount(k); } }, prover);
+    const done = (id: string) => new Promise<Job>((r) => teller.on("done", (i: string, j: Job) => { if (i === id) r(j); }));
+    const first = await done(teller.submit(alert()));
+    expect(first.outcome).toBe("failed");
+    expect(first.steps.at(-1)).toMatchObject({ step: "failed", reason: expect.stringContaining("couldn't reach Stellar") });
+    expect(teller.metrics.failed).toBe(1);
+    const second = await done(teller.submit(alert()));
+    expect(second.outcome).toBe("released");
     expect(releases).toEqual([4n]);
   });
 });
