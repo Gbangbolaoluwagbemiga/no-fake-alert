@@ -16,7 +16,7 @@ jobs:
       matrix:
         group:
           - { name: deals, specs: "deal eurc sell" }
-          - { name: disputes and merchants, specs: "dispute merchant fund passkey" }
+          - { name: disputes and merchants, specs: "dispute merchant fund passkey name-check" }
           - { name: platforms and pages, specs: "platforms verify testbank agents i18n mobile-width onboarding pwa receipt telegram id-check" }
     steps:
       - uses: actions/checkout@v4

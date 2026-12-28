@@ -73,6 +73,11 @@ describe("relayer submission: only answer with a hash that landed", () => {
     expect(inclusionFee("4000")).toBe(6000);
     expect(inclusionFee("999999999")).toBe(MAX_INCLUSION_FEE);
   });
+  it("sends a failed or expired transaction again, a bounded number of times (two people opening a deal at once)", async () => {
+    const { sendAgain } = await import("../src/relayer");
+    expect([1, 2, 3].map((n) => sendAgain("FAILED", n))).toEqual([true, true, false]);
+    expect([1, 2].map((n) => sendAgain("EXPIRED", n))).toEqual([true, false]);
+  });
   it("reports SUCCESS, FAILED, or EXPIRED once the timebound passed unseen", async () => {
     const { awaitOutcome } = await import("../src/relayer");
     let n = 0;

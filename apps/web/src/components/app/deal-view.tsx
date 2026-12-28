@@ -56,6 +56,9 @@ export function DealView({ id }: { id: string }) {
 
   const allJobs = jobs.data?.jobs ?? [];
   const realJob = [...allJobs].reverse().find((j) => !j.tampered && j.outcome !== "rejected") ?? null;
+  // One payment at a time: while Teller works on an alert, a second transfer would only pay twice.
+  const working = realJob?.outcome === "running";
+  const nameHeld = !settled && isNameHold(realJob);
   const fakes = allJobs.filter((j) => j.tampered || j.outcome === "rejected");
   const reference = d ? decodeReference(d.reference) : null;
   const releaseTx = useReleaseTx(d, realJob?.tx);
@@ -164,17 +167,26 @@ export function DealView({ id }: { id: string }) {
                       {isCloud && <p className="mt-1 text-xs text-verified">This merchant&apos;s Teller runs as its own cloud service, deployed the way any merchant deploys theirs. TestBank delivers the alert to it; our server holds none of its keys.</p>}
                     </div>
                   </div>
+                  {nameHeld && (
+                    <div role="status" data-testid="name-held" className="mt-5 flex gap-3 rounded-2xl border border-naira/40 bg-naira/10 p-4 text-sm">
+                      <UserX className="mt-0.5 size-5 shrink-0 text-naira" />
+                      <div>
+                        <p className="font-semibold">Payment held: it came from someone else&apos;s account</p>
+                        <p className="mt-1 text-muted-foreground">The name on the bank alert isn&apos;t the name you verified, so Teller didn&apos;t release anything. The USDC is still locked for this deal, and the merchant can review the payment. To finish the deal, pay from your own account with the Send button.</p>
+                      </div>
+                    </div>
+                  )}
                   <TestbankAccount tb={tb} needKobo={d.naira_kobo} className="mt-5" />
                   <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                    <Button size="lg" className="gap-2" disabled={!!paying || !tb.account || BigInt(tb.account.balanceKobo) < d.naira_kobo} onClick={() => pay(false)}>
-                      {paying === "real" ? <Loader2 className="animate-spin" /> : <Sparkles />} Send {formatNaira(d.naira_kobo)}
+                    <Button size="lg" className="gap-2" disabled={!!paying || working || !tb.account || BigInt(tb.account.balanceKobo) < d.naira_kobo} onClick={() => pay(false)}>
+                      {paying === "real" || working ? <Loader2 className="animate-spin" /> : <Sparkles />} Send {formatNaira(d.naira_kobo)}
                     </Button>
                     <Button size="lg" variant="outline" className="gap-2 border-forged/40 text-forged hover:bg-forged/10 hover:text-forged" disabled={!!paying} onClick={() => pay(true)}>
                       {paying === "fake" ? <Loader2 className="animate-spin" /> : <MailWarning />} {t("deal.fake")}
                     </Button>
                   </div>
                   <p className="mt-3 text-xs text-muted-foreground">&ldquo;Try a fake alert&rdquo; sends the merchant a real TestBank alert with one digit edited, exactly what a fraudster does. It costs nothing, because no money moves.</p>
-                  {d.state === 0 && w.address === d.payer && <NameCheck payer={d.payer} busy={!!paying} onOtherAccount={() => pay(false, "other")} />}
+                  {d.state === 0 && w.address === d.payer && <NameCheck payer={d.payer} busy={!!paying || working} onOtherAccount={() => pay(false, "other")} />}
                 </motion.div>
               )}
 
@@ -252,6 +264,9 @@ function DealFacts({ d }: { d: NonNullable<ReturnType<typeof useDeal>["data"]> }
 
 /* ---------------- Timeline ---------------- */
 
+/** Teller held the payment because the sender's name isn't the buyer's verified name (T19). */
+const isNameHold = (job: TellerJob | null) => job?.outcome === "held" && job.steps.some((s) => s.step === "name" && s.result === "mismatch");
+
 type Phase = "done" | "active" | "idle" | "bad";
 
 function Timeline({ deal, job, fakes }: { deal: NonNullable<ReturnType<typeof useDeal>["data"]>; job: TellerJob | null; fakes: TellerJob[] }) {
@@ -275,7 +290,7 @@ function Timeline({ deal, job, fakes }: { deal: NonNullable<ReturnType<typeof us
     { icon: Inbox, title: "Bank alert arrives", body: received ? "The merchant's Teller received the bank's email." : "Waiting for your transfer's alert at the merchant's inbox…", p: phase(!!received, !received && deal.state === 0) },
     { icon: ShieldCheck, title: "Bank signature checked", body: dkim ? (dkim.ok ? "DKIM signature valid: the bank really sent this." : dkim.reason) : "The DKIM signature must match every signed header.", p: dkim ? (dkim.ok ? "done" : "bad") : phase(false, !!received) },
     { icon: Search, title: "Matched to this deal", body: matched ? `Exactly ${formatNaira(deal.naira_kobo)} to the right account, after the deal opened.` : stop ? stop.reason : "Unique amount, recipient and time must all match.", p: matched ? "done" : stop ? "bad" : phase(false, !!dkim?.ok) },
-    { icon: Cpu, title: "Proof of the alert", body: proved ? `Proved in ${((proved.witnessMs + proved.proveMs) / 1000).toFixed(1)}s. Only the proof and its outputs (amount, reference, recipient hash, time) leave the inbox.` : matched && stop ? `Teller couldn't finish: ${stop.reason}` : proving ? "Proving the alert on the merchant's machine; the email isn't sent anywhere…" : "Generated locally by Teller.", p: proved ? "done" : matched && stop ? "bad" : phase(false, !!proving) },
+    { icon: Cpu, title: isNameHold(job) ? "Held: the sender's name doesn't match" : "Proof of the alert", body: isNameHold(job) ? "The payment came from an account in another name, a common stolen-account scam. No proof was made and nothing was released." : proved ? `Proved in ${((proved.witnessMs + proved.proveMs) / 1000).toFixed(1)}s. Only the proof and its outputs (amount, reference, recipient hash, time) leave the inbox.` : matched && stop ? `Teller couldn't finish: ${stop.reason}` : proving ? "Proving the alert on the merchant's machine; the email isn't sent anywhere…" : "Generated locally by Teller.", p: proved ? "done" : matched && stop ? "bad" : phase(false, !!proving) },
     { icon: BadgeCheck, title: `Verified on Stellar, ${assetSymbol(TESTNET, deal.asset)} released`, body: released ? <>Released to the buyer.{submitted && <> <a className="inline-flex items-center gap-0.5 text-verified underline-offset-4 hover:underline" href={txUrl(NET, submitted.tx)} target="_blank" rel="noreferrer">View tx <ArrowUpRight className="size-3" /></a></>}</> : "The escrow checks the proof, the bank key in the registry and the nullifier.", p: phase(released, !!proved || (!!submitted && !released)) },
   ];
 

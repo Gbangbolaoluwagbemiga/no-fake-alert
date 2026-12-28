@@ -23,6 +23,7 @@ export interface DeskInfo {
 }
 
 export type JobStep =
+  | { step: "name"; at: number; result: "match" | "partial" | "mismatch"; provider: string }
   | { step: "received"; at: number }
   | { step: "dkim"; at: number; ok: boolean; reason?: string }
   | { step: "parsed"; at: number; amountKobo: string; reference: string | null; last4: string }

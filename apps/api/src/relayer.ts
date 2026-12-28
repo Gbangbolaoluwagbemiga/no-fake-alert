@@ -114,6 +114,14 @@ export async function awaitOutcome(get: () => Promise<{ status: string }>, maxMs
   }
 }
 
+/**
+ * Whether to rebuild and send again. A failed transaction changed nothing, so the caller's signed
+ * auth (and its nonce) is still good. The usual cause is two people opening a deal at once: the
+ * second one's simulation names the deal id the first just took. A fresh simulation picks the next
+ * id, and a call that can't succeed is refused there instead of being sent again.
+ */
+export const sendAgain = (outcome: "FAILED" | "EXPIRED", attempt: number) => attempt < (outcome === "FAILED" ? 3 : 2);
+
 /** The timebound the relayer sets, and how long past it a NOT_FOUND means "expired". */
 const TX_TIMEOUT_S = 60;
 const EXPIRY_GRACE_MS = 15_000;
@@ -159,8 +167,8 @@ function channel(server: rpc.Server, net: NfaNetwork, kp: Keypair) {
     // ever answer with a hash that is in a ledger: success, a clear failure, or one fresh retry.
     const outcome = await awaitOutcome(() => server.getTransaction(sent.hash), TX_TIMEOUT_S * 1000 + EXPIRY_GRACE_MS);
     if (outcome === "SUCCESS") return sent.hash;
+    if (sendAgain(outcome, attempt)) return run(func, auth, attempt + 1);
     if (outcome === "FAILED") throw Object.assign(new Error("the transaction failed on-chain"), { code: "ONCHAIN_FAILED" });
-    if (attempt < 2) return run(func, auth, attempt + 1);
     throw Object.assign(new Error("the network didn't include the transaction in time; try again"), { code: "ONCHAIN_FAILED" });
   }
   return {

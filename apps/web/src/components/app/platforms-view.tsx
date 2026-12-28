@@ -164,6 +164,9 @@ function PlatformCard({ p, name, address, tb, merchants, onVerified }: { p: P; n
   const need = order ? BigInt(order.amount_kobo) : undefined;
   const canPay = !!tb.account && need !== undefined && BigInt(tb.account.balanceKobo) >= need;
 
+  // One payment per order: while Teller works on a real alert, sending again would only pay twice.
+  const proving = !!s?.teller.some((j) => !j.tampered && j.outcome === "running");
+
   const act = async (label: string, f: () => Promise<unknown>) => {
     setBusy(label);
     try { await f(); void state.refetch(); } catch (e) { toast.error((e as Error).message); } finally { setBusy(null); }
@@ -218,11 +221,11 @@ function PlatformCard({ p, name, address, tb, merchants, onVerified }: { p: P; n
             <>
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline" disabled={!!busy} onClick={() => act("forge", () => api.demoPay(p, order.id, true))}>{busy === "forge" ? <Loader2 className="animate-spin" /> : <ShieldX className="text-forged" />} Send a forged alert</Button>
-                <Button disabled={!!busy || !canPay} onClick={() => act("pay", async () => {
+                <Button disabled={!!busy || !canPay || proving} onClick={() => act("pay", async () => {
                   if (!tb.token) throw new Error("Get test naira first: a real transfer comes out of your TestBank account.");
                   const r = await api.demoPay(p, order.id, false, tb.token);
                   tb.spent(r.balanceKobo);
-                })}>{busy === "pay" ? <Loader2 className="animate-spin" /> : <ArrowRight />} Send {formatNaira(BigInt(order.amount_kobo))} from TestBank</Button>
+                })}>{busy === "pay" || proving ? <Loader2 className="animate-spin" /> : <ArrowRight />} Send {formatNaira(BigInt(order.amount_kobo))} from TestBank</Button>
               </div>
               {!canPay && <p className="text-xs text-muted-foreground">{tb.account ? "Your TestBank balance is too low for this order. Get more test naira above." : "Get test naira above to pay. The forged alert needs none."}</p>}
             </>
