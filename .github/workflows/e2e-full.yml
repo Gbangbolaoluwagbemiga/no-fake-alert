@@ -17,7 +17,7 @@ jobs:
         group:
           - { name: deals, specs: "deal eurc sell" }
           - { name: disputes and merchants, specs: "dispute merchant fund passkey" }
-          - { name: platforms and pages, specs: "platforms verify testbank agents i18n mobile-width onboarding pwa receipt" }
+          - { name: platforms and pages, specs: "platforms verify testbank agents i18n mobile-width onboarding pwa receipt telegram" }
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -30,3 +30,10 @@ jobs:
       - run: pnpm --filter @nofakealert/web exec playwright test ${{ matrix.group.specs }} --workers=1
         env:
           E2E_BASE_URL: https://no-fake-alert.vercel.app
+      # Test data only (TestBank, throwaway testnet wallets). Without it a one-off failure can't be explained.
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: traces-${{ strategy.job-index }}
+          path: apps/web/test-results
+          retention-days: 7
