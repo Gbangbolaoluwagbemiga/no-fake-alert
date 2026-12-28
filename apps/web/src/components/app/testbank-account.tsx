@@ -51,7 +51,7 @@ export function TestbankAccount({ tb, needKobo, className }: { tb: TestbankAccou
             <li key={`${t.at}-${t.memo}`} className="flex justify-between gap-3">
               <span className="truncate">{t.memo}</span>
               <span className={cn("shrink-0 font-mono", t.kind === "faucet" ? "text-verified" : "text-foreground")}>
-                {t.kind === "faucet" ? "+" : "−"}{formatNaira(BigInt(t.amountKobo))}
+                {t.kind === "faucet" ? "+" : "−"}{formatNaira(BigInt(t.amountKobo.replace("-", "")))}
               </span>
             </li>
           ))}

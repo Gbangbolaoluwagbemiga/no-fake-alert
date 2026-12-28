@@ -409,7 +409,7 @@ function NameCheck({ payer, busy, onOtherAccount }: { payer: string; busy: boole
   const viaDidit = status.data?.provider === "didit" && status.data.verified;
   return (
     <div className="mt-5 rounded-2xl border border-dashed p-4 text-sm">
-      <p className="flex items-center gap-2 font-medium"><UserCheck className="size-4 text-verified" /> Stolen-account check {viaDidit && status.data?.sandbox ? <Badge variant="outline" className="text-[10px]">Didit sandbox: test data, no real ID checked</Badge> : viaDidit ? <Badge variant="outline" className="text-[10px] border-verified/40 text-verified">Verified with ID (Didit)</Badge> : offers.mock ? <Badge variant="outline" className="text-[10px]">MOCK KYC: test only</Badge> : null}</p>
+      <p className="flex items-center gap-2 font-medium"><UserCheck className="size-4 text-verified" /> Stolen-account check {viaDidit && status.data?.sandbox ? <Badge variant="outline" className="text-[10px]">Didit sandbox: test data, no real ID checked</Badge> : viaDidit ? <Badge variant="outline" className="text-[10px] border-verified/40 text-verified">Verified with ID (Didit)</Badge> : status.data?.verified || (offers.mock && !offers.didit) ? <Badge variant="outline" className="text-[10px]">MOCK KYC: test only</Badge> : null}</p>
       {status.data?.verified ? (
         <>
           <p className="mt-1 text-xs text-muted-foreground">Your name is verified. TestBank pays from your own account; Teller checks the sender&apos;s name on the alert against it.</p>
@@ -425,9 +425,10 @@ function NameCheck({ payer, busy, onOtherAccount }: { payer: string; busy: boole
               {saving ? <Loader2 className="animate-spin" /> : <UserCheck className="size-4" />} {offers.diditSandbox ? "Try the Didit ID check (sandbox: test data)" : "Verify with your ID (Didit: document + selfie)"}
             </Button>
           )}
+          {offers.mock && offers.didit && <p className="mt-4 text-xs text-muted-foreground">No ID with you? Try the flow with a typed name. <Badge variant="outline" className="text-[10px]">MOCK KYC: test only</Badge></p>}
           {offers.mock && (
             <div className="mt-2 flex gap-2">
-              <Input aria-label="Your full name" placeholder={offers.didit ? "Or, for testing: a typed name (MOCK)" : "Full name as your bank shows it"} value={name} onChange={(e) => setName(e.target.value)} />
+              <Input aria-label="Your full name" placeholder={offers.didit ? "A typed name (MOCK: no ID checked)" : "Full name as your bank shows it"} value={name} onChange={(e) => setName(e.target.value)} />
               <Button variant="outline" disabled={saving || name.trim().length < 3} onClick={verify}>{saving ? <Loader2 className="animate-spin" /> : null} Verify</Button>
             </div>
           )}
