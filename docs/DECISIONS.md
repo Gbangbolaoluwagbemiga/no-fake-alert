@@ -259,7 +259,7 @@ Every non-obvious choice, with the date, the options considered and why. Newest 
 - **Choice:** the API runs one bot (long polling, one instance). A chat follows Stellar addresses through one-time 10-minute codes; the indexer's on-chain events decide who hears what (locker, payer, assigned arbiter, platform). Teller moves to "shared-bot mode": it signs its own alerts with the scoped `teller_signer` key and the API checks that key against the ad on-chain before delivering to the merchant's private chat.
 - **Why public links need no wallet signature:** a public link only ever carries facts that are already public on-chain (amounts, states, references, links); following an address reveals nothing stellar.expert doesn't. Passkey smart accounts can't sign a plain message without extra on-chain machinery, so asking for one would add friction and no privacy. Anything from a bank email (Teller's held or failed alerts) goes only to a chat the Teller key vouched for.
 - **The `.eml` upload (D-036) stays in own-bot mode only:** through the shared bot the email would pass through NFA's server.
-- **Tests:** API `test/telegram.test.ts` (18), Teller `test/shared-bot.test.ts` (2).
+- **Tests:** API `test/telegram.test.ts` (19), Teller `test/shared-bot.test.ts` (2).
 
 ## D-038 Teller for every merchant: each deploys their own, always on (2026-12-23)
 - **Context:** Teller must be running when an alert lands. On a merchant's laptop that fails overnight; the owner asked for Teller to be available to every user.
@@ -395,3 +395,4 @@ Every non-obvious choice, with the date, the options considered and why. Newest 
 - **Choice:** a window on the page opens the Telegram app directly (`tg://`), with a QR code for a phone and a `/start` message to paste as other ways in. It polls the one-time code and changes to *Telegram connected*, with Disconnect. The bot's first reply lists the wallet's open deals.
 - **What the link proves:** that the chat opened the code made on that page. It does not prove wallet ownership, for the reasons in D-037: the messages carry only facts already public on-chain, and the bot can't move money. The server answers for a code, never for "who follows this address".
 - **Tests:** 4 more API tests; `apps/web/e2e/telegram.spec.ts` (the bot is stubbed, since a real one needs a person to tap Start).
+- **Lost update found on 2026-12-28:** in a live run the bot sent "released" for deal 114 but never "send exactly ₦…" when it opened. The event was indexed; the bot dropped the update after one failed lookup or send, without logging which. Both are now tried up to 4 times, and an update that is still lost is logged.

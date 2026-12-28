@@ -16,6 +16,7 @@ export function startTelegram(o: { token: string; net: NfaNetwork; store: Store;
     net: o.net,
     store: o.store,
     webUrl: o.webUrl,
+    log: o.log,
     async deal(id) {
       const d = await read.deal(BigInt(id));
       return {

@@ -107,6 +107,33 @@ describe("shared Telegram bot: linking", () => {
 });
 
 describe("shared Telegram bot: who hears what", () => {
+  it("a deal the network can't show yet, or a send that fails, is tried again and not lost", async () => {
+    const store = await openStore();
+    const sent: string[] = [], waits: number[] = [], logs: string[] = [];
+    let lookups = 0, sends = 0, blocked = 0;
+    const tg = telegramService({
+      net: TESTNET, store, webUrl: "https://nfa.example", ad: async () => null,
+      deal: async (id) => { if (id === "9") throw new Error("queue full"); lookups++; if (lookups === 1) throw new Error("queue full"); return lookups === 2 ? null : deal; },
+      send: async (chat, text) => {
+        if (chat === "blocked") { blocked++; throw Object.assign(new Error("bot was blocked"), { error_code: 403 }); }
+        if (++sends === 1) throw new Error("network");
+        sent.push(text);
+      },
+      wait: async (ms) => { waits.push(ms); }, log: (m) => { logs.push(m); },
+    });
+    await tg.handleText("b", `/start ${await tg.createLink(buyer)}`);
+    expect(await tg.notify([ev("deal_opened")])).toBe(1);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatch(/send exactly ₦50,013\.00/);
+    expect(waits).toEqual([1000, 2000, 1000]);
+    expect(logs).toEqual([]);
+    // What still can't be delivered is logged; a chat that blocked the bot is asked once.
+    await tg.handleText("blocked", `/start ${await tg.createLink(merchant)}`);
+    await tg.notify([ev("deal_opened")]);
+    expect(blocked).toBe(1);
+    await tg.notify([ev("deal_opened", {}, "escrow", "9")]);
+    expect(logs).toEqual(["telegram update lost: send", "telegram update lost: deal lookup"]);
+  });
   it("each party hears its own line; strangers and unlinked addresses hear nothing", async () => {
     const { tg, sent } = await setup();
     await tg.handleText("m", `/start ${await tg.createLink(merchant)}`);

@@ -4,6 +4,7 @@ import { Keypair, StrKey } from "@stellar/stellar-sdk";
 import { assetSymbol, formatAsset, formatNaira, tellerMessage, type NfaNetwork } from "@nofakealert/sdk";
 import type { IndexedEvent } from "./indexer";
 import type { Store } from "./store";
+import { errMsg } from "./err";
 
 /**
  * The shared Telegram bot: one bot for every user, run by the API (it is up whenever the API
@@ -38,6 +39,9 @@ export interface TelegramDeps {
   ad(id: number): Promise<AdInfo | null>;
   send(chatId: string, text: string): Promise<void>;
   now?: () => number;
+  /** Reports an update that couldn't be delivered. Never carries the message or the chat. */
+  log?: (m: string, d?: Record<string, unknown>) => void;
+  wait?: (ms: number) => Promise<unknown>;
 }
 
 type ChatLink = { chat: string; private: boolean };
@@ -49,6 +53,9 @@ const STATE = ["Funded", "Paid (claimed)", "Disputed", "Released", "Refunded", "
 const lagosTime = (unix: bigint) => new Date(Number(unix) * 1000).toLocaleTimeString("en-NG", { timeZone: "Africa/Lagos", hour: "2-digit", minute: "2-digit" });
 export const isAddress = (a: string) => StrKey.isValidEd25519PublicKey(a) || StrKey.isValidContract(a);
 const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
+
+/** Telegram answered and said no (bot blocked, chat gone): asking again won't change that. */
+const refused = (e: unknown) => { const c = (e as { error_code?: number } | null)?.error_code; return c === 400 || c === 403; };
 
 export { tellerMessage };
 
@@ -68,6 +75,21 @@ export const PHOTO_REPLY =
 
 export function telegramService(d: TelegramDeps) {
   const now = d.now ?? Date.now;
+  const wait = d.wait ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
+
+  /**
+   * A new deal can be missing for a few seconds on some of the public RPC's servers, and Telegram
+   * can drop a request. Giving up at once would lose the update for good, so try again first.
+   */
+  async function persist<T>(what: string, dealId: string | null, fn: () => Promise<T | null>, final: (e: unknown) => boolean = () => false): Promise<T | null> {
+    let last: unknown = "not found";
+    for (let i = 0; i < 4; i++) {
+      if (i) await wait(i * 1_000);
+      try { const r = await fn(); if (r !== null) return r; } catch (e) { last = e; if (final(e)) break; }
+    }
+    d.log?.(`telegram update lost: ${what}`, { deal: dealId, error: errMsg(last) });
+    return null;
+  }
   const kv = {
     chats: async (addr: string) => JSON.parse((await d.store.getKv(`tg.chats.${addr}`)) ?? "[]") as ChatLink[],
     addrs: async (chat: string) => JSON.parse((await d.store.getKv(`tg.addrs.${chat}`)) ?? "[]") as string[],
@@ -133,7 +155,7 @@ export function telegramService(d: TelegramDeps) {
       return [{ address: String(v.arbiter ?? ""), text: `🧑‍⚖️ You're the arbiter for deal #${e.dealId}.${rule}\n${d.webUrl}/arbiter` }];
     }
     if (e.contract !== "escrow") return [];
-    if (!cache.has(e.dealId)) cache.set(e.dealId, await d.deal(e.dealId).catch(() => null));
+    if (!cache.has(e.dealId)) cache.set(e.dealId, await persist("deal lookup", e.dealId, () => d.deal(e.dealId!)));
     const deal = cache.get(e.dealId);
     if (!deal) return [];
     const id = `Deal #${deal.id}`;
@@ -261,7 +283,7 @@ export function telegramService(d: TelegramDeps) {
           for (const c of await kv.chats(m.address)) {
             if (seen.has(c.chat)) continue; // one chat on both sides of a deal hears it once
             seen.add(c.chat);
-            await d.send(c.chat, m.text).then(() => sent++, () => undefined);
+            if (await persist("send", e.dealId, async () => { await d.send(c.chat, m.text); return true; }, refused)) sent++;
           }
         }
       }
