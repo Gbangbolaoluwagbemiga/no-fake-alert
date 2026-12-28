@@ -34,6 +34,9 @@ test("platforms: order → forged alert refused → proven payment → signed we
 
   await card.getByRole("button", { name: "Send a forged alert" }).click();
   await expect(card.getByText(/Forged alert rejected by Teller/)).toBeVisible({ timeout: 60_000 });
+  const forged = card.getByTestId("forged-email");
+  await forged.getByRole("button", { name: "See the email" }).click();
+  await expect(forged.getByText("The signature is broken.")).toBeVisible();
 
   // No test naira, no genuine payment: the forged alert above needed none.
   const pay = card.getByRole("button", { name: /^Send ₦18,\d{3}\.00 from TestBank$/ });
@@ -41,6 +44,12 @@ test("platforms: order → forged alert refused → proven payment → signed we
   const before = await topUp(page);
   await pay.click();
   await expect(page.getByTestId("testbank-balance").first()).toHaveText(formatNaira(BigInt(before - naira(amountText)) * 100n), { timeout: 30_000 });
+  // The buyer uploads nothing: what the payment is judged on is the bank's email to the merchant.
+  const mail = card.getByTestId("bank-email");
+  await mail.getByRole("button", { name: "See the email" }).click();
+  await expect(mail.getByText(`TestBank Credit: NGN ${amountText!.slice(1)}`)).toBeVisible();
+  await expect(mail.getByText("To desk@merchant.testbank.nfa")).toBeVisible();
+  await expect(mail.getByText("TestBank's signature is valid.")).toBeVisible();
   await expect(card.getByText("Payment proven")).toBeVisible({ timeout: 180_000 });
   await expect(card.getByText(/On-chain: order Verified/)).toBeVisible();
   await expect(card.getByText(/received a signed/)).toBeVisible({ timeout: 90_000 });

@@ -71,6 +71,8 @@ export interface DemoOrderState {
   webhooks: Array<{ received: number; type: string; signatureValid: boolean }>;
   released: number | null;
   reuse: { otherPlatform: "a" | "b"; otherOrderId: string; refused: boolean; reason: string; cancelTx: string | null } | null;
+  /** TestBank's emails to the merchant for this order (fictional). Absent on an older API. */
+  emails?: Array<{ jobId: string; tampered: boolean; eml: string }>;
   deliveries: Array<{ eventId: string; type: string; status: number | null; attempts: number; at: string }>;
 }
 

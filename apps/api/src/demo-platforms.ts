@@ -7,7 +7,7 @@ import { basicNodeSigner } from "@stellar/stellar-sdk/contract";
 import type { CompiledCircuit, InputMap } from "@noir-lang/noir_js";
 import { TESTBANK_CREDIT } from "@nofakealert/bank-templates";
 import { buildCreditInputs, modulusFromKey } from "@nofakealert/prover";
-import { clients, reader, resultOrThrow, formatNaira, humanError, orderIdFor, orders, openOrder, submitOrderProof, cancelOrder, verifyWebhook, webhookRegistration, type NfaNetwork, type OrderView, type WebhookEvent } from "@nofakealert/sdk";
+import { clients, reader, resultOrThrow, formatNaira, humanError, orderIdFor, orders, openOrder, submitOrderProof, cancelOrder, verifyWebhook, webhookRegistration, type NfaNetwork, type OrderRequest, type OrderView, type WebhookEvent } from "@nofakealert/sdk";
 import { nativeProver } from "@nofakealert/teller";
 import { loadOrCreateKey, signCreditAlert, tamperAmount } from "@nofakealert/testbank";
 import { CLOUD_DESK, type CloudTeller } from "./cloud-teller";
@@ -16,6 +16,7 @@ import type { AppEnv } from "./env";
 import { OWN_ORDER_SECS, ownBankCircuits, ownOrderBody, ownProofBody, type OwnBank } from "./own-orders";
 import { jsonSafe, type PlatformService } from "./platforms";
 import { limiter } from "./ratelimit";
+import { retrying, serial } from "./serial";
 import type { StellarOps } from "./stellar";
 import { TestbankError, type TestbankAccounts } from "./testbank-accounts";
 
@@ -49,6 +50,11 @@ interface DemoOrder {
   createdAt: number;
   /** The signed alert, kept only for the "reuse" demo; TestBank alerts are fictional test data. */
   eml?: string;
+  /**
+   * Every email the merchant's inbox received for this order, with the Teller job reading it. The
+   * page shows them so a visitor can see what a payment is judged on. Fictional TestBank mail only.
+   */
+  emails: Array<{ jobId: string; tampered: boolean; eml: string }>;
   /** Teller jobs for this order's alerts, forged ones included. */
   jobIds: string[];
   /** Job ids of forged alerts, for the cloud Teller (which doesn't echo the hint back). */
@@ -98,11 +104,23 @@ export async function startDemoPlatforms(o: { env: AppEnv; net: NfaNetwork; ops:
     return { bankId: r.bankId, recipientEmailHash: r.emailHash, recipientLast4: r.last4, amountKobo, addOffset, expiresIn: 1800 };
   };
 
+  /** One transaction at a time per platform key: visitors who act at the same moment would collide on it. */
+  const send = <T,>(p: DemoPlatformId, fn: () => Promise<T>) => serial(keys[p].publicKey(), () => retrying(fn));
+  async function openOnChain(p: DemoPlatformId, orderId: string, t: Omit<OrderRequest, "orderId">): Promise<OrderView> {
+    let tried = false;
+    return send(p, async () => {
+      // A send that timed out may still have landed; opening the same id again would be refused.
+      const landed = tried ? await read.get(keys[p].publicKey(), orderId).catch(() => null) : null;
+      tried = true;
+      return landed ?? (await openOrder({ net, signer: signerOf(p) }, { orderId, ...t })).order;
+    });
+  }
+
   /** Opens a new order on platform `p` for merchant `m`. */
   async function open(p: DemoPlatformId, amountKobo: bigint, addOffset = true, m: DemoMerchantId = "desk"): Promise<OrderView> {
     const orderId = await orderIdFor(`${p}-${Date.now()}-${randomBytes(4).toString("hex")}`);
-    const { order } = await openOrder({ net, signer: signerOf(p) }, { orderId, ...terms(m, amountKobo, addOffset) });
-    book.set(orderId, { platform: p, merchant: m, orderId, createdAt: Date.now(), jobIds: [], webhooks: [] });
+    const order = await openOnChain(p, orderId, terms(m, amountKobo, addOffset));
+    book.set(orderId, { platform: p, merchant: m, orderId, createdAt: Date.now(), emails: [], jobIds: [], webhooks: [] });
     return order;
   }
 
@@ -131,7 +149,7 @@ export async function startDemoPlatforms(o: { env: AppEnv; net: NfaNetwork; ops:
       refused = true;
       reason = humanError(e, "attest", net);
     }
-    const cancelTx = await cancelOrder({ net, signer: signerOf(p2) }, o2.id).catch(() => null);
+    const cancelTx = await send(p2, () => cancelOrder({ net, signer: signerOf(p2) }, o2.id)).catch(() => null);
     d.reuse = { otherPlatform: p2, otherOrderId: o2.id, refused, reason, cancelTx };
     log("demo reuse attempt", { refused, platform: p2 });
     return d.reuse;
@@ -184,8 +202,8 @@ export async function startDemoPlatforms(o: { env: AppEnv; net: NfaNetwork; ops:
       if (!b.success) return c.json({ error: "Choose a supported bank, a whole amount between ₦100 and ₦10,000, your alert address and your account's last 4 digits." }, 400);
       try {
         const orderId = await orderIdFor(`${p}-own-${Date.now()}-${randomBytes(4).toString("hex")}`);
-        const { order } = await openOrder({ net, signer: signerOf(p) }, { orderId, bankId: b.data.bank, recipientEmailHash: b.data.emailHash, recipientLast4: b.data.last4, amountKobo: BigInt(b.data.naira) * 100n, addOffset: true, expiresIn: OWN_ORDER_SECS });
-        book.set(orderId, { platform: p, merchant: "own", orderId, createdAt: Date.now(), jobIds: [], webhooks: [] });
+        const order = await openOnChain(p, orderId, { bankId: b.data.bank, recipientEmailHash: b.data.emailHash, recipientLast4: b.data.last4, amountKobo: BigInt(b.data.naira) * 100n, addOffset: true, expiresIn: OWN_ORDER_SECS });
+        book.set(orderId, { platform: p, merchant: "own", orderId, createdAt: Date.now(), emails: [], jobIds: [], webhooks: [] });
         return c.json({ order: json(order) });
       } catch (e) {
         return c.json({ error: humanError(e, "attest", net) }, 400);
@@ -211,7 +229,7 @@ export async function startDemoPlatforms(o: { env: AppEnv; net: NfaNetwork; ops:
       const circuitId = circuits[String(order.bank_id) as OwnBank];
       if (!circuitId) return c.json({ error: "This order's bank isn't supported yet." }, 400);
       try {
-        const r = await submitOrderProof({ net, signer: signerOf(p) }, { platform, orderId: id, circuitId, proof: Buffer.from(b.data.proof, "base64"), publicInputs: Buffer.from(b.data.publicInputs, "base64") });
+        const r = await send(p, () => submitOrderProof({ net, signer: signerOf(p) }, { platform, orderId: id, circuitId, proof: Buffer.from(b.data.proof, "base64"), publicInputs: Buffer.from(b.data.publicInputs, "base64") }));
         log("own-bank order verified", { platform: p, bank: String(order.bank_id), tx: r.tx });
         return c.json({ tx: r.tx });
       } catch (e) {
@@ -233,8 +251,9 @@ export async function startDemoPlatforms(o: { env: AppEnv; net: NfaNetwork; ops:
       if (order.status !== 0) return c.json({ error: "This order isn't open." }, 409);
       const tamper = b.data.tamper;
       const to = d.merchant === "cloud" ? CLOUD_DESK : DESK;
-      const send = async () => {
-        let eml = signCreditAlert({ to: to.alertAddress, amountKobo: order.amount_kobo, last4: String(to.last4), senderName: "TESTBANK CUSTOMER", narration: order.referenceText ?? "" }, bankKey);
+      let eml = "";
+      const deliver = async () => {
+        eml = signCreditAlert({ to: to.alertAddress, amountKobo: order.amount_kobo, last4: String(to.last4), senderName: "TESTBANK CUSTOMER", narration: order.referenceText ?? "" }, bankKey);
         if (tamper) eml = tamperAmount(eml);
         else d.eml = eml;
         // The cloud desk's Teller is another service: the alert reaches its HTTP inbox, as mail would.
@@ -246,11 +265,11 @@ export async function startDemoPlatforms(o: { env: AppEnv; net: NfaNetwork; ops:
       let jobId: string;
       let balanceKobo: string | undefined;
       try {
-        if (tamper) jobId = await send();
+        if (tamper) jobId = await deliver();
         else {
           if (!o.tb) return c.json({ error: "TestBank accounts aren't available on this server." }, 503);
           if (!b.data.token) return c.json({ error: "Open a TestBank account and get test naira first." }, 402);
-          const r = await o.tb.transfer(b.data.token, order.amount_kobo, `${DEMO_PLATFORMS[p].name} order ${d.orderId.slice(0, 10)} · ${order.referenceText ?? ""} · to ${to.name}`, send);
+          const r = await o.tb.transfer(b.data.token, order.amount_kobo, `${DEMO_PLATFORMS[p].name} order ${d.orderId.slice(0, 10)} · ${order.referenceText ?? ""} · to ${to.name}`, deliver);
           jobId = r.result; balanceKobo = r.account.balanceKobo;
         }
       } catch (e) {
@@ -258,6 +277,7 @@ export async function startDemoPlatforms(o: { env: AppEnv; net: NfaNetwork; ops:
         return c.json({ error: `The merchant's Teller didn't take the alert: ${(e as Error).message.slice(0, 160)}` }, 502);
       }
       d.jobIds.push(jobId);
+      d.emails.push({ jobId, tampered: tamper, eml });
       if (tamper) d.tampered = [...(d.tampered ?? []), jobId];
       return c.json({ jobId, tampered: tamper, ...(balanceKobo ? { balanceKobo } : {}) });
     });
@@ -269,7 +289,7 @@ export async function startDemoPlatforms(o: { env: AppEnv; net: NfaNetwork; ops:
       if (p && !d && /^[0-9a-f]{64}$/.test(c.req.param("id"))) {
         // Opened before a restart: the chain still has the order, only the demo's extras are gone.
         const order = await read.get(keys[p].publicKey(), c.req.param("id")).catch(() => null);
-        if (order) return c.json({ order: json(order), verification: null, teller: [], webhooks: [], released: null, reuse: null, deliveries: [] });
+        if (order) return c.json({ order: json(order), verification: null, teller: [], webhooks: [], released: null, reuse: null, emails: [], deliveries: [] });
       }
       if (!p || !d || d.platform !== p) return c.json({ error: "unknown demo order" }, 404);
       const order = await read.get(keys[p].publicKey(), d.orderId);
@@ -285,6 +305,7 @@ export async function startDemoPlatforms(o: { env: AppEnv; net: NfaNetwork; ops:
         webhooks: d.webhooks,
         released: d.released ?? null,
         reuse: d.reuse ?? null,
+        emails: d.emails,
         deliveries: o.platforms.deliveries(keys[p].publicKey()).filter((x) => x.orderId === d.orderId),
       });
     });

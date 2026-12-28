@@ -9,6 +9,7 @@ import { contractUrl, formatNaira, shortAddress, txUrl } from "@nofakealert/sdk"
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { BankEmail } from "@/components/app/bank-email";
 import { OwnBankOrder } from "@/components/app/own-bank-order";
 import { TestbankAccount } from "@/components/app/testbank-account";
 import { useTestbankAccount, type TestbankAccountHandle } from "@/hooks/use-testbank-account";
@@ -83,7 +84,7 @@ export function PlatformsView() {
             </p>
             <div className="mt-6 rounded-3xl border bg-card/70 p-5">
               <p className="text-sm font-semibold">You are the buyer</p>
-              <p className="mt-1 text-sm text-muted-foreground">A genuine payment is a transfer from your TestBank account, so it needs test naira and comes out of your balance. A forged alert moves no money: that&apos;s the scam.</p>
+              <p className="mt-1 text-sm text-muted-foreground">A genuine payment is a transfer from your TestBank account, so it needs test naira and comes out of your balance. A forged alert moves no money: that&apos;s the scam. You never upload a receipt: a buyer can fake one, so TestBank emails the merchant itself, and you can open that email below.</p>
               <TestbankAccount tb={tb} className="mt-4" />
             </div>
             <div className="mt-6 grid gap-6 lg:grid-cols-2">
@@ -226,7 +227,7 @@ function PlatformCard({ p, name, address, tb, merchants, onVerified }: { p: P; n
               {!canPay && <p className="text-xs text-muted-foreground">{tb.account ? "Your TestBank balance is too low for this order. Get more test naira above." : "Get test naira above to pay. The forged alert needs none."}</p>}
             </>
           )}
-          {s && <Timeline s={s} name={name} />}
+          {s && <Timeline s={s} name={name} merchant={seller?.name ?? "the merchant"} />}
           {s?.order.status !== 0 && <Button variant="ghost" size="sm" onClick={() => setOrder(null)}>Open another order</Button>}
         </div>
       )}
@@ -242,9 +243,15 @@ function StatusBadge({ status }: { status: AttestOrder["statusName"] }) {
   );
 }
 
-function Timeline({ s, name }: { s: DemoOrderState; name: string }) {
-  const rows: Array<{ ok: boolean | null; text: React.ReactNode }> = [];
+function Timeline({ s, name, merchant }: { s: DemoOrderState; name: string; merchant: string }) {
+  const rows: Array<{ key?: string; ok: boolean | null; text: React.ReactNode }> = [];
+  const emails = s.emails ?? [];
+  const email = (m: (typeof emails)[number]) => rows.push({ key: `email-${m.jobId}`, ok: !m.tampered, text: <BankEmail eml={m.eml} tampered={m.tampered} amountKobo={BigInt(s.order.amount_kobo)} merchant={merchant} /> });
+  // The cloud Teller lists its job a moment after the email is sent: show the email straight away.
+  for (const m of emails) if (!s.teller.some((j) => j.id === m.jobId)) email(m);
   for (const j of s.teller) {
+    const mail = emails.find((m) => m.jobId === j.id);
+    if (mail) email(mail);
     const last = j.steps.at(-1);
     const reason = last && "reason" in last ? last.reason : "";
     if (j.tampered || j.outcome === "rejected") rows.push({ ok: false, text: <>Forged alert rejected by Teller before any proof: {reason || "DKIM signature doesn't verify"}. Nothing reached the chain.</> });
@@ -263,9 +270,9 @@ function Timeline({ s, name }: { s: DemoOrderState; name: string }) {
     <ul className="space-y-2 text-sm">
       <AnimatePresence initial={false}>
         {rows.map((r, i) => (
-          <motion.li key={i} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} className="flex gap-2">
+          <motion.li key={r.key ?? i} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} className="flex gap-2">
             {r.ok === null ? <Loader2 className="mt-0.5 size-4 shrink-0 animate-spin text-muted-foreground" /> : r.ok ? <BadgeCheck className="mt-0.5 size-4 shrink-0 text-verified" /> : <Ban className="mt-0.5 size-4 shrink-0 text-forged" />}
-            <span>{r.text}</span>
+            <div className="min-w-0 flex-1">{r.text}</div>
           </motion.li>
         ))}
       </AnimatePresence>

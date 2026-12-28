@@ -370,3 +370,12 @@ Every non-obvious choice, with the date, the options considered and why. Newest 
 - **Receipts** say that they can't show whose account was paid, because the proof hides it.
 - **Limits:** one real alert checked. Names over 46 characters are refused (the mailer would wrap the line). Teller and ads don't support Zenith yet, because their setup commits to an inbox.
 - **Tests:** circuit 5, prover 11 (other holder, digits or salt; a narration imitating the account block; edited name or amount; staff mailbox; debit; added text; `l=`; duplicate headers; other signers), browser 2.
+
+## D-050 The platform demo shows the bank's email to the merchant (2026-12-28)
+
+- **Problem:** on /platforms the buyer presses Send and the order turns paid. Nothing showed what the payment was judged on, so the owner, watching the demo, reasonably asked whether there was a loophole.
+- **Checked on the live API:** paying without a TestBank account, with a made-up account, or with an empty one is refused, and so is a junk proof. The order stayed open each time. The gap was in what the page showed, not in the check.
+- **Choice:** the order card now shows each email TestBank sent the merchant, forged ones included: subject, sender, recipient, source and download, with the signature checked in the visitor's browser. The page says why the buyer uploads nothing: a buyer can fake a receipt.
+- **Privacy:** only TestBank emails to the two fictional merchants are returned. Orders to a visitor's own bank account never send an email to the API, so there is none to show.
+- **Still true:** TestBank gives out free test naira and signs whatever the demo asks (T47). The demo proves the check, not that real money moved; the real transfers are in EVIDENCE.md.
+- **Also fixed:** two visitors opening an order on the same fictional platform at the same moment collided on its Stellar key, and one got an error. The demo platforms' transactions now go through the API's per-account queue (`serial.ts`). Three orders opened at once: one of three succeeded before (two failed), three of three after.
