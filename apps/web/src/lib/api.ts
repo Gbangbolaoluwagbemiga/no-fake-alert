@@ -4,6 +4,9 @@ import { useQuery } from "@tanstack/react-query";
 import { API_URL } from "./config";
 import { withTimeout } from "./timeout";
 
+/** Ways to open the shared bot with a one-time code: the app (`appUrl`), the website (`url`) or a pasted message (`code`). */
+export interface TelegramLink { url: string; appUrl: string; code: string; bot: string; expiresInSecs: number }
+
 export interface DeskInfo {
   name: string;
   bank: string;
@@ -122,8 +125,11 @@ export interface SellJob {
 }
 
 export const api = {
-  /** A one-time t.me link that makes the opening chat follow this address (shared bot, apps/api/src/telegram.ts). */
-  telegramLink: (address: string) => call<{ url: string; expiresInSecs: number }>("/telegram/link", { method: "POST", body: JSON.stringify({ address }) }),
+  /** A one-time link that makes the opening chat follow this address (shared bot, apps/api/src/telegram.ts). */
+  telegramLink: (address: string) => call<TelegramLink>("/telegram/link", { method: "POST", body: JSON.stringify({ address }) }),
+  /** What became of a code this browser made. */
+  telegramState: (code: string) => call<{ state: "pending" | "linked" | "expired" }>(`/telegram/link/${code}`),
+  telegramUnlink: (code: string) => call<{ state: string }>(`/telegram/link/${code}/unlink`, { method: "POST" }),
   fund: () => call<FundInfo>("/fund"),
   fundDonate: (pledgeId: string, token: string) =>
     call<{ tx: string; matched: string; proveMs: number; balanceKobo?: string }>("/fund/donate", { signal: SLOW(), method: "POST", body: JSON.stringify({ pledgeId, token }) }),

@@ -259,7 +259,7 @@ Every non-obvious choice, with the date, the options considered and why. Newest 
 - **Choice:** the API runs one bot (long polling, one instance). A chat follows Stellar addresses through one-time 10-minute codes; the indexer's on-chain events decide who hears what (locker, payer, assigned arbiter, platform). Teller moves to "shared-bot mode": it signs its own alerts with the scoped `teller_signer` key and the API checks that key against the ad on-chain before delivering to the merchant's private chat.
 - **Why public links need no wallet signature:** a public link only ever carries facts that are already public on-chain (amounts, states, references, links); following an address reveals nothing stellar.expert doesn't. Passkey smart accounts can't sign a plain message without extra on-chain machinery, so asking for one would add friction and no privacy. Anything from a bank email (Teller's held or failed alerts) goes only to a chat the Teller key vouched for.
 - **The `.eml` upload (D-036) stays in own-bot mode only:** through the shared bot the email would pass through NFA's server.
-- **Tests:** API `test/telegram.test.ts` (14), Teller `test/shared-bot.test.ts` (2).
+- **Tests:** API `test/telegram.test.ts` (18), Teller `test/shared-bot.test.ts` (2).
 
 ## D-038 Teller for every merchant: each deploys their own, always on (2026-12-23)
 - **Context:** Teller must be running when an alert lands. On a merchant's laptop that fails overnight; the owner asked for Teller to be available to every user.
@@ -388,3 +388,10 @@ Every non-obvious choice, with the date, the options considered and why. Newest 
 - **Buy flow:** a buyer's `take_ad` in the same ledger as another one fails safely on-chain. The test ignored that result; it now tries again, as a buyer would. The contract is unchanged.
 - **Match fund:** its budget had run out (see PROGRESS.md, 2026-12-28).
 - **The same busy RPC also stopped a pledge in the browser** (the one failure left in the 2026-12-28 rerun, 39 of 40). The server's answer wasn't in the logs; the pledge never reached the relayer, while the API's own calls were being refused in the same minutes. Reads, simulations and the relayer's preparation now retry through one SDK helper (`packages/sdk/src/busy.ts`). Sending a transaction and passkey prompts are never repeated by it. Checked in a browser with three faked refusals: the donation completed.
+
+## D-052 The site opens the Telegram app and shows the link (2026-12-28)
+
+- **Problem:** *Get Telegram updates* opened `t.me` in a new tab. Some networks block that site, so the tab stayed blank, and nothing on the site said whether a chat was linked.
+- **Choice:** a window on the page opens the Telegram app directly (`tg://`), with a QR code for a phone and a `/start` message to paste as other ways in. It polls the one-time code and changes to *Telegram connected*, with Disconnect. The bot's first reply lists the wallet's open deals.
+- **What the link proves:** that the chat opened the code made on that page. It does not prove wallet ownership, for the reasons in D-037: the messages carry only facts already public on-chain, and the bot can't move money. The server answers for a code, never for "who follows this address".
+- **Tests:** 4 more API tests; `apps/web/e2e/telegram.spec.ts` (the bot is stubbed, since a real one needs a person to tap Start).

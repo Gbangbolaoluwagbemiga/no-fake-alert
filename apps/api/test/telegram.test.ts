@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Keypair } from "@stellar/stellar-sdk";
 import { TESTNET } from "@nofakealert/sdk";
 import { openStore } from "../src/store";
-import { HELP, LINK_TTL_MS, tellerMessage, telegramService, type DealInfo } from "../src/telegram";
+import { HELP, LINK_TTL_MS, tellerMessage, telegramRoutes, telegramService, type DealInfo } from "../src/telegram";
 import type { IndexedEvent } from "../src/indexer";
 
 const merchant = Keypair.random().publicKey();
@@ -36,6 +36,50 @@ describe("shared Telegram bot: linking", () => {
     expect(await tg.handleText("100", `/start ${code}`)).toMatch(/Linked to/);
     expect(await tg.handleText("200", `/start ${code}`)).toMatch(/expired or was already used/);
     expect(await tg.linkedChats(buyer)).toBe(1);
+  });
+  it("the page that made a code sees it go from pending to linked, and to expired after an unlink from either side", async () => {
+    const { tg, tick } = await setup();
+    const code = await tg.createLink(buyer), other = await tg.createLink(buyer);
+    expect(await tg.linkState(code)).toBe("pending");
+    await tg.handleText("100", `/start ${code}`);
+    expect(await tg.linkState(code)).toBe("linked");
+    expect(await tg.linkState(other)).toBe("pending"); // someone else's code says nothing about this chat
+    tick(LINK_TTL_MS + 1);
+    expect(await tg.linkState(code)).toBe("linked"); // the code expires, the link doesn't
+    expect(await tg.linkState(other)).toBe("expired");
+    await tg.unlinkCode(code);
+    expect(await tg.linkState(code)).toBe("expired");
+    expect(await tg.linkedChats(buyer)).toBe(0);
+    const again = await tg.createLink(buyer);
+    await tg.handleText("100", `/start ${again}`);
+    await tg.handleText("100", "/unlink");
+    expect(await tg.linkState(again)).toBe("expired");
+  });
+  it("disconnecting one address leaves the chat's other addresses linked, and cancels an unused code", async () => {
+    const { tg } = await setup();
+    const a = await tg.createLink(buyer), b = await tg.createLink(merchant), unused = await tg.createLink(buyer);
+    await tg.handleText("100", `/start ${a}`); await tg.handleText("100", `/start ${b}`);
+    await tg.unlinkCode(a);
+    expect([await tg.linkedChats(buyer), await tg.linkedChats(merchant)]).toEqual([0, 1]);
+    await tg.unlinkCode(unused);
+    expect(await tg.handleText("100", `/start ${unused}`)).toMatch(/expired or was already used/);
+  });
+  it("lists the address's open deals as soon as the chat is linked", async () => {
+    const { tg, store } = await setup();
+    await store.save([ev("deal_opened", { locker: merchant, payer: buyer })], "c1");
+    expect(await tg.handleText("100", `/start ${await tg.createLink(buyer)}`)).toMatch(/Open now:\n#7 Funded · ₦50,013\.00/);
+    expect(await tg.handleText("200", `/start ${await tg.createLink(stranger)}`)).not.toMatch(/Open now/);
+  });
+  it("the link route gives an app link that needs no website, and a guessed code learns nothing", async () => {
+    const { tg } = await setup();
+    const r = telegramRoutes(tg, () => "nfaBot", () => ({ ok: true, retryAfter: 0 }), () => "ip");
+    const l = (await (await r.request("/link", { method: "POST", body: JSON.stringify({ address: buyer }) })).json()) as { code: string; appUrl: string; url: string };
+    expect(l.appUrl).toBe(`tg://resolve?domain=nfaBot&start=${l.code}`);
+    expect(await (await r.request(`/link/${l.code}`)).json()).toEqual({ state: "pending" });
+    await tg.handleText("100", `/start ${l.code}`);
+    expect(await (await r.request(`/link/${l.code}`)).json()).toEqual({ state: "linked" });
+    expect(await (await r.request(`/link/${"A".repeat(24)}`)).json()).toEqual({ state: "expired" });
+    expect(await (await r.request("/link/x")).json()).toEqual({ state: "expired" });
   });
   it("an expired code links nothing", async () => {
     const { tg, tick } = await setup();

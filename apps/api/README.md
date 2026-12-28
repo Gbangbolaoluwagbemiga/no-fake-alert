@@ -30,6 +30,7 @@ Env is validated with zod at startup (`src/env.ts`; see `.env.example`).
 | `POST /relayer` | Fee sponsorship for passkey accounts (T22): function allowlist, fee cap, per-IP, account and deal limits |
 | `POST /evidence`, `GET /evidence/:dealId`, `GET /arbiter`, `POST /arbiter/rule` | Dispute evidence (hash on-chain) and the demo arbiter |
 | `POST /telegram/link` | Shared Telegram bot: a one-time (10 min) `t.me/<bot>?start=<code>` link that makes the opening chat follow an address's deals. Public on-chain facts only; 30 per IP per hour (`src/telegram.ts`) |
+| `GET /telegram/link/:code`, `POST /telegram/link/:code/unlink` | Whether that code is `pending`, `linked` or `expired`, and undoing the link. Only the page that made the code knows it |
 | `POST /telegram/teller/link`, `POST /telegram/teller/notify` | A merchant's Teller asks for a private-chat link, or sends its own alert to that chat. Signed with the ad's `teller_signer` key (checked on-chain), within 5 minutes, never replayable |
 | `GET /telegram`, `GET /telegram/status/:address` | Whether the bot is on (and its username); how many chats follow an address |
 | `GET /kyc/:address`, `POST /kyc/mock` | **MOCK KYC: test only** (`KYC_PROVIDER=mock`). Returns only a verified flag and which providers are offered |

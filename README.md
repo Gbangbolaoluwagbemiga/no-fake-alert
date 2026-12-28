@@ -107,7 +107,7 @@ The pinned verifier (Nethermind's `rs-soroban-ultrahonk` at `1b40928`) checks th
 | MCP server (platform orders, alert receipts, reference marketplace); `skill.md` and `llms.txt` for agents | Built and tested; the files are live | MCP 20 tests (3 live on testnet), e2e `agents.spec` |
 | Bank template kit (`nfa template test`) | Built and tested; runs locally | 11 tests, [ADD_A_BANK](docs/ADD_A_BANK.md) |
 | EURC ads (Circle testnet EURC), alongside USDC | **Live on testnet** since 2026-12-26: the desk's EURC ad released 1 EURC on a proven alert ([`93c98e99…8b11`](https://stellar.expert/explorer/testnet/tx/93c98e995830a7d2b1d8ca653871bd877557de1ceae3386d72fddfe055998b11)). The desk holds about 16 EURC, topped up by hand from Circle's faucet | contract test `a_second_asset_trades_on_its_own_ledger`, e2e `eurc.spec` |
-| Telegram: one shared bot, [@noFakeAlertBot](https://t.me/noFakeAlertBot), for every user | **Live** on the hosted API. Any wallet links from the wallet menu → *Get Telegram updates* (one-time code, D-037) and gets its deal, dispute and receipt events; a Teller links its private alerts with a signature from its scoped key | API tests (telegram, 14), Teller tests (shared bot) |
+| Telegram: one shared bot, [@noFakeAlertBot](https://t.me/noFakeAlertBot), for every user | **Live** on the hosted API. Any wallet links from the wallet menu → *Get Telegram updates* (opens the Telegram app; one-time code, D-037, D-052) and gets its deal, dispute and receipt events; a Teller links its private alerts with a signature from its scoped key | API tests (telegram, 18), 1 browser test, Teller tests (shared bot) |
 | KYC-backed name match | **Mock provider (labelled MOCK)** in the demo. Didit adapter (ID document + liveness; signed webhooks, decision re-read from Didit) connected with a live Didit key on 2026-12-26: a buyer reaches Didit's real ID check from the deal page, and its webhook signature is checked. **No ID check has been completed through it yet.** With a Didit sandbox key the site labels it as test data | API tests (KYC 2, Didit 11) |
 
 **Built and tested, not run live (each needs an owner item).**
@@ -207,7 +207,7 @@ pnpm -r test                                    # 334 TypeScript tests (+4 IMAP 
 cd contracts && cargo test --workspace          # 120 contract tests, incl. real-proof tests and property tests
 cd circuits && nargo test --workspace           # 63 circuit tests
 E2E_BASE_URL=https://no-fake-alert.vercel.app pnpm --filter @nofakealert/web exec playwright test
-                                                # 40 browser tests: 35 on real testnet (passkeys included), 1 with a stubbed API, 4 page-only
+                                                # 41 browser tests: 35 on real testnet (passkeys included), 2 with a stubbed API, 4 page-only
 ```
 
 Toolchain (pinned, see [docs/VERSIONS.md](docs/VERSIONS.md)):
@@ -220,7 +220,7 @@ Toolchain (pinned, see [docs/VERSIONS.md](docs/VERSIONS.md)):
 | Check whether your bank can be supported | `pnpm --filter @nofakealert/template-kit nfa template test alert.eml --dns`. Runs locally; see [docs/ADD_A_BANK.md](docs/ADD_A_BANK.md) |
 | Your own Teller | [apps/teller](apps/teller) (folder or IMAP inbox, Telegram optional). It needs only the scoped teller key |
 | Teller always on, in your own cloud | Merchant dashboard → *Auto-release with Teller* → **Cloud (always on)**: generate the scoped key in the browser, put it on your ad, copy the variables, **Deploy to Render** (one click, [render.yaml](render.yaml)) or Railway. Your alerts never reach NFA's servers ([docs/TELLER_CLOUD.md](docs/TELLER_CLOUD.md)) |
-| Telegram updates (judges too) | Connect a wallet on the site, open the wallet menu → *Get Telegram updates*, tap **Start** in Telegram. Deals you take on the TestBank desk then message you as they move |
+| Telegram updates (judges too) | Connect a wallet on the site, open the wallet menu → *Get Telegram updates* → *Connect Telegram*. The Telegram app opens (or scan the QR code with your phone); tap **Start**, and the site shows *Telegram connected*. The bot replies with your open deals. Deals you take on the TestBank desk then message you as they move |
 | Deploy the contracts | `scripts/deploy-testnet.sh` (uses the `nfa-deployer` identity by alias) |
 
 ## Contracts and evidence (Stellar testnet)
@@ -319,7 +319,7 @@ Anyone can check their own bank locally with `nfa template test` ([docs/ADD_A_BA
 - the CBN indicative rate;
 - merchant onboarding: ads unlock only after one alert is proven end to end in the browser (D-027);
 - the PDF proof receipt, the installable PWA with per-deal push, and English/Pidgin UI;
-- 40 browser tests: 35 drive all of this on testnet, one uses a stubbed API, and four run in the page alone: emails claiming to be from Opay or Zenith are refused without the bank's signature, an edited Access-style alert reads as forged, and an unsupported bank's alert can be checked but never proven.
+- 41 browser tests: 35 drive all of this on testnet, two use a stubbed API (one of them stands in for the Telegram bot), and four run in the page alone: emails claiming to be from Opay or Zenith are refused without the bank's signature, an edited Access-style alert reads as forged, and an unsupported bank's alert can be checked but never proven.
 
 **Mocked or demo-only:**
 - **TestBank** is fictional. Its signing key is a public test key (D-006): anyone can sign TestBank alerts, and that's the point of a test bank. Buyer payments on the deal and Fund pages come out of a TestBank account with faucet test naira (₦200,000 per top-up, up to ₦1,000,000; D-039), but the alert generators on /testbank and /verify still sign alerts without a balance, for trying your own Teller or the prover.

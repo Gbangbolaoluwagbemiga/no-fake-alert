@@ -42,6 +42,8 @@ export interface TelegramDeps {
 
 type ChatLink = { chat: string; private: boolean };
 type Code = { address: string; private: boolean; exp: number };
+type Used = { chat: string; address: string };
+export type LinkState = "pending" | "linked" | "expired";
 
 const STATE = ["Funded", "Paid (claimed)", "Disputed", "Released", "Refunded", "Resolved"];
 const lagosTime = (unix: bigint) => new Date(Number(unix) * 1000).toLocaleTimeString("en-NG", { timeZone: "Africa/Lagos", hour: "2-digit", minute: "2-digit" });
@@ -80,6 +82,18 @@ export function telegramService(d: TelegramDeps) {
     return code;
   }
 
+  /** Unfinished deals the given addresses are part of, one line each. */
+  async function openDeals(addresses: string[]): Promise<string[]> {
+    const opened = await d.store.events({ contract: "escrow", topic: "deal_opened", limit: 500 });
+    const ids = opened.filter((e) => { const v = e.value as Record<string, unknown>; return addresses.includes(String(v.locker)) || addresses.includes(String(v.payer)); }).map((e) => e.dealId!).slice(0, 20);
+    const open: string[] = [];
+    for (const id of ids) {
+      const deal = await d.deal(id).catch(() => null);
+      if (deal && deal.state <= 2) open.push(`#${deal.id} ${STATE[deal.state]} · ${formatNaira(deal.nairaKobo)}`);
+    }
+    return open;
+  }
+
   async function link(chat: string, address: string, priv: boolean) {
     const chats = (await kv.chats(address)).filter((c) => c.chat !== chat);
     const prev = (await kv.chats(address)).find((c) => c.chat === chat);
@@ -88,6 +102,11 @@ export function telegramService(d: TelegramDeps) {
     const addrs = (await kv.addrs(chat)).filter((a) => a !== address);
     addrs.push(address);
     await kv.setAddrs(chat, addrs.slice(-MAX_ADDRESSES_PER_CHAT));
+  }
+
+  async function usedBy(code: string): Promise<Used | null> {
+    const raw = await d.store.getKv(`tg.used.${code}`);
+    return raw ? (JSON.parse(raw) as Used) : null;
   }
 
   async function unlinkAll(chat: string) {
@@ -159,6 +178,26 @@ export function telegramService(d: TelegramDeps) {
       return createCode(address, false);
     },
 
+    /**
+     * What became of a code. Only the page that made the code knows it (144 random bits), so only
+     * that page learns that its chat is linked. The chat itself is never revealed.
+     */
+    async linkState(code: string): Promise<LinkState> {
+      const used = await usedBy(code);
+      if (used) return (await kv.chats(used.address)).some((c) => c.chat === used.chat) ? "linked" : "expired";
+      const raw = await d.store.getKv(`tg.code.${code}`);
+      return raw && (JSON.parse(raw) as Code).exp >= now() ? "pending" : "expired";
+    },
+
+    /** Disconnect from the web app: the chat stops following that one address. */
+    async unlinkCode(code: string): Promise<void> {
+      await d.store.setKv(`tg.code.${code}`, "");
+      const used = await usedBy(code);
+      if (!used) return;
+      await kv.setChats(used.address, (await kv.chats(used.address)).filter((c) => c.chat !== used.chat));
+      await kv.setAddrs(used.chat, (await kv.addrs(used.chat)).filter((a) => a !== used.address));
+    },
+
     /** A private link, vouched for by the merchant's Teller key (see tellerMessage). */
     async tellerLink(body: { merchant: string; adId: number; ts: number; sig: string }): Promise<string> {
       await verifyTeller("link", body);
@@ -188,9 +227,11 @@ export function telegramService(d: TelegramDeps) {
         const c = JSON.parse(raw) as Code;
         if (c.exp < now()) return "That link has expired. Make a new one from the app.";
         await link(chat, c.address, c.private);
-        return c.private
-          ? `✅ Linked to ${short(c.address)} as its merchant chat. You'll get deal updates and your Teller's own alerts here.`
-          : `✅ Linked to ${short(c.address)}. You'll get updates for its deals here. Send /unlink to stop.`;
+        // The page that made the code can now see it was used, and by nobody else's code.
+        await d.store.setKv(`tg.used.${arg}`, JSON.stringify({ chat, address: c.address } satisfies Used));
+        if (c.private) return `✅ Linked to ${short(c.address)} as its merchant chat. You'll get deal updates and your Teller's own alerts here.`;
+        const open = await openDeals([c.address]).catch(() => []);
+        return `✅ Linked to ${short(c.address)}. You'll get updates for its deals here. Send /unlink to stop.${open.length ? `\n\nOpen now:\n${open.join("\n")}` : ""}`;
       }
       if (command === "/start" || command === "/help") return HELP;
       if (command === "/unlink") { await unlinkAll(chat); return "Done. This chat no longer gets updates."; }
@@ -203,13 +244,7 @@ export function telegramService(d: TelegramDeps) {
       if (command === "/deals") {
         const mine = await kv.addrs(chat);
         if (mine.length === 0) return "This chat doesn't follow any address yet. Link it from the app.";
-        const opened = await d.store.events({ contract: "escrow", topic: "deal_opened", limit: 500 });
-        const ids = opened.filter((e) => { const v = e.value as Record<string, unknown>; return mine.includes(String(v.locker)) || mine.includes(String(v.payer)); }).map((e) => e.dealId!).slice(0, 20);
-        const open: string[] = [];
-        for (const id of ids) {
-          const deal = await d.deal(id).catch(() => null);
-          if (deal && deal.state <= 2) open.push(`#${deal.id} ${STATE[deal.state]} · ${formatNaira(deal.nairaKobo)}`);
-        }
+        const open = await openDeals(mine);
         return open.length ? `Open deals:\n${open.join("\n")}` : "No open deals for the addresses this chat follows.";
       }
       return HELP;
@@ -265,7 +300,19 @@ export function telegramRoutes(tg: TelegramService, bot: () => string | null, al
     if (limited(c)) return c.json({ error: "Too many link requests. Try again in a minute." }, 429);
     const body = (await c.req.json().catch(() => ({}))) as { address?: string };
     if (!body.address || !isAddress(body.address)) return c.json({ error: "Connect a Stellar wallet first." }, 400);
-    return c.json({ url: url(await tg.createLink(body.address)), expiresInSecs: LINK_TTL_MS / 1000 });
+    const code = await tg.createLink(body.address);
+    // `appUrl` opens the Telegram app itself: some networks block the t.me website.
+    return c.json({ url: url(code), appUrl: `tg://resolve?domain=${bot()}&start=${code}`, code, bot: bot(), expiresInSecs: LINK_TTL_MS / 1000 });
+  });
+  const isCode = (s: string) => /^[\w-]{24}$/.test(s);
+  r.get("/link/:code", async (c) => {
+    const code = c.req.param("code");
+    return c.json({ state: isCode(code) ? await tg.linkState(code) : "expired" });
+  });
+  r.post("/link/:code/unlink", async (c) => {
+    const code = c.req.param("code");
+    if (isCode(code)) await tg.unlinkCode(code);
+    return c.json({ state: "expired" });
   });
   r.post("/teller/link", async (c) => {
     if (!bot()) return c.json({ error: "Telegram updates aren't enabled on this server." }, 503);

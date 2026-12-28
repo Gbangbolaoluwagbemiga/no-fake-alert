@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ConnectButton } from "@/components/app/connect-button";
+import { TelegramButton } from "@/components/app/telegram-connect";
 import { CopyButton } from "@/components/app/copy";
 import { chain, tokenBalance, useAds, usdcBalance } from "@/lib/chain";
 import { api } from "@/lib/api";
@@ -97,6 +98,7 @@ function Dashboard({ address }: { address: string }) {
           <div>
             <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-verified">Merchant dashboard</p>
             <h1 className="font-display text-4xl font-semibold sm:text-5xl">Your desk</h1>
+            <div className="mt-4"><TelegramButton address={address} /></div>
           </div>
           <div className="flex items-center gap-3 rounded-2xl border bg-card/70 px-4 py-3">
             <Wallet className="size-5 text-verified" />

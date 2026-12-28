@@ -37,7 +37,8 @@
     "smart-account-kit": "0.11.1",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.3",
-    "tw-animate-css": "^1.5.0"
+    "tw-animate-css": "^1.5.0",
+    "uqr": "^0.1.3"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",
