@@ -45,6 +45,7 @@ I made five real naira transfers into a GTBank account. Each was proven from the
 - **Teller, an agent that can't steal.** It runs on the merchant's own computer or cloud account, day and night. Its key can't move funds, and no AI model is involved in payment decisions.
 - **Verify an alert.** A trader on any platform can prove an alert in the browser and share a receipt link. The email never leaves the device.
 - **A complete reference app.** Our USDC marketplace runs the harder cases too: a buyer who paid but wasn't credited, bonded disputes with an arbiter, and late transfers. It has passkey wallets and sponsored fees.
+- **Stolen-account check with real ID.** A buyer verifies once per wallet with Didit (ID document and selfie), and it covers every later deal. I completed a real check on the live site on 2026-12-28. If the naira then comes from an account in someone else's name, Teller holds the trade for the merchant to review. You can also try it with a typed name, which is labelled as a mock.
 - **Built for other developers.** There is a TypeScript SDK, a Rust crate, an MCP server and a checkout widget. A second app, the Naira Match Fund, already uses the same proof.
 
 ## Why Stellar
@@ -77,7 +78,7 @@ TestBank is a fictional bank with a real signing key in our on-chain registry. T
 ## Tested
 
 - 120 contract tests, 63 circuit tests and 350 TypeScript tests, all run in CI
-- 41 browser tests against the live site, 35 of them on real testnet
+- 42 browser tests against the live site, 35 of them on real testnet
 - 56 threats listed: 55 name the test that covers them, and one is a stated limit with no defence in code ([threat model](https://github.com/Gbangbolaoluwagbemiga/no-fake-alert/blob/main/docs/THREAT_MODEL.md))
 - All six deployed contracts match the public source, checkable with `gh attestation verify`
 - `verify-claims` re-checks every transaction and contract cited in our docs, and runs in CI
@@ -89,7 +90,6 @@ TestBank is a fictional bank with a real signing key in our on-chain registry. T
 - **You still trust some things:** the bank's email signature, and our registry of bank keys. A 2-of-3 multisig behind a timelock controls the registry, and on testnet one person holds all three keys.
 - **A bank can recall a transfer** after it was proven. No code prevents that.
 - **The zero-knowledge verifier code is unaudited.**
-- **The stolen-account name check uses a labelled mock** in the demo. Didit's real ID check is connected, but nobody has completed one yet.
 
 ## Links
 
