@@ -1,3 +1,4 @@
+import { whileBusy } from "./busy";
 import { BASE_FEE, Contract, Keypair, Operation, SorobanDataBuilder, Transaction, TransactionBuilder, rpc, xdr } from "@stellar/stellar-sdk";
 import type { NfaNetwork } from "./network";
 
@@ -46,7 +47,8 @@ export async function sendHostFunctionWithFeeBump(net: NfaNetwork, source: FeeBu
     if (data) b.setSorobanData(data);
     return b.build();
   };
-  const sim = await server.simulateTransaction(await build(auth ?? []));
+  const draft = await build(auth ?? []);
+  const sim = await whileBusy(() => server.simulateTransaction(draft));
   if (!rpc.Api.isSimulationSuccess(sim)) throw new Error(`simulation failed: ${(sim as { error?: string }).error?.slice(0, 300) ?? "unknown"}`);
   const resourceFee = (BigInt(sim.minResourceFee) * BigInt(100 + marginPct)) / 100n;
   if (opts.maxFeeStroops !== undefined && resourceFee > opts.maxFeeStroops) throw Object.assign(new Error("fee above the cap"), { code: "FEE_LIMIT_EXCEEDED", feeStroops: resourceFee });

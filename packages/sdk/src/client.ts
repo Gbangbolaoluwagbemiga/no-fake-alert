@@ -6,6 +6,7 @@ import { Client as MatchFundClient, type Campaign, type Pledge } from "./generat
 import { Client as AttestClient } from "./generated/attest";
 import type { Ad, Deal, Reputation } from "./generated/escrow";
 import { TESTNET, type NfaNetwork } from "./network";
+import { retryReads } from "./busy";
 import { buildingUnsimulated } from "./feebump";
 
 /** Options for write calls: who signs (`publicKey`) and how (`signTransaction`, e.g. a wallet or passkey kit). */
@@ -68,7 +69,7 @@ export interface PledgeView extends Pledge { id: bigint }
 /** Read-only views. Each call is a simulation: no signature, no fee. */
 export function reader(net: NfaNetwork = TESTNET) {
   const { escrow, registry, arbitration, matchFund } = clients(net);
-  return {
+  return retryReads({
     /** Escrow config: windows, bond rules, assets. */
     async config() { return ok((await escrow.config()).result); },
     async canFinalizeDefault(deal_id: bigint) { return ok((await escrow.can_finalize_default({ deal_id })).result); },
@@ -102,5 +103,5 @@ export function reader(net: NfaNetwork = TESTNET) {
     async pledge(id: bigint | number): Promise<PledgeView> { return { ...ok((await matchFund.pledge_info({ pledge_id: BigInt(id) })).result), id: BigInt(id) }; },
     async openDisputes() { return (await arbitration.open_disputes()).result; },
     async dispute(deal_id: bigint) { return ok((await arbitration.dispute({ deal_id })).result); },
-  };
+  });
 }

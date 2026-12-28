@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Account, Address, BASE_FEE, Contract, Keypair, Operation, TransactionBuilder, rpc, xdr, type contract } from "@stellar/stellar-sdk";
 import type { SmartAccountKit } from "smart-account-kit";
-import { humanError, isFeeOverflow } from "@nofakealert/sdk";
+import { humanError, isFeeOverflow, whileBusy } from "@nofakealert/sdk";
 import { NET, PASSKEY } from "./config";
 
 type Status = "loading" | "disconnected" | "connecting" | "connected";
@@ -100,7 +100,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     // assembled here, so it goes to our relayer as { func, auth } and is paid by fee-bump there.
     if (!tx.built) {
       try {
-        await tx.simulate();
+        await whileBusy(() => tx.simulate());
       } catch (e) {
         if (!isFeeOverflow(e) || !address) throw e;
         return withTimeout(relayFeeBumped(k, tx, address));
@@ -137,7 +137,7 @@ async function relayFeeBumped<T>(k: SmartAccountKit, tx: contract.AssembledTrans
   const server = new rpc.Server(NET.rpcUrl);
   const draft = new TransactionBuilder(new Account(Keypair.random().publicKey(), "0"), { fee: BASE_FEE, networkPassphrase: NET.networkPassphrase })
     .addOperation(Operation.invokeHostFunction({ func, auth: [] })).setTimeout(60).build();
-  const sim = await server.simulateTransaction(draft);
+  const sim = await whileBusy(() => server.simulateTransaction(draft));
   if (!rpc.Api.isSimulationSuccess(sim)) throw new Error(humanError((sim as { error?: string }).error ?? "simulation failed", o.contractId));
   const auth: xdr.SorobanAuthorizationEntry[] = [];
   for (const entry of sim.result?.auth ?? []) {

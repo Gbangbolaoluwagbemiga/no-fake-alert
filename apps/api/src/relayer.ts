@@ -1,4 +1,4 @@
-import { CCTP_TESTNET, isFeeOverflow, sendHostFunctionWithFeeBump } from "@nofakealert/sdk";
+import { CCTP_TESTNET, isFeeOverflow, sendHostFunctionWithFeeBump, whileBusy } from "@nofakealert/sdk";
 import { createHmac } from "node:crypto";
 import { Address, Keypair, Operation, Transaction, TransactionBuilder, nativeToScVal, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
 import type { NfaNetwork } from "@nofakealert/sdk";
@@ -127,7 +127,7 @@ function channel(server: rpc.Server, net: NfaNetwork, kp: Keypair) {
   let tail: Promise<unknown> = Promise.resolve();
   let pending = 0;
   async function run(func: xdr.HostFunction, auth: xdr.SorobanAuthorizationEntry[], attempt = 1): Promise<string> {
-    const account = await server.getAccount(kp.publicKey());
+    const account = await whileBusy(() => server.getAccount(kp.publicKey()));
     const stats = await server.getFeeStats().catch(() => null);
     const tx = new TransactionBuilder(account, { fee: String(inclusionFee(stats?.sorobanInclusionFee.p90)), networkPassphrase: net.networkPassphrase })
       .addOperation(Operation.invokeHostFunction({ func, auth }))
@@ -136,7 +136,7 @@ function channel(server: rpc.Server, net: NfaNetwork, kp: Keypair) {
     const cap = sponsoredFeeCap(net);
     let prepared: Transaction;
     try {
-      prepared = await server.prepareTransaction(tx);
+      prepared = await whileBusy(() => server.prepareTransaction(tx));
     } catch (e) {
       if (!isFeeOverflow(e)) throw e;
       // Above the uint32 fee field: send it as a fee-bump paid by this channel, under the same cap.
