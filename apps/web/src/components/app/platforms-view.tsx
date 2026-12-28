@@ -251,7 +251,7 @@ function Timeline({ s, name }: { s: DemoOrderState; name: string }) {
     else if (j.outcome === "verified") {
       const proved = j.steps.find((x) => x.step === "proved") as { witnessMs: number; proveMs: number } | undefined;
       rows.push({ ok: true, text: <>Merchant&apos;s Teller proved the genuine alert{proved ? ` in ${((proved.witnessMs + proved.proveMs) / 1000).toFixed(1)}s` : ""} and submitted it. {j.tx && <a className="underline" href={txUrl(NET, j.tx)} target="_blank" rel="noreferrer">submit_proof tx</a>}</> });
-    } else if (j.outcome === "held" || j.outcome === "failed") rows.push({ ok: false, text: <>Teller {j.outcome}: {reason}</> });
+    } else if (j.steps.some((x) => x.step === "held" || x.step === "failed")) rows.push({ ok: false, text: <>Teller {j.outcome}: {reason}</> });
     else rows.push({ ok: null, text: <>Teller is working: {j.steps.at(-1)?.step ?? "received"}…</> });
   }
   if (s.verification) rows.push({ ok: true, text: <>On-chain: order Verified. Alert nullifier <span className="font-mono">{s.verification.nullifier.slice(0, 12)}…</span> spent for every platform.</> });
