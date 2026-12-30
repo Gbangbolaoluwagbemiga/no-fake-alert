@@ -17,4 +17,4 @@ export * from "./cctp";
 export * from "./receipt";
 export * from "./feebump";
 export * from "./teller-message";
-export { isRpcBusy, whileBusy } from "./busy";
+export { isRpcBusy, readEach, whileBusy } from "./busy";

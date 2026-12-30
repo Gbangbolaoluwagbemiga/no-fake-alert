@@ -29,3 +29,17 @@ export function retryReads<R extends object>(reads: R): R {
     },
   });
 }
+
+/**
+ * Each ad, deal and merchant is one request to Stellar's public server. Asking for hundreds at once
+ * gets most of them refused as "busy" and retried, so lists are read a few at a time.
+ */
+const AT_ONCE = 8;
+export async function readEach<A, B>(items: A[], read: (item: A) => Promise<B>): Promise<B[]> {
+  const out = new Array<B>(items.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(AT_ONCE, items.length) }, async () => {
+    while (next < items.length) { const i = next++; out[i] = await read(items[i]!); }
+  }));
+  return out;
+}

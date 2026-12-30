@@ -1,8 +1,38 @@
 # No Fake Alert
 
-**Open. Pay. Prove. Paid. Never twice.**
+**Fake alerts end here.**
 
-"Never twice" is about the alert: once a signed bank alert has paid an order, every platform's next attempt to use that same alert is refused. It isn't a promise about the bank transfer behind it ([limits](#whats-real-whats-mocked-whats-not-done)).
+You've just received ₦500,000. Or have you?
+
+A payment screenshot can be edited and a bank SMS can be spoofed, so merchants end up guessing whether a customer has paid. No Fake Alert turns the bank's own signed email into a zero-knowledge proof, checked on Stellar. The email stays private, and one signed alert can pay only one order, across every platform that uses it.
+
+**[Try the live demo](https://no-fake-alert.vercel.app/platforms)** (no wallet, no Nigerian bank account) · [Spot the fake](https://no-fake-alert.vercel.app) · [Watch the video](https://youtu.be/AHwyT0pPZfc) · [Real bank proofs](#real-banks-real-naira) · [Run it yourself](#run-it-yourself)
+
+![A forged alert is rejected, the real payment is proven, and reusing the alert on a second platform is refused](docs/media/platform-order-proven.png)
+
+## How it works
+
+1. **Open.** A platform opens an order. The contract picks a unique naira amount.
+2. **Pay.** The buyer makes an ordinary bank transfer. The merchant's bank emails its usual signed alert.
+3. **Prove.** Teller, the merchant's agent, checks the bank's signature and makes a proof. A forged or edited alert stops here.
+4. **Paid.** A Soroban contract checks the proof and marks the order paid, 11 seconds after the alert in our [recorded run](https://stellar.expert/explorer/testnet/tx/198eb5692ee81f97114be77b7190d976fb924cf0af1e8131c96badb19c6f0142).
+5. **Never twice.** That alert is spent. Every platform's next attempt to use it is refused.
+
+## Real banks, real naira
+
+The builder made five real transfers. Stellar testnet accepted seven proofs of the banks' own signed alerts. The naira was real; the USDC is test money.
+
+| Transfer | Alerts proven | Result |
+|---|---|---|
+| ₦119 | GTBank credit | Platform order paid ([`f48f8dce…4b83`](https://stellar.expert/explorer/testnet/tx/f48f8dceb49974b2ac54f1904038528e7096034f9030f343bdd76f5c430b4b83)) |
+| ₦639 | GTBank credit | USDC released from escrow in 19 s ([`96226d8b…e26b`](https://stellar.expert/explorer/testnet/tx/96226d8b4b3de23dad9ac21b17efdd0af89169548f4a4e1f570ae245a511e26b)) |
+| ₦208 | Opay debit, GTBank credit | Payer's claim ([`1ee14a27…f01e`](https://stellar.expert/explorer/testnet/tx/1ee14a272cf858030bcb2f011998db8564b1a8da18889bf464f18092808bf01e)), then USDC released ([`1e528c54…4236`](https://stellar.expert/explorer/testnet/tx/1e528c54bfc900bb09c73d504303dda590ddf1fae1fc6f7c309c7c6b5d7d4236)) |
+| ₦1,025 | Opay debit, GTBank credit | Payer's claim ([`7b5997f9…656f`](https://stellar.expert/explorer/testnet/tx/7b5997f9ecabca0347a61fbb2aaf62fdd74781bebcefa60138eafb08d6ff656f)), then USDC released ([`a774c876…21f1`](https://stellar.expert/explorer/testnet/tx/a774c876ffb5b6329754ba7b1db44e49f50df9680219ac20d44cad27a3ce21f1)) |
+| ₦938 | GTBank credit | Platform order paid ([`bb4d38d4…087a`](https://stellar.expert/explorer/testnet/tx/bb4d38d43577cecc25f9e60a91becd0053d7aad74a2973ce66e1c4f5812e087a)) |
+
+**Where it stands:** testnet only, six contracts, no outside platform or merchant using it yet. You still trust the bank's email signature and our public registry of bank keys. [What's real, what's mocked and what's not done](#whats-real-whats-mocked-whats-not-done) lists every limit.
+
+## The details
 
 **The problem.** Binance ended naira services in March 2024 ([TechCrunch](https://techcrunch.com/2024/03/05/binance-to-halt-naira-services-amid-ongoing-regulatory-probe-in-nigeria)). Since then, most platforms, OTC desks and merchants that settle naira with strangers check payment by looking at a screenshot or an SMS. The "fake alert" (a Photoshopped transfer, a spoofed bank SMS) robs them every day. In a test-trading study by Breet, "over 45 percent" of traders were sent a fake screenshot ([BusinessDay](https://businessday.ng/bd-weekender/article/the-common-problems-with-p2p-inside-breets-new-report-on-nigerias-crypto-cashout-reality/), 2025-12-13). Breet sells a competing service and gives no sample size, so treat that figure as indicative ([docs/BUSINESS.md](docs/BUSINESS.md)).
 
@@ -15,8 +45,6 @@
 **The agent: Teller.** Teller runs on the merchant's own machine or cloud account and does what no person can do reliably. The merchant's inbox stays with the merchant: Teller reads it there, and only the proof is sent out, never the email. It watches the bank inbox around the clock, checks each alert's DKIM signature and turns a genuine one into a zero-knowledge proof in seconds, then submits it for the matching order on whichever platform opened it (any-platform mode). Forged alerts die at the DKIM check before anything reaches the chain. Its key can only prove, heartbeat and flag: it can't move funds. A stolen Teller key could still raise false "not received" flags, which are bonded and go to an arbiter. The money path is fixed rules; the optional chat (Telegram, WhatsApp) only explains.
 
 > Testnet only. TestBank is a fictional bank with a real DKIM key in the on-chain registry, so anyone can run the whole flow without a Nigerian bank account. On the deal and Fund pages you pay from a TestBank account holding faucet test naira, so a payment your balance can't cover sends no alert. The signature check and the proof are real; the naira is test money, and TestBank receipts are labelled as demo. The real naira transfers are the five in [docs/EVIDENCE.md](docs/EVIDENCE.md).
-
-**Live:** https://no-fake-alert.vercel.app · API: https://api-production-01a06e64.up.railway.app/healthz
 
 ### The loop in five beats (one real run on testnet)
 
@@ -93,7 +121,7 @@ The pinned verifier (Nethermind's `rs-soroban-ultrahonk` at `1b40928`) checks th
 | Teller: watches a folder, IMAP or the Gmail API (read-only), proves locally, pays the matching escrow deal or platform order, sends heartbeats, auto-flags | Live (hosted desk, any-platform mode on; and the cloud desk, a Teller deployed as its own Railway service that proves deals and other platforms' orders); IMAP tested against a real mail server in CI; Gmail tested against a mocked API | `apps/teller` (95 tests, plus 5 for IMAP that run against a real mail server in CI); e2e `platforms.spec`, `deal.spec` |
 | Bank key registry with a timelock and immediate revoke, governed by a 2-of-3 multisig | Live on testnet | [`nfa_registry`](https://stellar.expert/explorer/testnet/contract/CCAGVCWZSVJK7HBS7GTKBGEYH22ZTA7TPUHIDMR76KPRQGW4AVCSQZVF), [/banks](https://no-fake-alert.vercel.app/banks) |
 | Merchant onboarding: one alert proven end to end before ads unlock | Live | e2e `merchant.spec`, `onboarding.spec` |
-| `verify_naira_payment()` (Rust crate) and `@nofakealert/sdk` | Live on testnet | the match fund's [tx ee77acc0](https://stellar.expert/explorer/testnet/tx/ee77acc0dbf15bacd32e2aa5d5d406e185604e40d5d18f1c681a8066a24abe37); SDK 30 tests (incl. CCTP) |
+| `verify_naira_payment()` (Rust crate) and `@nofakealert/sdk` | Live on testnet | the match fund's [tx ee77acc0](https://stellar.expert/explorer/testnet/tx/ee77acc0dbf15bacd32e2aa5d5d406e185604e40d5d18f1c681a8066a24abe37); SDK 34 tests (incl. CCTP) |
 
 **Also built.**
 
@@ -120,8 +148,6 @@ The pinned verifier (Nethermind's `rs-soroban-ultrahonk` at `1b40928`) checks th
 | Teller's own-bot chat and WhatsApp (rule-based commands; the LLM only talks) | Telegram commands and AI replies ran live in a merchant's own bot on 2026-12-26 (they need a Groq key); WhatsApp is tested with a mock and needs Meta credentials | Teller tests (WhatsApp: signature check, webhook, commands) |
 
 **Not done:** GTBank debit alerts and banks other than GTBank, Opay, Zenith (beta) and Access (beta: /verify only, can't pay an order); USDT0 (Tether has no testnet deployment on Stellar); the stellar.expert verified-source badge (the contracts carry `source_repo` meta and a GitHub attestation, but stellar.expert doesn't show a validation for them yet); live runs of WhatsApp, Gmail and a CCTP burn (owner credentials).
-
-![A forged alert is rejected, the real payment is proven, and reusing the alert on a second platform is refused](docs/media/platform-order-proven.png)
 
 | | |
 |---|---|
@@ -167,7 +193,7 @@ The pinned verifier (Nethermind's `rs-soroban-ultrahonk` at `1b40928`) checks th
 - **/fund:** the Naira Match Fund, a second app on the same proof.
 - **/arbiter:** the dispute console.
 
-## How it works
+## How it works in the escrow
 
 ```
 bank alert (DKIM-signed email)
@@ -208,21 +234,21 @@ match-fund and TestBank Playwright specs against the local stack all pass.
 pnpm install
 export PATH="$HOME/.nargo/bin:$HOME/.bb/bin:$PATH"
 (cd circuits && nargo compile --workspace)      # needed first: the prover tests load the compiled circuits
-pnpm -r test                                    # 361 TypeScript tests pass, 8 are skipped (see below)
+pnpm -r test                                    # 366 TypeScript tests pass, 8 are skipped (see below)
 (cd contracts && cargo test --workspace)        # 129 contract tests, incl. real-proof tests and property tests
 (cd circuits && nargo test --workspace)         # 63 circuit tests
 pnpm --filter @nofakealert/web exec playwright install chromium
 E2E_BASE_URL=https://no-fake-alert.vercel.app pnpm --filter @nofakealert/web exec playwright test
-                                                # 51 browser tests: 36 on real testnet (passkeys included), 3 with a stubbed API, 12 page or API checks
+                                                # 56 browser tests: 36 on real testnet (passkeys included), 3 with a stubbed API, 17 page or API checks
 ```
 
 **Why the TypeScript totals differ.** The tests are the same; some need something your machine may not have.
 
 | Where | Passed | Skipped |
 |---|---|---|
-| A clean clone | 361 | 8: five need a mail server, two need `NFA_LIVE=1`, one needs a real Opay email |
-| CI | 366 | 3: CI runs the five mail-server (IMAP) tests |
-| The builder's machine | 364 | 7: three extra tests run on real bank emails that are never committed |
+| A clean clone | 366 | 8: five need a mail server, two need `NFA_LIVE=1`, one needs a real Opay email |
+| CI | 371 | 3: CI runs the five mail-server (IMAP) tests |
+| The builder's machine | 369 | 7: three extra tests run on real bank emails that are never committed |
 
 Toolchain (pinned, see [docs/VERSIONS.md](docs/VERSIONS.md)):
 - Rust stable with `wasm32v1-none`, stellar-cli 30.0.1, Node ≥ 22, pnpm 10;
@@ -346,7 +372,7 @@ Anyone can check their own bank locally with `nfa template test` ([docs/ADD_A_BA
 - the CBN indicative rate;
 - merchant onboarding: ads unlock only after one alert is proven end to end in the browser (D-027);
 - the PDF proof receipt, the installable PWA with per-deal push, and English/Pidgin UI;
-- 51 browser tests: 36 drive all of this on testnet (one, the held payment, needs the local stack because the hosted site takes only a real ID), three use a stubbed API (one stands in for the Telegram bot, one for Didit), and twelve are page or API checks: that the hosted site refuses a typed name, an accessibility scan at four screen sizes (and in both themes on desktop), checks that an outage never looks like an empty list and that a bad reply never takes down the whole page, and checks that emails claiming to be from Opay or Zenith are refused without the bank's signature, that an edited Access-style alert reads as forged, and that an unsupported bank's alert can be checked but never proven.
+- 56 browser tests: 36 drive all of this on testnet (one, the held payment, needs the local stack because the hosted site takes only a real ID), three use a stubbed API (one stands in for the Telegram bot, one for Didit), and 17 are page or API checks: that the hosted site refuses a typed name, that Spot the fake really checks both signatures, that a receipt Stellar can't check is never called fake, an accessibility scan at four screen sizes (and in both themes on desktop), checks that an outage never looks like an empty list and that a bad reply never takes down the whole page, and checks that emails claiming to be from Opay or Zenith are refused without the bank's signature, that an edited Access-style alert reads as forged, and that an unsupported bank's alert can be checked but never proven.
 
 **Mocked or demo-only:**
 - **TestBank** is fictional. Its signing key is a public test key (D-006): anyone can sign TestBank alerts, and that's the point of a test bank. Buyer payments on the deal and Fund pages come out of a TestBank account with faucet test naira (₦200,000 per top-up, up to ₦1,000,000; D-039), but the alert generators on /testbank and /verify still sign alerts without a balance, for trying your own Teller or the prover.

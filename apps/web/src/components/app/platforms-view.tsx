@@ -48,14 +48,40 @@ export function PlatformsView() {
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14">
         <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-verified"><Network className="size-4" /> For P2P platforms, OTC desks and wallets</p>
         <h1 className="max-w-4xl font-display text-4xl font-semibold leading-tight sm:text-6xl">Proof of naira payment, for every P2P platform.</h1>
-        <p className="mt-4 max-w-3xl text-lg text-muted-foreground">
-          Keep your users, your order book and your escrow. Ask No Fake Alert one question: <em>did this order&apos;s naira really arrive?</em> The answer is a zero-knowledge proof of the bank&apos;s own DKIM-signed alert, checked on Stellar. Screenshots, spoofed SMS and support tickets can&apos;t produce one.
-        </p>
-        <p className="mt-3 max-w-3xl text-sm text-muted-foreground">
-          Designed for platforms to integrate. No platform has integrated yet: the two below are <strong>fictional</strong>, run by this demo on Stellar testnet. They use TestBank, our fictional bank, or your own bank account.
-        </p>
+        <p className="mt-3 max-w-3xl text-muted-foreground sm:text-lg">Try it now: open an order, send a forged alert, then pay for real. The two platforms and TestBank are <strong>fictional</strong>; the proofs run on Stellar testnet. <a className="text-verified underline underline-offset-4" href="#own-bank">Use your own bank</a></p>
+        <ol aria-label="The demo in five steps" className="mt-5 flex flex-wrap gap-x-2 gap-y-1.5 text-xs font-medium sm:text-sm">
+          {["Open", "Pay", "Prove", "Paid", "Reuse refused"].map((s, i) => (
+            <li key={s} className="flex items-center gap-1.5 rounded-full border bg-card/70 py-1 pl-1 pr-3"><span className="grid size-5 place-items-center rounded-full bg-verified/15 text-[11px] text-verified">{i + 1}</span>{s}</li>
+          ))}
+        </ol>
+        {info.isError && <p className="mt-6 rounded-3xl border border-dashed p-8 text-muted-foreground">The platform demo isn&apos;t reachable right now: {(info.error as Error).message}</p>}
+        {info.isLoading && <Skeleton className="mt-6 h-80 rounded-3xl" />}
+        {info.data && (
+          <>
+            <div className="mt-5 rounded-3xl border bg-card/70 p-5">
+              <p className="text-sm font-semibold">You are the buyer</p>
+              <p className="mt-1 text-sm text-muted-foreground">A real payment comes out of this balance. A forged alert needs none.</p>
+              <TestbankAccount tb={tb} className="mt-4" />
+            </div>
+            <div className="mt-6 grid gap-6 lg:grid-cols-2">
+              {(["a", "b"] as const).map((p) => (
+                <PlatformCard key={p} p={p} tb={tb} merchants={merchantsOf(info.data)} name={info.data.platforms[p].name} address={info.data.platforms[p].address} onVerified={(id, m) => { if (m === "desk") setFirst((f) => f ?? { p, id }); }} />
+              ))}
+            </div>
+            {first && <ReusePanel first={first} otherName={info.data.platforms[first.p === "a" ? "b" : "a"].name} />}
+            <p className="mt-3 text-xs text-muted-foreground">
+              Contract <a className="underline" href={contractUrl(NET, info.data.attest)} target="_blank" rel="noreferrer">nfa-attest {shortAddress(info.data.attest)}</a> · merchant {info.data.merchant.name}, {info.data.merchant.bank} ••••{info.data.merchant.last4}
+              {!info.data.webhooks && " · webhooks are off on this server (local run); the chain still shows every result"}
+            </p>
+            <OwnBankOrder platform={info.data.platforms.a.name} />
+          </>
+        )}
 
-        <div className="mt-10 grid gap-3 sm:grid-cols-4">
+        <h2 className="mt-14 font-display text-3xl font-semibold">How a platform uses it</h2>
+        <p className="mt-2 max-w-3xl text-muted-foreground">
+          Keep your users, your order book and your escrow. Ask No Fake Alert one question: <em>did this order&apos;s naira really arrive?</em> No platform has integrated yet. In the demo both platforms list the same merchants, and one Teller proves a merchant&apos;s payments on every platform. The buyer never uploads a receipt, since that can be faked: TestBank emails the merchant itself.
+        </p>
+        <div className="mt-6 grid gap-3 sm:grid-cols-4">
           {[
             { icon: Building2, t: "Platform opens an order", b: "open_order: bank, merchant (salted inbox hash, last 4), amount. The contract makes the amount unique." },
             { icon: MailCheck, t: "Buyer pays at their bank", b: "The merchant's bank emails a DKIM-signed credit alert. Nobody shares a login." },
@@ -69,33 +95,6 @@ export function PlatformsView() {
             </motion.div>
           ))}
         </div>
-
-        <h2 className="mt-14 font-display text-3xl font-semibold">Try it: two platforms, one merchant</h2>
-        <p className="mt-2 max-w-3xl text-muted-foreground">
-          Both fictional platforms list the same merchants. Each merchant runs Teller in any-platform mode: one Teller proves that merchant&apos;s payments on every platform, so neither platform runs anything to check naira. Pick a merchant, open an order, send a forged alert, then pay from your TestBank account and watch the platform&apos;s webhook arrive. Then try to reuse that alert on the other platform. Have a real bank account? <a className="text-verified underline underline-offset-4" href="#own-bank">Use your own instead</a>.
-        </p>
-        {info.isError && <p className="mt-6 rounded-3xl border border-dashed p-8 text-muted-foreground">The platform demo isn&apos;t reachable right now: {(info.error as Error).message}</p>}
-        {info.isLoading && <Skeleton className="mt-6 h-80 rounded-3xl" />}
-        {info.data && (
-          <>
-            <p className="mt-3 text-xs text-muted-foreground">
-              Contract <a className="underline" href={contractUrl(NET, info.data.attest)} target="_blank" rel="noreferrer">nfa-attest {shortAddress(info.data.attest)}</a> · merchant {info.data.merchant.name}, {info.data.merchant.bank} ••••{info.data.merchant.last4}
-              {!info.data.webhooks && " · webhooks are off on this server (local run); the chain still shows every result"}
-            </p>
-            <div className="mt-6 rounded-3xl border bg-card/70 p-5">
-              <p className="text-sm font-semibold">You are the buyer</p>
-              <p className="mt-1 text-sm text-muted-foreground">A genuine payment is a transfer from your TestBank account, so it needs test naira and comes out of your balance. A forged alert moves no money: that&apos;s the scam. You never upload a receipt: a buyer can fake one, so TestBank emails the merchant itself, and you can open that email below.</p>
-              <TestbankAccount tb={tb} className="mt-4" />
-            </div>
-            <div className="mt-6 grid gap-6 lg:grid-cols-2">
-              {(["a", "b"] as const).map((p) => (
-                <PlatformCard key={p} p={p} tb={tb} merchants={merchantsOf(info.data)} name={info.data.platforms[p].name} address={info.data.platforms[p].address} onVerified={(id, m) => { if (m === "desk") setFirst((f) => f ?? { p, id }); }} />
-              ))}
-            </div>
-            {first && <ReusePanel first={first} otherName={info.data.platforms[first.p === "a" ? "b" : "a"].name} />}
-            <OwnBankOrder platform={info.data.platforms.a.name} />
-          </>
-        )}
 
         <div className="mt-14 grid gap-6 lg:grid-cols-[1.2fr_1fr]">
           <div className="min-w-0 self-start rounded-3xl border bg-card/70 p-6">

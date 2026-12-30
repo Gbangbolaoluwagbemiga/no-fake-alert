@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
+import { LoadError } from "@/components/app/load-error";
 import { motion } from "motion/react";
 import { AlertTriangle, BadgeCheck, Check, EyeOff, Loader2, ShieldX } from "lucide-react";
 import { Buffer } from "buffer";
@@ -36,12 +37,21 @@ export function AlertReceipt({ id }: { id: string }) {
         <div className="flex items-center gap-3 rounded-3xl border bg-card/70 p-8 text-muted-foreground"><Loader2 className="animate-spin" /> Checking this receipt against Stellar…</div>
       </Wrap>
     );
-  if (q.error || !q.data)
+  if (q.error || !q.data) {
+    const why = (q.error as Error | null)?.message;
     return (
       <Wrap>
-        <div className="rounded-3xl border border-forged/40 bg-forged/8 p-8"><p className="font-semibold text-forged">{(q.error as Error | null)?.message === "No such receipt." ? "No such receipt." : "This receipt couldn't be checked."}</p><p className="mt-1 text-sm text-muted-foreground">{(q.error as Error | null)?.message === "No such receipt." ? "Check the link you were sent. A receipt link that doesn't open proves nothing, so don't release anything." : `${(q.error as Error | null)?.message ?? "Please try again."} Until it can be checked, don't release anything.`}</p></div>
+        {why === "No such receipt." ? (
+          <div className="rounded-3xl border border-forged/40 bg-forged/8 p-8">
+            <p className="font-semibold text-forged">No such receipt.</p>
+            <p className="mt-1 text-sm text-muted-foreground">Check the link you were sent. A receipt link that doesn&apos;t open proves nothing, so don&apos;t release anything.</p>
+          </div>
+        ) : (
+          <LoadError what="this receipt's check" detail="That doesn't mean it's fake, but don't release anything until it has been checked." onRetry={() => void q.refetch()} />
+        )}
       </Wrap>
     );
+  }
 
   const { r, check, checkedAt } = q.data;
   if (!check.ok)

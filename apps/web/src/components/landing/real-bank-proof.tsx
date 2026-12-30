@@ -1,73 +1,56 @@
 "use client";
 
-import { motion } from "motion/react";
-import { ArrowUpRight, Check, Landmark, MailCheck, Cpu } from "lucide-react";
-import { txUrl } from "@nofakealert/sdk";
+import { ArrowUpRight, ChevronDown } from "lucide-react";
+import { contractUrl, shortAddress, txUrl } from "@nofakealert/sdk";
+import EVIDENCE from "../../../../../deployments/real-bank-evidence.json";
 import { NET } from "@/lib/config";
 import { SectionHeading } from "./sections";
 
 /**
- * The real-bank evidence (docs/EVIDENCE.md, "Real bank proof"): one real ₦119 transfer into a
- * GTBank account, proven from GTBank's own signed alert. Every claim here links to a tx anyone
- * can open, so nothing is asked to be taken on trust.
+ * The five real naira transfers and their seven proofs, from deployments/real-bank-evidence.json.
+ * `verify-claims` checks every field of that file against the ledger, so this list can't drift.
  */
-export const REAL_GTBANK = {
-  orderTx: "ca236c889721dfec6354288ce7e4b1a4ad8aefd09f78be66b9a444d99b3302dd",
-  verifyTx: "f48f8dceb49974b2ac54f1904038528e7096034f9030f343bdd76f5c430b4b83",
-};
+type Transfer = (typeof EVIDENCE.transfers)[number];
+const BANK: Record<string, string> = { GTBANK: "GTBank", OPAY: "Opay" };
+const DID: Record<string, string> = { submit_proof: "Marked a platform's order paid", release_with_proof: "Released USDC from escrow", claim_paid: "Recorded the payer's claim" };
+const day = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+const banks = (t: Transfer) => t.proofs.map((p) => BANK[p.bank] ?? p.bank).join(" → ");
+const result = (t: Transfer) => (t.proofs.length > 1 ? "Proven from both sides, USDC released" : DID[t.proofs[0]!.function]);
 
-const short = (h: string) => `${h.slice(0, 8)}…${h.slice(-4)}`;
-
-function TxLink({ hash, label }: { hash: string; label: string }) {
+export function RealBankProof() {
+  const proofs = EVIDENCE.transfers.reduce((n, t) => n + t.proofs.length, 0);
   return (
-    <a href={txUrl(NET, hash)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-mono text-xs text-verified underline-offset-4 hover:underline">
-      {label} {short(hash)} <ArrowUpRight className="size-3" />
-    </a>
-  );
-}
-
-export function RealBankProof({ heading = true }: { heading?: boolean }) {
-  const steps = [
-    { icon: Landmark, title: "An order opens on-chain", body: "A platform asks for a GTBank payment. The contract picks the exact amount: ₦119.00.", tx: <TxLink hash={REAL_GTBANK.orderTx} label="order" /> },
-    { icon: MailCheck, title: "Real naira moves", body: "₦119 sent from another bank to the GTBank account. GTBank emails its alert, signed with its own key (DKIM, d=gtbank.com)." },
-    { icon: Cpu, title: "Proven, then verified on Stellar", body: "Teller proves the alert on a laptop in 8.2 s. The contract checks the proof against GTBank's key in the registry.", tx: <TxLink hash={REAL_GTBANK.verifyTx} label="verified" /> },
-  ];
-  const facts = [["Bank", "GTBank (key from gtbank.com's public DNS)"], ["Amount", "₦119.00 exactly"], ["Proof", "zero-knowledge, 10,304 bytes"], ["Checked on-chain", "84.4M CPU instructions"]];
-  return (
-    <section id="real-bank" className="mx-auto max-w-7xl px-4 py-24 sm:px-6">
-      {heading && (
-        <SectionHeading eyebrow="Real bank · real naira" title="A real GTBank transfer, proven on Stellar.">
-          Not TestBank, not a mock: GTBank&apos;s own signed alert for a real transfer, verified by the contract. Open the transactions and check.
-        </SectionHeading>
-      )}
-      <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
-        <ol className="grid gap-4 sm:grid-cols-3 lg:grid-cols-1">
-          {steps.map((s, i) => (
-            <motion.li key={s.title} initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.1 }}
-              className="flex gap-4 rounded-3xl border border-border/70 bg-card/50 p-5">
-              <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-verified/10 text-verified"><s.icon className="size-5" /></span>
-              <div className="space-y-1">
-                <p className="font-semibold">{i + 1}. {s.title}</p>
-                <p className="text-sm text-muted-foreground">{s.body}</p>
-                {s.tx}
-              </div>
-            </motion.li>
-          ))}
-        </ol>
-        <motion.div initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="ring-glow rounded-3xl border border-verified/30 bg-card/70 p-6">
-          <p className="mb-5 flex items-center gap-2 text-sm font-semibold text-verified"><Check className="size-4" /> is_verified = true</p>
-          <dl className="space-y-3">
-            {facts.map(([k, v]) => (
-              <div key={k} className="flex items-baseline justify-between gap-4 border-b border-border/50 pb-3 last:border-0">
-                <dt className="text-sm text-muted-foreground">{k}</dt><dd className="text-right font-medium">{v}</dd>
-              </div>
-            ))}
-          </dl>
-          <p className="mt-5 text-xs text-muted-foreground">
-            Honest note: five real transfers so far, all made by the project&apos;s builder, on testnet. This is the first. The second (₦639) released escrowed USDC in 19 s; the third (₦208) and fourth (₦1,025) were each proven from both sides, Opay&apos;s debit alert and GTBank&apos;s credit alert; the fifth (₦938) paid an order on the platforms page. GTBank signs with a 1024-bit key, weaker than 2048. The email never left the laptop that proved it; the chain holds the proof and its public outputs only.
-          </p>
-        </motion.div>
+    <section id="real-bank" className="mx-auto max-w-7xl scroll-mt-20 px-4 py-20 sm:px-6">
+      <SectionHeading eyebrow="Real banks · real naira" title="Real transfers you can check.">
+        The project&apos;s builder made {EVIDENCE.transfers.length} real naira transfers. Stellar testnet accepted {proofs} proofs of the banks&apos; own signed alerts. The naira was real; the USDC is test money.
+      </SectionHeading>
+      <div className="mx-auto max-w-4xl divide-y rounded-3xl border bg-card/70">
+        {EVIDENCE.transfers.map((t) => (
+          <details key={t.run} data-testid="real-transfer" className="group">
+            <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-5 gap-y-1 px-5 py-4 transition-colors hover:bg-secondary/50 [&::-webkit-details-marker]:hidden">
+              <span className="w-24 font-display text-2xl font-semibold tabular text-naira">₦{t.naira.toLocaleString("en-NG")}</span>
+              <span className="w-36 font-medium">{banks(t)}</span>
+              <span className="order-last w-full text-sm text-muted-foreground sm:order-none sm:w-auto sm:flex-1">{result(t)}</span>
+              <span className="ml-auto text-xs text-muted-foreground">{day(t.date)}</span>
+              <ChevronDown aria-hidden className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
+            </summary>
+            <ul className="space-y-3 px-5 pb-5">
+              {t.proofs.map((p) => (
+                <li key={p.tx} className="rounded-2xl bg-secondary/60 p-4 text-sm">
+                  <p className="font-medium">{BANK[p.bank] ?? p.bank} {p.alert} alert: {lower(DID[p.function] ?? p.function)}{p.usdc ? ` (${Number(p.usdc)} test USDC)` : ""}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">Circuit <span className="font-mono">{p.circuit}</span> · call <span className="font-mono">{p.function}</span> · fee {Number(p.fee_xlm).toFixed(p.fee_xlm.startsWith("0.0") ? 3 : 2)} XLM</p>
+                  <p className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs">
+                    <a className="inline-flex items-center gap-1 text-verified underline underline-offset-4" href={txUrl(NET, p.tx)} target="_blank" rel="noreferrer">Transaction {p.tx.slice(0, 8)}…{p.tx.slice(-4)} <ArrowUpRight className="size-3" /></a>
+                    <a className="inline-flex items-center gap-1 text-verified underline underline-offset-4" href={contractUrl(NET, p.contract)} target="_blank" rel="noreferrer">Contract {shortAddress(p.contract)} <ArrowUpRight className="size-3" /></a>
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </details>
+        ))}
       </div>
+      <p className="mx-auto mt-4 max-w-4xl text-xs text-muted-foreground">The first proof cost 425 XLM because testnet&apos;s storage rent was unusually high that day; the next cost 0.44.</p>
     </section>
   );
 }

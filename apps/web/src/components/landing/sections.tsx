@@ -93,8 +93,8 @@ const STEPS = [
 export function HowItWorks() {
   return (
     <section id="how" className="relative mx-auto max-w-7xl px-4 py-24 sm:px-6">
-      <SectionHeading eyebrow="How it works" title={<>Three steps. <span className="text-gradient">Zero trust.</span></>}>
-        Not the buyer&apos;s word, not the merchant&apos;s word, not the platform&apos;s, not ours. Only the bank&apos;s signature counts.
+      <SectionHeading eyebrow="How it works" title={<>Three steps. <span className="text-gradient">No guessing.</span></>}>
+        Not the buyer&apos;s word, not the merchant&apos;s word, not the platform&apos;s, not ours. What counts is the bank&apos;s signature, checked against a public registry of bank keys that we maintain.
       </SectionHeading>
       <div className="relative grid gap-5 md:grid-cols-3">
         <div className="absolute left-0 right-0 top-[76px] hidden h-px md:block">

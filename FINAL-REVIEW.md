@@ -15,8 +15,9 @@ What was checked in this review, what changed, what is still open, and how to ch
 |---|---|
 | Six contracts | Unchanged. Addresses are in [deployments/testnet.json](deployments/testnet.json) |
 | `cancel_proposal` (registry and verifier) | **Source only.** Written and tested, not in the deployed contracts |
-| API and cloud Teller | Live from commit `4f29d2f`. This review didn't change their code |
-| Website | **This review's website changes are not live yet.** The live site runs commit `4f29d2f` |
+| API | Live, with this review's changes |
+| Cloud Teller | Live from commit `4f29d2f`. Later commits change only a shared library it uses to read lists |
+| Website | Live, with this review's changes |
 | Cloud Teller's permanent disk | Not added |
 
 ## What was corrected
@@ -30,6 +31,9 @@ What was checked in this review, what changed, what is still open, and how to ch
 | It was unclear what each bank can do | One table: prove, pay an order, release a deal, checked with real alerts, used on-chain | [README](README.md) |
 | A clean install failed 10 prover tests | The steps left out compiling the circuits. Added, then tried from a fresh clone | [README](README.md), [AGENTS.md](AGENTS.md) |
 | The website listed fewer threats than the documents | Both list 58, and `verify-claims` compares them. 57 have tests; T56 is a stated limit | [THREAT_MODEL.md](docs/THREAT_MODEL.md) |
+| Names typed under a mock ID check counted as verified on the live site | Removed there: only a real Didit check counts, and names typed earlier are ignored. A labelled mock remains for local runs without Didit keys | [D-055](docs/DECISIONS.md) |
+| A genuine proof was called "rejected" when Stellar's server was busy | It now retries, then says it couldn't check. Only the contract's own refusal counts as a rejection | [D-056](docs/DECISIONS.md) |
+| The home page sent over 2,000 requests to Stellar in 40 seconds, and one number never loaded | About 60 requests, and the number loads. A test caps it | [D-056](docs/DECISIONS.md) |
 | Test totals differed between documents | Brought into line with the results below | [PROGRESS.md](PROGRESS.md) |
 
 ## Why one proof cost 425 XLM
@@ -54,13 +58,12 @@ Two proofs of the same kind had very different fees:
 |---|---|
 | Contract tests | 129 passed, 0 failed |
 | Circuit tests | 63 passed, 0 failed (fresh clone) |
-| TypeScript tests, fresh clone without private bank emails | 360 passed, 8 skipped |
-| Same tests on the builder's machine, with those emails | 363 passed, 7 skipped |
-| `verify-claims` | Passes: 190 transactions, 25 contracts, 36 documents, 7 real-bank proofs, governance, 58 threats |
+| TypeScript tests, fresh clone without private bank emails | 366 passed, 8 skipped (360 run from the fresh clone, plus 6 tests added after it) |
+| Same tests on the builder's machine, with those emails | 369 passed, 7 skipped |
+| `verify-claims` | Passes: 190 transactions, 25 contracts, 37 documents, 7 real-bank proofs, governance, 58 threats |
 | Is `verify-claims` able to fail? | Yes. With a wrong naira amount, USDC amount and governance account put in on purpose, it rejected all three |
-| Browser suite on the live site, before this review's changes | 43 of 43 passed |
-| Seven new page tests, on a local build | 7 of 7 passed |
-| Tests of the changed pages, local build against testnet | 21 of 21 passed. One, T20 (proving in the browser), first failed because of the local test setup: the live API refuses requests from a local address. It passed with its checks unchanged once those requests were forwarded |
+| Browser suite on the live site | Being rerun after the changes above. The previous run found the busy-server problem in the first table |
+| Held payment (T19), on a local stack | Passed. The live site takes only a real ID, so this test can't run there |
 
 Skipped tests need something a clean clone doesn't have, such as a private bank email or a mail server. The README lists them.
 
@@ -71,6 +74,7 @@ Fifteen pages were scanned for accessibility problems (WCAG A and AA rules) and 
 Fixed:
 - the header ran off the side of tablet screens, and merchant badges were squashed there;
 - some text was too faint, mostly in the light theme;
+- the first button of the demo was almost 2,000 pixels down on a phone. It is now about 700;
 - code samples couldn't be scrolled with a keyboard;
 - when data failed to load, pages said there was none (for example "No proof releases yet"). They now say it couldn't be loaded;
 - one failed refresh could blank an open deal page;

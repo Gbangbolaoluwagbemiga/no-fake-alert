@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TESTNET, type ReceiptCheck } from "@nofakealert/sdk";
+import { ReceiptUncheckedError, TESTNET, type ReceiptCheck } from "@nofakealert/sdk";
 import { openStore } from "../src/store";
 import { receipts } from "../src/receipts";
 
@@ -30,6 +30,17 @@ describe("payment receipts", () => {
     const { id } = (await good.json()) as { id: string };
     const got = (await (await app.request(`/${id}`)).json()) as { proof: string; publicInputs: string; circuit: string };
     expect(got).toMatchObject({ circuit: "tb_credit", proof: b64(64), publicInputs: b64(64) });
+  });
+
+  it("answers 503, not a rejection, when Stellar can't check the proof, and stores it on the next try", async () => {
+    let down = true;
+    const { post } = await setup(async () => { if (down) throw new ReceiptUncheckedError(); return ok("dd"); });
+    const body = { circuit: "tb_credit", proof: b64(64), publicInputs: b64(64) };
+    const r = await post(body);
+    expect(r.status).toBe(503);
+    expect((await r.json()).error).toMatch(/couldn't be checked/);
+    down = false;
+    expect((await post(body)).status).toBe(201);
   });
 
   it("refuses a proof signed by a key that isn't in the registry, whatever bank it names", async () => {

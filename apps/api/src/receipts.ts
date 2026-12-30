@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { Hono } from "hono";
 import { z } from "zod";
-import { checkReceipt, RECEIPT_LIMITS, type NfaNetwork, type ReceiptCheck } from "@nofakealert/sdk";
+import { checkReceipt, RECEIPT_LIMITS, ReceiptUncheckedError, type NfaNetwork, type ReceiptCheck } from "@nofakealert/sdk";
 import type { Store } from "./store";
 import { limiter } from "./ratelimit";
 
@@ -45,7 +45,11 @@ export function receipts(o: { net: NfaNetwork; store: Store; check?: typeof chec
     }
     const lim = perIp(o.ip(c));
     if (!lim.ok) return c.json({ error: `Receipt limit reached. Try again in ${lim.retryAfter}s.` }, 429);
-    const v: ReceiptCheck = await check({ circuit: b.data.circuit, proof, publicInputs: inputs }, o.net);
+    const v: ReceiptCheck | null = await check({ circuit: b.data.circuit, proof, publicInputs: inputs }, o.net).catch((e) => {
+      if (e instanceof ReceiptUncheckedError) return null;
+      throw e;
+    });
+    if (!v) return c.json({ error: new ReceiptUncheckedError().message }, 503);
     if (!v.ok) return c.json({ error: v.reason }, 422);
     // A circuit accepts any signing key; only the registry says whose it is. Without this, someone
     // could sign an "Access Bank" alert with their own key and share a receipt that names the bank.

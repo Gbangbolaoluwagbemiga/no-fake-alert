@@ -4,7 +4,7 @@ import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { CheckCircle2, Circle, FileUp, Loader2, MailCheck, RotateCcw, Send, ShieldCheck, XCircle } from "lucide-react";
 import { Buffer } from "buffer";
-import { clients, humanError } from "@nofakealert/sdk";
+import { clients, humanError, whileBusy } from "@nofakealert/sdk";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -74,12 +74,12 @@ export function OnboardingWizard({ profile, save }: { profile: MerchantProfile; 
       const inputs: Buffer[] = [];
       for (let i = 0; i < r.publicInputs.length; i += 32) inputs.push(Buffer.from(r.publicInputs.subarray(i, i + 32)));
       const c = clients(NET);
-      const sim = (await c.verifier.verify({ circuit_id: bank.id === "GTBANK" ? NET.circuits.gtbankCredit : NET.circuits.testbankCredit, proof: Buffer.from(r.proof), public_inputs: inputs })).result as unknown as {
+      const sim = (await whileBusy(() => c.verifier.verify({ circuit_id: bank.id === "GTBANK" ? NET.circuits.gtbankCredit : NET.circuits.testbankCredit, proof: Buffer.from(r.proof), public_inputs: inputs }))).result as unknown as {
         isOk(): boolean; unwrap(): { bank_id: string; kind: number; account_last4: number; to_hash: Buffer; amount_kobo: bigint; timestamp: bigint; key_hash: Buffer; dkim_domain_hash: Buffer; from_domain_hash: Buffer };
       };
       if (!sim.isOk()) { push([{ id: "verifier", ok: false, label: "Stellar verifier accepts it", detail: "nfa_verifier rejected the proof." }]); return; }
       const f = sim.unwrap();
-      const valid = (await c.registry.is_valid({ bank_id: f.bank_id, key_hash: f.key_hash, dkim_domain_hash: f.dkim_domain_hash, from_domain_hash: f.from_domain_hash, timestamp: f.timestamp, kind: f.kind })).result;
+      const valid = (await whileBusy(() => c.registry.is_valid({ bank_id: f.bank_id, key_hash: f.key_hash, dkim_domain_hash: f.dkim_domain_hash, from_domain_hash: f.from_domain_hash, timestamp: f.timestamp, kind: f.kind }))).result;
       const { initHasher, commitments } = await import("@nofakealert/prover/browser");
       await initHasher();
       const post = postcheck(f, commitments.toAddress(profile.alertAddress, BigInt(profile.toSalt)), profile, valid, bank.id);

@@ -51,9 +51,17 @@ export function splitOrigin(
 export function originStats(net: NfaNetwork, store: Store, hosted: Record<string, string>) {
   const ours = { ...KNOWN_TEST_ADDRESSES, ...hosted };
   const read = reader(net);
-  let cache: { at: number; v: Origin } | null = null;
+  let last: { at: number; v: Origin } | null = null;
+  let counting: Promise<Origin> | null = null;
+  /** Counting takes a few hundred reads, so visitors get the last figures while one refresh runs. */
   return async function origin(): Promise<Origin> {
-    if (cache && Date.now() - cache.at < 60_000) return cache.v;
+    if (last && Date.now() - last.at < 60_000) return last.v;
+    counting ??= count().finally(() => { counting = null; });
+    if (!last) return counting;
+    counting.catch(() => undefined); // still the last good figures; the next visit tries again
+    return last.v;
+  };
+  async function count(): Promise<Origin> {
     const ads = await read.ads();
     const deals = await read.recentDeals(300);
     const opened = await store.events({ contract: "attest", topic: "order_opened", limit: 1000 });
@@ -64,7 +72,7 @@ export function originStats(net: NfaNetwork, store: Store, hosted: Record<string
       ourAddresses: ours,
       note: "Ours = our demo desk, demo platforms, match-fund demo and test scripts, listed by address. 'Not ours' is an upper bound: our automated browser tests also create fresh passkey wallets. We know of no outside users yet.",
     };
-    cache = { at: Date.now(), v };
+    last = { at: Date.now(), v };
     return v;
-  };
+  }
 }

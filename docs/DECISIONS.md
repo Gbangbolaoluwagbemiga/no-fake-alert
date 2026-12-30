@@ -436,3 +436,11 @@ An auditor reviewed the source and reported eight findings. We checked each one 
 - **The labelled mock stays for a local run without Didit keys.** Didit needs a person's ID, so nothing else can test the held payment end to end. That browser test now runs on a local stack, and a new one checks that the live API refuses a typed name.
 - **Not changed:** TestBank and the two demo platforms are fictional and labelled so. Without them nobody could try the flow without a Nigerian bank account.
 - **Found on the way:** the cloud desk's ad had run out of testnet USDC after a day of test runs, so one live test failed. `scripts/cloud-desk.ts` now refills it when it's low.
+
+## D-056 The home page opens with a choice, and an outage never reads as a fake (2026-12-30)
+
+- **Spot the fake.** The home page asks the visitor to pick between two TestBank alerts that read the same. One was signed for ₦500 and then edited (`scripts/challenge-alerts.ts`). The browser checks both signatures and that decides the stamps; without the bank's key it says it couldn't check. It claims nothing about Stellar at that step.
+- **All five real transfers are on the home page,** read from the same file `verify-claims` checks against the ledger.
+- **"Three steps. Zero trust." is gone.** D-054 missed it. People trust the bank's signature and our key registry.
+- **The home page flooded Stellar's public server:** over 2,000 requests in 40 seconds to show one number, which never loaded. It asked for the last 200 deals at once, was refused as busy, and retried. The number now comes from the merchants' totals, lists are read eight at a time (in the SDK, so the API and Teller too), and finished deals are read once. A test caps it. The API's `/stats/origin` had the same fault and now serves its last figures while it counts again.
+- **A busy Stellar read as a rejected proof.** Found when a live test failed: publishing a genuine receipt answered "Stellar's verifier rejected this proof", because the server's queue was full. A failed registry read likewise became "key not registered". `checkReceipt` now retries, and throws `ReceiptUncheckedError` if there's still no answer. Only the contract's own refusal is a rejection.

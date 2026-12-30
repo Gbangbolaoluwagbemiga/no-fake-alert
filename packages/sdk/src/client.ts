@@ -6,7 +6,7 @@ import { Client as MatchFundClient, type Campaign, type Pledge } from "./generat
 import { Client as AttestClient } from "./generated/attest";
 import type { Ad, Deal, Reputation } from "./generated/escrow";
 import { TESTNET, type NfaNetwork } from "./network";
-import { retryReads } from "./busy";
+import { readEach, retryReads } from "./busy";
 import { buildingUnsimulated } from "./feebump";
 
 /** Options for write calls: who signs (`publicKey`) and how (`signTransaction`, e.g. a wallet or passkey kit). */
@@ -87,13 +87,13 @@ export function reader(net: NfaNetwork = TESTNET) {
     async tellerLastSeen(merchant: string) { return (await escrow.teller_last_seen({ merchant })).result; },
     async ads(): Promise<AdView[]> {
       const n = await this.adCount();
-      return Promise.all(Array.from({ length: n }, (_, i) => this.ad(i)));
+      return readEach(Array.from({ length: n }, (_, i) => i), (i) => this.ad(i));
     },
     /** The most recent `limit` deals, newest first. */
     async recentDeals(limit = 50): Promise<DealView[]> {
       const n = Number(await this.dealCount());
       const ids = Array.from({ length: Math.min(n, limit) }, (_, i) => n - 1 - i);
-      return Promise.all(ids.map((i) => this.deal(i)));
+      return readEach(ids, (i) => this.deal(i));
     },
     async banks() { return (await registry.banks()).result; },
     async keys(bank_id: string) { return (await registry.keys({ bank_id })).result; },

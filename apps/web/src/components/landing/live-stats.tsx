@@ -4,7 +4,7 @@ import Link from "next/link";
 import { motion } from "motion/react";
 import { useQuery } from "@tanstack/react-query";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useStats } from "@/lib/chain";
+import { useTotals } from "@/lib/chain";
 import { api } from "@/lib/api";
 import { AnimatedNumber } from "@/components/app/animated-number";
 
@@ -14,7 +14,7 @@ import { AnimatedNumber } from "@/components/app/animated-number";
  * the escrow. All of it is our own test activity so far; the footer says so and links to /stats.
  */
 export function LiveStats() {
-  const { data, isLoading, failed } = useStats();
+  const { data, isLoading, failed } = useTotals();
   const origin = useQuery({ queryKey: ["origin"], queryFn: api.origin, refetchInterval: 60_000, retry: 1 });
   const off = useQuery({ queryKey: ["offchain"], queryFn: api.offchain, refetchInterval: 60_000, retry: 1 });
   const items = [

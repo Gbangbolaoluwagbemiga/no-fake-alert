@@ -26,12 +26,10 @@ const en = {
   "nav.arbiter": "Arbiter",
   "lang.label": "Language",
 
-  "hero.badge": "Proof of naira payment for every P2P platform, on Stellar",
-  "hero.title": "Fake alerts end here.",
-  "hero.sub": "An order is marked paid only when a zero-knowledge proof of the bank's own signed alert email checks out on Stellar. One alert pays one order, on every platform. No screenshots, no spoofed SMS, no shared bank logins.",
-  "hero.p1": "Platforms keep their own escrow",
-  "hero.p2": "Teller proves alerts 24/7",
-  "hero.p3": "Email never leaves your device",
+  "hero.badge": "Fake alerts end here.",
+  "hero.title": "You've just received ₦500,000.",
+  "hero.question": "Or have you?",
+  "hero.sub": "A screenshot is not a payment. No Fake Alert turns the bank's own signed email into a proof anyone can check on Stellar. The email stays private, and one alert can pay only one order.",
 
   "market.kicker": "Reference app · testnet",
   "market.title.buy": "Buy USDC. Pay naira. Get proof.",
@@ -78,12 +76,10 @@ const pcm: Partial<Record<Key, string>> = {
   "nav.banks": "Bank dem",
   "lang.label": "Language",
 
-  "hero.badge": "Proof say naira don land, for every P2P platform, for Stellar",
-  "hero.title": "Fake alert don end.",
-  "hero.sub": "Order no go show say e don pay unless proof of di bank im own signed alert email pass check for Stellar. One alert, one order, for every platform. No screenshot, no fake SMS, nobody go share bank login.",
-  "hero.p1": "Platform still hold im own escrow",
-  "hero.p2": "Teller dey check alert day and night",
-  "hero.p3": "Your email no dey comot your phone",
+  "hero.badge": "Fake alert don end.",
+  "hero.title": "₦500,000 don enter your account.",
+  "hero.question": "Abi e never enter?",
+  "hero.sub": "Screenshot no be payment. No Fake Alert dey turn di bank im own signed email to proof wey anybody fit check for Stellar. Di email stay private, and one alert fit pay only one order.",
 
   "market.title.buy": "Buy USDC. Pay naira. Collect proof.",
   "market.title.sell": "Sell USDC. Collect naira. Your money still dey your hand.",

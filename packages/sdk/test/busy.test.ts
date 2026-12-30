@@ -1,3 +1,4 @@
+import { readEach } from "../src/busy";
 import { describe, expect, it } from "vitest";
 import { isRpcBusy, retryReads, whileBusy } from "../src/busy";
 
@@ -24,5 +25,14 @@ describe("a busy public RPC", () => {
     let n = 0;
     const r = retryReads({ async count() { return 2; }, async all() { if (++n < 2) throw BUSY; return Array(await this.count()).fill("x"); } });
     expect(await r.all()).toEqual(["x", "x"]);
+  });
+});
+
+describe("reading a long list", () => {
+  it("asks for a few at a time and keeps the order", async () => {
+    let now = 0, most = 0;
+    const out = await readEach(Array.from({ length: 50 }, (_, i) => i), async (i) => { most = Math.max(most, ++now); await new Promise((r) => setTimeout(r, (i % 3) + 1)); now--; return i * 2; });
+    expect(out).toEqual(Array.from({ length: 50 }, (_, i) => i * 2));
+    expect(most).toBe(8);
   });
 });

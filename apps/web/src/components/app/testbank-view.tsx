@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { BadgeCheck, Cpu, Download, FileSearch, Loader2, Mail, MailWarning, Send, ShieldCheck, ShieldX, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Buffer } from "buffer";
-import { clients, formatNaira, humanError, shortAddress } from "@nofakealert/sdk";
+import { clients, formatNaira, humanError, shortAddress, whileBusy } from "@nofakealert/sdk";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -66,7 +66,7 @@ export function TestBankView() {
       const { proof, publicInputs } = prover.state.result;
       const inputs: Buffer[] = [];
       for (let i = 0; i < publicInputs.length; i += 32) inputs.push(Buffer.from(publicInputs.subarray(i, i + 32)));
-      const sim = await clients(NET).verifier.verify({ circuit_id: NET.circuits.testbankCredit, proof: Buffer.from(proof), public_inputs: inputs });
+      const sim = await whileBusy(() => clients(NET).verifier.verify({ circuit_id: NET.circuits.testbankCredit, proof: Buffer.from(proof), public_inputs: inputs }));
       const r = sim.result as unknown as { isOk(): boolean; unwrap(): { amount_kobo: bigint; bank_id: string; account_last4: number } };
       if (r.isOk()) {
         const f = r.unwrap();

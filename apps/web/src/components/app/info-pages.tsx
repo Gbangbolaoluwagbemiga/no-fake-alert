@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { LoadError, neverLoaded } from "@/components/app/load-error";
 import { CopyButton } from "@/components/app/copy";
 import { AnimatedNumber } from "@/components/app/animated-number";
-import { chain, useRecentDeals, useStats } from "@/lib/chain";
+import { chain, useRecentDeals, useTotals } from "@/lib/chain";
 import { api } from "@/lib/api";
 import { RealBankProof } from "@/components/landing/real-bank-proof";
 import { BANKS_TO_TEST, BETA_BANK_NAMES } from "@/lib/banks";
@@ -53,7 +53,7 @@ export function ProofsView() {
         {neverLoaded(deals) && <LoadError what="the releases" onRetry={() => void deals.refetch()} className="m-5" />}
         {deals.data && released.length === 0 && <p className="p-10 text-center text-muted-foreground">No proof releases yet.</p>}
         {released.map((d, i) => (
-          <motion.div key={d.id.toString()} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 10) * 0.03 }}>
+          <motion.div key={d.id.toString()} initial={{ y: 6 }} animate={{ y: 0 }} transition={{ delay: Math.min(i, 10) * 0.03 }}>
             <Link href={`/proof/${d.id}`} className="grid grid-cols-2 items-center gap-4 border-b px-5 py-4 text-sm transition-colors last:border-0 hover:bg-secondary/50 md:grid-cols-[80px_1fr_1fr_1fr_120px]">
               <span className="flex items-center gap-2 font-mono"><BadgeCheck className="size-4 text-verified" /> #{d.id.toString()}</span>
               <span className="font-medium text-naira tabular">{formatNaira(d.naira_kobo)}</span>
@@ -152,7 +152,9 @@ export function BanksView() {
 /* ---------------- Stats ---------------- */
 
 export function StatsView() {
-  const { data, isLoading, failed } = useStats();
+  const { data, isLoading, failed } = useTotals();
+  const deals = useRecentDeals(200);
+  const open = deals.data?.filter((d) => d.state < 3).length;
   const off = useQuery({ queryKey: ["offchain"], queryFn: api.offchain, refetchInterval: 20_000, retry: 1 });
   const origin = useQuery({ queryKey: ["origin"], queryFn: api.origin, refetchInterval: 60_000, retry: 1 });
   const onchain = [
@@ -160,7 +162,7 @@ export function StatsView() {
     { icon: Sparkles, k: "USDC settled", v: data ? formatAsset(data.volume) : null },
     { icon: Timer, k: "Avg. deal opened → proof release", v: data ? (data.meanReleaseSecs === null ? "–" : formatDuration(data.meanReleaseSecs)) : null },
     { icon: Landmark, k: "Merchants with ads", v: data ? <AnimatedNumber value={data.merchants} /> : null },
-    { icon: Clock, k: "Open deals", v: data ? <AnimatedNumber value={data.open} /> : null },
+    { icon: Clock, k: "Open deals", v: open !== undefined ? <AnimatedNumber value={open} /> : null },
     { icon: ShieldCheck, k: "Disputes", v: data ? <AnimatedNumber value={data.disputes} /> : null },
   ];
   return (
@@ -174,7 +176,7 @@ export function StatsView() {
         {onchain.map((x, i) => (
           <motion.div key={x.k} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }} className="rounded-3xl border bg-card/70 p-6">
             <x.icon className="size-5 text-verified" />
-            <div className="mt-4 font-display text-4xl font-semibold tabular">{x.v ?? (isLoading && !failed ? <Skeleton className="h-10 w-24" /> : "–")}</div>
+            <div className="mt-4 font-display text-4xl font-semibold tabular">{x.v ?? ((x.k === "Open deals" ? deals.isLoading && !neverLoaded(deals) : isLoading && !failed) ? <Skeleton className="h-10 w-24" /> : "–")}</div>
             <p className="mt-1 text-sm text-muted-foreground">{x.k}</p>
           </motion.div>
         ))}
