@@ -7,10 +7,10 @@ import type { Store } from "./store";
  * controls a stolen bank account knows its holder's name.
  *
  * - `mock` (**MOCK, test only**): records the name the user types, with no document or liveness
- *   check, so judges can try the flow without a Didit key. It proves nothing about identity, and
- *   it's offered only when KYC_PROVIDER=mock.
- * - `didit`: Didit checks an ID document and the person's face (liveness). Offered whenever the
- *   DIDIT_* settings are present, next to the mock if both are on. The name is read from the
+ *   check, so a local run can try the flow without a Didit key. It proves nothing about identity.
+ *   A server using Didit neither offers it nor counts names typed under it earlier.
+ * - `didit`: Didit checks an ID document and the person's face (liveness). The hosted
+ *   site uses this one. The name is read from the
  *   decision Didit returns to our API key, never from the browser or the webhook body.
  *
  * A Didit record replaces a mock one, and a newer approved Didit session replaces an older one
@@ -31,7 +31,8 @@ export function kycService(store: Store, provider: "mock" | "didit", didit?: Did
   const sessionKey = (id: string) => `kyc-didit-session:${id}`;
   const get = async (address: string): Promise<KycRecord | null> => {
     const v = await store.getKv(key(address));
-    return v ? (JSON.parse(v) as KycRecord) : null;
+    const record = v ? (JSON.parse(v) as KycRecord) : null;
+    return record?.provider === "mock" && provider !== "mock" ? null : record;
   };
   return {
     provider,

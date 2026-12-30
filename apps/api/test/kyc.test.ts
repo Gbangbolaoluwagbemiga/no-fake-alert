@@ -14,4 +14,10 @@ describe("mock KYC (T19 support, MOCK: test only)", () => {
     expect(await kycService(await openStore(), "mock").mockVerify("C1", "Tunde")).toMatchObject({ ok: false });
     expect(await kycService(await openStore(), "didit").mockVerify("C1", "Tunde Adebayo")).toMatchObject({ ok: false, error: expect.stringMatching(/disabled/) });
   });
+  it("a server using Didit doesn't count names typed under the mock", async () => {
+    const store = await openStore();
+    await kycService(store, "mock").mockVerify("CBUYER", "Tunde Adebayo");
+    expect(await kycService(store, "didit").get("CBUYER")).toBeNull();
+    expect((await kycService(store, "mock").get("CBUYER"))?.name).toBe("ADEBAYO TUNDE");
+  });
 });

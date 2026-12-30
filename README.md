@@ -110,7 +110,7 @@ The pinned verifier (Nethermind's `rs-soroban-ultrahonk` at `1b40928`) checks th
 | Bank template kit (`nfa template test`) | Built and tested; runs locally | 11 tests, [ADD_A_BANK](docs/ADD_A_BANK.md) |
 | EURC ads (Circle testnet EURC), alongside USDC | **Live on testnet** since 2026-12-26: the desk's EURC ad released 1 EURC on a proven alert ([`93c98e99…8b11`](https://stellar.expert/explorer/testnet/tx/93c98e995830a7d2b1d8ca653871bd877557de1ceae3386d72fddfe055998b11)). The desk holds about 16 EURC, topped up by hand from Circle's faucet | contract test `a_second_asset_trades_on_its_own_ledger`, e2e `eurc.spec` |
 | Telegram: one shared bot, [@noFakeAlertBot](https://t.me/noFakeAlertBot), for every user | **Live** on the hosted API. Any wallet links from the wallet menu → *Get Telegram updates* (opens the Telegram app; one-time code, D-037, D-052) and gets its deal, dispute and receipt events; a Teller links its private alerts with a signature from its scoped key | API tests (telegram, 19), 1 browser test, Teller tests (shared bot) |
-| KYC-backed name match | **Live with Didit** (ID document + liveness). A real ID check was completed on the live site on 2026-12-28 by the builder: Didit approved it, our API re-read the decision with its own key and stored the verified name for that buyer (deal 121). It's one check per wallet, from the wallet menu or a deal page, and it covers every later deal. Visitors without an ID to hand can type a name instead; that option is labelled MOCK | API tests (KYC 2, Didit 11) |
+| KYC-backed name match | **Live with Didit** (ID document + liveness). A real ID check was completed on the live site on 2026-12-28 by the builder: Didit approved it, our API re-read the decision with its own key and stored the verified name for that buyer (deal 121). It's one check per wallet, from the wallet menu or a deal page, and it covers every later deal. The hosted site takes no typed names | API tests (KYC 3, Didit 11) |
 
 **Built and tested, not run live (each needs an owner item).**
 
@@ -208,21 +208,21 @@ match-fund and TestBank Playwright specs against the local stack all pass.
 pnpm install
 export PATH="$HOME/.nargo/bin:$HOME/.bb/bin:$PATH"
 (cd circuits && nargo compile --workspace)      # needed first: the prover tests load the compiled circuits
-pnpm -r test                                    # 360 TypeScript tests pass, 8 are skipped (see below)
+pnpm -r test                                    # 361 TypeScript tests pass, 8 are skipped (see below)
 (cd contracts && cargo test --workspace)        # 129 contract tests, incl. real-proof tests and property tests
 (cd circuits && nargo test --workspace)         # 63 circuit tests
 pnpm --filter @nofakealert/web exec playwright install chromium
 E2E_BASE_URL=https://no-fake-alert.vercel.app pnpm --filter @nofakealert/web exec playwright test
-                                                # 50 browser tests: 36 on real testnet (passkeys included), 3 with a stubbed API, 11 page-only
+                                                # 51 browser tests: 36 on real testnet (passkeys included), 3 with a stubbed API, 12 page or API checks
 ```
 
 **Why the TypeScript totals differ.** The tests are the same; some need something your machine may not have.
 
 | Where | Passed | Skipped |
 |---|---|---|
-| A clean clone | 360 | 8: five need a mail server, two need `NFA_LIVE=1`, one needs a real Opay email |
-| CI | 365 | 3: CI runs the five mail-server (IMAP) tests |
-| The builder's machine | 363 | 7: three extra tests run on real bank emails that are never committed |
+| A clean clone | 361 | 8: five need a mail server, two need `NFA_LIVE=1`, one needs a real Opay email |
+| CI | 366 | 3: CI runs the five mail-server (IMAP) tests |
+| The builder's machine | 364 | 7: three extra tests run on real bank emails that are never committed |
 
 Toolchain (pinned, see [docs/VERSIONS.md](docs/VERSIONS.md)):
 - Rust stable with `wasm32v1-none`, stellar-cli 30.0.1, Node ≥ 22, pnpm 10;
@@ -346,11 +346,11 @@ Anyone can check their own bank locally with `nfa template test` ([docs/ADD_A_BA
 - the CBN indicative rate;
 - merchant onboarding: ads unlock only after one alert is proven end to end in the browser (D-027);
 - the PDF proof receipt, the installable PWA with per-deal push, and English/Pidgin UI;
-- 50 browser tests: 36 drive all of this on testnet, three use a stubbed API (one stands in for the Telegram bot, one for Didit), and eleven run in the page alone: an accessibility scan at four screen sizes (and in both themes on desktop), checks that an outage never looks like an empty list and that a bad reply never takes down the whole page, and checks that emails claiming to be from Opay or Zenith are refused without the bank's signature, that an edited Access-style alert reads as forged, and that an unsupported bank's alert can be checked but never proven.
+- 51 browser tests: 36 drive all of this on testnet (one, the held payment, needs the local stack because the hosted site takes only a real ID), three use a stubbed API (one stands in for the Telegram bot, one for Didit), and twelve are page or API checks: that the hosted site refuses a typed name, an accessibility scan at four screen sizes (and in both themes on desktop), checks that an outage never looks like an empty list and that a bad reply never takes down the whole page, and checks that emails claiming to be from Opay or Zenith are refused without the bank's signature, that an edited Access-style alert reads as forged, and that an unsupported bank's alert can be checked but never proven.
 
 **Mocked or demo-only:**
 - **TestBank** is fictional. Its signing key is a public test key (D-006): anyone can sign TestBank alerts, and that's the point of a test bank. Buyer payments on the deal and Fund pages come out of a TestBank account with faucet test naira (₦200,000 per top-up, up to ₦1,000,000; D-039), but the alert generators on /testbank and /verify still sign alerts without a balance, for trying your own Teller or the prover.
-- **The ID check is real:** the hosted site uses Didit (ID document + liveness), and the builder completed a real check on it on 2026-12-28. It's offered as soon as `DIDIT_API_KEY`, `DIDIT_WORKFLOW_ID` and `DIDIT_WEBHOOK_SECRET` are set; the automated tests use a stand-in for Didit's API. A typed name, labelled MOCK, stays as a second option (`KYC_PROVIDER=mock`) so anyone can try the flow without an ID. Starting a Didit session doesn't prove the caller owns the address, so someone could attach their own verified name to another person's address; the name check only ever holds a trade for review, it never moves or blocks funds.
+- **The ID check is real:** the hosted site uses Didit (ID document + liveness), and the builder completed a real check on it on 2026-12-28. It's offered as soon as `DIDIT_API_KEY`, `DIDIT_WORKFLOW_ID` and `DIDIT_WEBHOOK_SECRET` are set; the automated tests use a stand-in for Didit's API. The hosted site offers nothing else, and names typed there before 2026-12-30 no longer count. A typed name, labelled MOCK, exists only on a local run without Didit keys, so the held-payment flow can be tried and tested there. Starting a Didit session doesn't prove the caller owns the address, so someone could attach their own verified name to another person's address; the name check only ever holds a trade for review, it never moves or blocks funds.
 - **The demo desk** holds its merchant and Teller keys on the server, because it's a hosted demo of a fictional bank account. A real merchant runs Teller on their own machine with only the scoped teller key. The **NFA Cloud Desk** (ad 0, "Cloud Teller" on /market) is the other model: its Teller is its own Railway service, deployed from `apps/teller/Dockerfile` as any merchant would, and the API holds none of its keys ([docs/TELLER_CLOUD.md](docs/TELLER_CLOUD.md), D-040).
 - **The faucet** buys testnet USDC on the testnet DEX (D-011). Testnet EURC can't be bought there, so the desk's EURC ad runs on EURC sent to it by hand from Circle's faucet.
 - **The demo arbiter** is a key the API holds; a real deployment recruits independent arbiters.

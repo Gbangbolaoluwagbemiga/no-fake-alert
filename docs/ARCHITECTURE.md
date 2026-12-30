@@ -15,7 +15,7 @@
                                                             ├─ nfa_arbitration  bonded disputes, arbiters
  API (Railway): demo desk + its Teller, TestBank,           ├─ nfa_verifier     UltraHonk verify + global nullifiers
    fee relayer, faucet, indexer (getEvents → Postgres),     ├─ nfa_registry     bank DKIM keys, timelocked
-   sell desk, match fund demo, mock KYC, CBN rate           └─ nfa_match_fund   second app on the same proofs
+   sell desk, match fund demo, ID check, CBN rate           └─ nfa_match_fund   second app on the same proofs
  SDK (TS) · nfa-interface (Rust) · nfa-mcp · checkout widget · template kit
 ```
 
@@ -90,4 +90,4 @@ The exact `default_ok` rules (CLAUDE.md §1.1a) are implemented in `nfa-escrow::
 - **API desk and Teller:** they hold demo keys for a fictional bank. They're trusted with nothing a real merchant would hand over.
 - **Relayer:** pays fees. It can refuse service but can't change what a user signed.
 - **Indexer:** a convenience. The web app reads deal state from the chain directly.
-- **Mock KYC:** labelled MOCK. It returns only a verified flag, never the name.
+- **ID check:** Didit on the hosted site; a typed name, labelled MOCK, only on a local run without Didit keys. It returns only a verified flag, never the name.

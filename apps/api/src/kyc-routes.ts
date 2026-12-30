@@ -8,8 +8,8 @@ const ADDRESS = /^[GC][A-Z2-7]{55}$/;
 const ip = (c: { req: { header(n: string): string | undefined } }) => c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
 
 /**
- * Mounted at /kyc. The hosted demo offers the MOCK provider (a typed name, no identity check);
- * Didit (ID document + liveness) appears when it's configured. Anyone may ask whether an
+ * Mounted at /kyc. The hosted site offers only Didit (ID document + liveness); a local run without
+ * Didit keys offers the MOCK provider (a typed name, no identity check). Anyone may ask whether an
  * address is verified; the name itself is never returned.
  */
 export function kycRoutes(kyc: Kyc | undefined, diditWebhookSecret: string | undefined) {

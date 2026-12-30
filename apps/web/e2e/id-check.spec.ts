@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 /** Didit's side is stubbed: a real check needs a person's ID. The API's own tests cover the decision. */
 test("one ID check per wallet: offered in the wallet menu, then shown as done", async ({ page, context }) => {
   let verified = false, asked = "";
-  await page.route(/\/kyc\/[GC][A-Z2-7]{55}$/, (r) => r.fulfill({ json: { verified, provider: verified ? "didit" : "mock", mock: !verified, sandbox: false, offers: { mock: true, didit: true, diditSandbox: false } } }));
+  await page.route(/\/kyc\/[GC][A-Z2-7]{55}$/, (r) => r.fulfill({ json: { verified, provider: "didit", mock: false, sandbox: false, offers: { mock: false, didit: true, diditSandbox: false } } }));
   await page.route(/\/kyc\/didit\/session$/, (r) => {
     asked = (r.request().postDataJSON() as { address: string }).address;
     return r.fulfill({ json: { url: new URL("/kyc/done?verificationSessionId=stub-session-1", page.url()).href, sessionId: "stub-session-1" } });

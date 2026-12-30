@@ -33,7 +33,7 @@ const ops = stellarOps(TESTNET);
 const didit = env.DIDIT_API_KEY && env.DIDIT_WORKFLOW_ID && env.DIDIT_WEBHOOK_SECRET
   ? diditClient({ apiKey: env.DIDIT_API_KEY, workflowId: env.DIDIT_WORKFLOW_ID, webhookSecret: env.DIDIT_WEBHOOK_SECRET, ...(env.DIDIT_CALLBACK_URL ? { callbackUrl: env.DIDIT_CALLBACK_URL } : {}) })
   : undefined;
-const kyc = kycService(store, env.KYC_PROVIDER, didit);
+const kyc = kycService(store, env.KYC_PROVIDER ?? (didit ? "didit" : "mock"), didit);
 log("kyc", { mock: kyc.offers.mock, didit: kyc.offers.didit });
 const desk = await startDesk(env, TESTNET, ops, log, kyc);
 const sell = await startSellDesk(env, TESTNET, ops, log, desk.keypair, kyc);

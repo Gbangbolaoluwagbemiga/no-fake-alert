@@ -26,11 +26,11 @@ const Env = z.object({
   /** Optional watched folder: `testbank credit --deal N --out <dir>` drops alerts here for the desk's Teller. */
   INBOX_DIR: z.string().optional(),
   /**
-   * KYC for the stolen-account name match: "mock" (MOCK, test only; offers the typed-name mock) or
-   * "didit" (real only). Didit (ID document + liveness) is offered whenever the three DIDIT_*
-   * values are set, alongside the mock when KYC_PROVIDER=mock.
+   * KYC for the stolen-account name match: "didit" (ID document + liveness) or "mock" (MOCK, test
+   * only: a typed name). Unset, a server with the three DIDIT_* values uses Didit alone, and one
+   * without them falls back to the mock, so a local run works with no keys.
    */
-  KYC_PROVIDER: z.enum(["mock", "didit"]).default("mock"),
+  KYC_PROVIDER: z.enum(["mock", "didit"]).optional(),
   DIDIT_API_KEY: z.string().min(16).optional(),
   DIDIT_WORKFLOW_ID: z.string().uuid().optional(),
   DIDIT_WEBHOOK_SECRET: z.string().min(16).optional(),

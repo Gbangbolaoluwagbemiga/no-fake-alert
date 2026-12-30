@@ -1,12 +1,16 @@
 import { expect, test } from "@playwright/test";
 import { reader } from "@nofakealert/sdk";
 
+const API = "https://api-production-01a06e64.up.railway.app";
+const LIVE = /vercel\.app/.test(process.env.E2E_BASE_URL ?? "");
+
 /**
- * T19 on testnet, as a person sees it: with a verified name (the labelled mock here, since Didit
- * needs a real ID), a payment from another holder's account is held and the page says so next to
+ * T19 on testnet, as a person sees it. It needs a verified name, and Didit needs a person's ID, so
+ * it runs on the local stack, whose labelled mock takes a typed name. With that name, a payment from another holder's account is held and the page says so next to
  * the button; paying from the buyer's own account then releases the USDC.
  */
 test("a payment from someone else's account is held and explained, then the buyer's own releases (T19)", async ({ page, context }) => {
+  test.skip(LIVE, "the live site takes only a real ID");
   const cdp = await context.newCDPSession(page);
   await cdp.send("WebAuthn.enable");
   await cdp.send("WebAuthn.addVirtualAuthenticator", { options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
@@ -34,4 +38,13 @@ test("a payment from someone else's account is held and explained, then the buye
   await expect(page.getByTestId("name-held")).toBeHidden({ timeout: 30_000 });
   await expect(page.getByText("Proof receipt")).toBeVisible({ timeout: 180_000 });
   expect((await reader().deal(dealId)).state).toBe(3);
+});
+
+test("the live site takes no typed name: only a real ID check counts", async ({ request }) => {
+  test.skip(!LIVE, "a local run without Didit keys offers the labelled mock");
+  const address = `C${"A".repeat(55)}`;
+  expect(await (await request.get(`${API}/kyc/${address}`)).json()).toMatchObject({ verified: false, provider: "didit", mock: false, offers: { mock: false, didit: true } });
+  const typed = await request.post(`${API}/kyc/mock`, { data: { address, fullName: "Ada Testbuyer" } });
+  expect(typed.status()).toBe(409);
+  expect(await typed.json()).toEqual({ error: "Mock KYC is disabled on this server." });
 });

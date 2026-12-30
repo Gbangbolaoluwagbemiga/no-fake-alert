@@ -10,6 +10,9 @@
  * TestBank ad with that key as `teller_signer`, and its liquidity and bond reserve. The Teller key,
  * salts and inbox token are written to ~/nfa-private/cloud-teller.json (mode 600) and never printed.
  *
+ * Run it again to refill the ad: below LOW it deposits up to TARGET, buying testnet USDC with
+ * testnet XLM if the merchant is short.
+ *
  * After an escrow redeploy (scripts/deploy-escrow.sh) it moves the merchant's free USDC out of
  * its ad on the previous escrow and creates the ad again on the new one, with the same keys.
  */
@@ -30,6 +33,7 @@ const USDC_ASSET = "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA
 const NET = ["--network", "testnet"];
 const UNIT = 10_000_000n;
 const ALIAS = "nfa-cloud-merchant";
+const LOW = 10n * UNIT, TARGET = 20n * UNIT;
 const file = join(homedir(), "nfa-private", "cloud-teller.json");
 
 function cli(args: string[]): { out: string; tx?: string } {
@@ -98,6 +102,17 @@ if (!priv.adId) {
   log("create_ad tx", ad.tx ?? "?");
   log("deposit_liquidity tx", call("deposit_liquidity", ["--ad_id", priv.adId, "--amount", String(5n * UNIT)]).tx ?? "?");
   log("deposit_bond_reserve", call("deposit_bond_reserve", ["--ad_id", priv.adId, "--amount", String(UNIT)]).tx ?? "?");
+}
+const { liquidity } = JSON.parse(call("get_ad", ["--ad_id", priv.adId], false).out) as { liquidity: string };
+log("ad liquidity", Number(liquidity) / 1e7);
+if (BigInt(liquidity) < LOW) {
+  const want = TARGET - BigInt(liquidity);
+  const short = want - usdc(merchant);
+  if (short > 0n) {
+    cli(["tx", "new", "path-payment-strict-receive", ...NET, "--source", ALIAS, "--send-asset", "native",
+      "--send-max", String(1500n * UNIT), "--destination", merchant, "--dest-asset", USDC_ASSET, "--dest-amount", String(short)]);
+  }
+  log("refilled", `${Number(want) / 1e7} USDC, tx ${call("deposit_liquidity", ["--ad_id", priv.adId, "--amount", String(want)]).tx ?? "?"}`);
 }
 log("ad", priv.adId);
 log("private config", "~/nfa-private/cloud-teller.json (not printed)");

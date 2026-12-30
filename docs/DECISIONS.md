@@ -428,3 +428,11 @@ An auditor reviewed the source and reported eight findings. We checked each one 
 - **Website, found by testing it with Stellar unreachable:** pages said "No proof releases yet" when the read had failed. They now say the data couldn't be loaded, and keep saying it while they retry. One failed refresh could also blank a live deal page; it no longer does.
 - **Website, found by an accessibility scan and by looking:** the header overflowed on tablets, text contrast was too low in places (mostly the light theme), code samples couldn't be scrolled by keyboard, a finished deal still said "Waiting for your transfer's alert", the banks page gave the wrong binding for Zenith, and a GTBank deal's receipt named the TestBank circuit. All fixed; the scan and the outage check are now browser tests.
 - **Website, found by a build pointed at the wrong API:** one unusable reply crashed the whole stats page, because there was no error page. There is one now, with a retry button and a test.
+
+## D-055 The hosted site takes only a real ID check (2026-12-30)
+
+- **Decision (owner):** no typed names on the live site. With Didit set up, the API offers Didit alone and refuses `POST /kyc/mock`.
+- **Names typed there earlier stop counting too.** Otherwise a made-up name would still pass as verified. They're ignored, not deleted.
+- **The labelled mock stays for a local run without Didit keys.** Didit needs a person's ID, so nothing else can test the held payment end to end. That browser test now runs on a local stack, and a new one checks that the live API refuses a typed name.
+- **Not changed:** TestBank and the two demo platforms are fictional and labelled so. Without them nobody could try the flow without a Nigerian bank account.
+- **Found on the way:** the cloud desk's ad had run out of testnet USDC after a day of test runs, so one live test failed. `scripts/cloud-desk.ts` now refills it when it's low.

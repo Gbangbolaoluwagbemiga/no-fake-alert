@@ -398,8 +398,8 @@ function Released({ amount, sym, id, tx, secs }: { amount: string; sym: string; 
 
 /**
  * T19 demo: a buyer with a verified name is protected against a scammer paying from a stolen
- * account. MOCK KYC (no identity check) is clearly labelled; Didit (ID document + liveness) is
- * offered when the API has it configured.
+ * account. The hosted site checks a real ID with Didit; a local run without Didit keys offers a
+ * typed name, labelled MOCK.
  */
 function NameCheck({ payer, busy, onOtherAccount }: { payer: string; busy: boolean; onOtherAccount: () => void }) {
   const status = useQuery({ queryKey: ["kyc", payer], queryFn: () => api.kyc(payer), retry: 1 });
@@ -426,7 +426,7 @@ function NameCheck({ payer, busy, onOtherAccount }: { payer: string; busy: boole
       setSaving(false);
     }
   };
-  const offers = status.data?.offers ?? { mock: true, didit: false, diditSandbox: false };
+  const offers = status.data?.offers ?? { mock: false, didit: false, diditSandbox: false };
   const viaDidit = status.data?.provider === "didit" && status.data.verified;
   return (
     <div className="mt-5 rounded-2xl border border-dashed p-4 text-sm">
