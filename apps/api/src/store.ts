@@ -1,6 +1,25 @@
 import postgres from "postgres";
 import type { IndexedEvent } from "./indexer";
 
+/** One webhook delivery, kept until the platform has accepted it. */
+export interface HookRow {
+  /** The event's id: queueing the same event twice keeps one row. */
+  id: string;
+  platform: string;
+  type: string;
+  orderId: string;
+  /** The JSON body, exactly as it will be sent each time. */
+  body: string;
+  state: "pending" | "delivered" | "failed";
+  attempts: number;
+  status: number | null;
+  error: string | null;
+  /** Unix ms of the next attempt. */
+  nextAt: number;
+  /** ISO time of the last attempt, or of queueing. */
+  at: string;
+}
+
 /**
  * Off-chain counters only: things the chain can't know, like forged alerts that were
  * rejected before reaching it. Labelled as off-chain wherever they're shown. Postgres when
@@ -22,6 +41,13 @@ export interface Store {
   /** Off-chain evidence bundles; only their SHA-256 goes on-chain. */
   putEvidence(e: { hash: string; dealId: string; by: string; body: unknown }): Promise<void>;
   evidence(dealId: string): Promise<Array<{ hash: string; by: string; body: unknown; created_at: string }>>;
+  /** Webhook outbox. `queueHooks` ignores ids it already has. */
+  queueHooks(rows: HookRow[]): Promise<void>;
+  dueHooks(now: number, limit: number): Promise<HookRow[]>;
+  saveHook(r: HookRow): Promise<void>;
+  recentHooks(platform: string, limit: number): Promise<HookRow[]>;
+  /** Drops finished rows last touched before `before` (unix ms). */
+  pruneHooks(before: number): Promise<void>;
   /** Small key/value records (KYC results). */
   getKv(key: string): Promise<string | null>;
   setKv(key: string, value: string): Promise<void>;
@@ -41,7 +67,13 @@ export async function openStore(url?: string, scope = "default"): Promise<Store>
     const ev: Array<{ hash: string; dealId: string; by: string; body: unknown; created_at: string }> = [];
     let cur: string | null = null;
     const kv = new Map<string, string>();
+    const hooks = new Map<string, HookRow>();
     return {
+      async queueHooks(rows) { for (const r of rows) if (!hooks.has(r.id)) hooks.set(r.id, { ...r }); },
+      async dueHooks(now, limit) { return [...hooks.values()].filter((r) => r.state === "pending" && r.nextAt <= now).sort((a, b) => a.nextAt - b.nextAt).slice(0, limit).map((r) => ({ ...r })); },
+      async saveHook(r) { hooks.set(r.id, { ...r }); },
+      async recentHooks(p, limit) { return [...hooks.values()].filter((r) => r.platform === p).reverse().slice(0, limit); },
+      async pruneHooks(before) { for (const r of hooks.values()) if (r.state !== "pending" && Date.parse(r.at) < before) hooks.delete(r.id); },
       async getKv(k) { return kv.get(k) ?? null; },
       async setKv(k, v) { kv.set(k, v); },
       async incr(k, by = 1) { c[k] = (c[k] ?? 0) + by; },
@@ -68,9 +100,32 @@ export async function openStore(url?: string, scope = "default"): Promise<Store>
   await sql`create index if not exists events_contract on events (contract, ledger desc)`;
   await sql`create table if not exists kv (key text primary key, value text not null)`;
   await sql`create table if not exists evidence (hash text primary key, deal_id text not null, by_party text not null, body jsonb not null, created_at timestamptz not null default now())`;
+  await sql`create table if not exists webhook_outbox (id text primary key, scope text not null, platform text not null, type text not null, order_id text not null, body text not null, state text not null, attempts int not null, status int, error text, next_at bigint not null, at timestamptz not null, seq bigserial)`;
+  await sql`create index if not exists webhook_outbox_due on webhook_outbox (next_at) where state = 'pending'`;
+  await sql`create index if not exists webhook_outbox_platform on webhook_outbox (platform, seq desc)`;
+  type HookSql = { id: string; platform: string; type: string; order_id: string; body: string; state: HookRow["state"]; attempts: number; status: number | null; error: string | null; next_at: string; at: Date };
+  const hookRow = (r: HookSql): HookRow => ({ id: r.id, platform: r.platform, type: r.type, orderId: r.order_id, body: r.body, state: r.state, attempts: r.attempts, status: r.status, error: r.error, nextAt: Number(r.next_at), at: new Date(r.at).toISOString() });
   for (const t of ["events", "jobs", "evidence"]) await sql`alter table ${sql(t)} add column if not exists scope text not null default ''`;
   const kvKey = (k: string) => (k.startsWith("push.deal.") ? `${scope}:${k}` : k);
   return {
+    async queueHooks(rows) {
+      for (const r of rows) {
+        await sql`insert into webhook_outbox (id, scope, platform, type, order_id, body, state, attempts, status, error, next_at, at)
+          values (${r.id}, ${scope}, ${r.platform}, ${r.type}, ${r.orderId}, ${r.body}, ${r.state}, ${r.attempts}, ${r.status}, ${r.error}, ${r.nextAt}, ${r.at}) on conflict (id) do nothing`;
+      }
+    },
+    async dueHooks(now, limit) {
+      return (await sql<HookSql[]>`select * from webhook_outbox where state = 'pending' and scope = ${scope} and next_at <= ${now} order by next_at, seq limit ${limit}`).map(hookRow);
+    },
+    async saveHook(r) {
+      await sql`update webhook_outbox set state = ${r.state}, attempts = ${r.attempts}, status = ${r.status}, error = ${r.error}, next_at = ${r.nextAt}, at = ${r.at} where id = ${r.id}`;
+    },
+    async recentHooks(p, limit) {
+      return (await sql<HookSql[]>`select * from webhook_outbox where platform = ${p} and scope = ${scope} order by seq desc limit ${limit}`).map(hookRow);
+    },
+    async pruneHooks(before) {
+      await sql`delete from webhook_outbox where state <> 'pending' and at < ${new Date(before).toISOString()}`;
+    },
     async getKv(k) {
       const r = await sql<{ value: string }[]>`select value from kv where key = ${kvKey(k)}`;
       return r[0]?.value ?? null;

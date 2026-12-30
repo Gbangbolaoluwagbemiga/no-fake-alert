@@ -77,10 +77,10 @@ TestBank is a fictional bank with a real signing key in our on-chain registry. T
 
 ## Tested
 
-- 120 contract tests, 63 circuit tests and 351 TypeScript tests, all run in CI
+- 129 contract tests, 63 circuit tests and 365 TypeScript tests, all run in CI
 - 43 browser tests against the live site, 36 of them on real testnet
-- 56 threats listed: 55 name the test that covers them, and one is a stated limit with no defence in code ([threat model](https://github.com/Gbangbolaoluwagbemiga/no-fake-alert/blob/main/docs/THREAT_MODEL.md))
-- All six deployed contracts match the public source, checkable with `gh attestation verify`
+- 58 threats listed: 57 name the test that covers them, and one is a stated limit with no defence in code ([threat model](https://github.com/Gbangbolaoluwagbemiga/no-fake-alert/blob/main/docs/THREAT_MODEL.md))
+- All six deployed contracts match the public source at their release tags, checkable with `gh attestation verify`
 - `verify-claims` re-checks every transaction and contract cited in our docs, and runs in CI
 
 ## What isn't done yet
@@ -101,4 +101,4 @@ TestBank is a fictional bank with a real signing key in our on-chain registry. T
 
 ## Team
 
-Built by Gbangbola Oluwagbemiga Philip, founder of SecureFlow, winner of the Scaffold Stellar Hackathon 2025, and organiser of a Lagos community meetup.
+Built by Gbangbola Oluwagbemiga Philip, founder of SecureFlow and organiser of a Lagos community meetup.

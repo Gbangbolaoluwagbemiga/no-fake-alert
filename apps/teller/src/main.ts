@@ -18,8 +18,9 @@ import { commitments, initHasher } from "@nofakealert/prover";
 import { reader, TESTNET, txUrl } from "@nofakealert/sdk";
 import { rpcChain } from "./chain";
 import { nativeProver } from "./prover";
-import { Teller } from "./teller";
+import { RETRY_MS, Teller } from "./teller";
 import { watchInbox } from "./inbox";
+import { fileSpool } from "./spool";
 import { watchImap } from "./imap";
 import { watchGmail } from "./gmail";
 import { startTelegram } from "./telegram";
@@ -48,6 +49,8 @@ const Env = z.object({
    */
   ACCOUNT_LAST4: z.coerce.number().int().min(0).max(9999).optional(),
   INBOX_DIR: z.string().default(join(root, "teller-inbox")),
+  /** Alerts Teller hasn't finished with, kept across restarts. Default: INBOX_DIR/.queue. In the cloud, point it at a mounted volume. */
+  QUEUE_DIR: z.string().optional(),
   /**
    * Which bank's alerts this merchant receives. TESTBANK (default) is the fictional demo bank;
    * GTBANK proves real GTBank alerts (body proof, docs/BANKS.md) with GTBank's public DKIM key.
@@ -133,17 +136,19 @@ const teller = new Teller(
   chain,
   nativeProver(env.BB_PATH),
   log,
+  { spool: fileSpool(env.QUEUE_DIR ?? join(env.INBOX_DIR, ".queue")), retryMs: RETRY_MS },
 );
 teller.startHeartbeat(() => env.AD_IDS, env.HEARTBEAT_SECS);
 // T25/T53: heartbeats make the escrow treat this Teller as live, which starts the payer's default
 // timer, so the same Teller must flag a debit claim that no credit settled.
 teller.startAutoFlag(() => chain.paidClaimedDeals(env.AD_IDS), 60);
 
+teller.resume();
 watchInbox(env.INBOX_DIR, (eml) => teller.submit(eml));
 if (env.IMAP_HOST && env.IMAP_USER && env.IMAP_PASS) {
   await watchImap(
     { host: env.IMAP_HOST, port: env.IMAP_PORT, secure: env.IMAP_SECURE, user: env.IMAP_USER, pass: env.IMAP_PASS, mailbox: env.IMAP_MAILBOX, from: env.IMAP_FROM, pollSecs: env.IMAP_POLL_SECS },
-    (eml, id) => log("imap alert", { id, job: teller.submit(eml) }),
+    (eml, id) => log("imap alert", { id, job: teller.submitOnce(eml) ?? "already handled" }),
     log,
   );
 }
@@ -162,7 +167,7 @@ const readModel = {
 if (env.GMAIL_CLIENT_ID && env.GMAIL_CLIENT_SECRET && env.GMAIL_REFRESH_TOKEN) {
   watchGmail(
     { clientId: env.GMAIL_CLIENT_ID, clientSecret: env.GMAIL_CLIENT_SECRET, refreshToken: env.GMAIL_REFRESH_TOKEN, from: env.GMAIL_FROM, pollSecs: env.GMAIL_POLL_SECS },
-    (eml, id) => log("gmail alert", { id, job: teller.submit(eml) }),
+    (eml, id) => log("gmail alert", { id, job: teller.submitOnce(eml) ?? "already handled" }),
     log,
   );
 }
@@ -185,7 +190,7 @@ const shared = !env.TELEGRAM_BOT_TOKEN && env.NFA_API_URL && env.AD_IDS.length >
   : null;
 if (shared) {
   teller.on("done", (_id: string, job) => {
-    if (job.outcome === "released") return;
+    if (job.outcome === "released" || job.retryInMs !== undefined) return;
     shared.notify(jobNotification(job, (h) => txUrl(TESTNET, h))).catch((e) => log("shared bot notify failed", { error: errMsg(e, 200) }));
   });
   shared.link()
@@ -240,7 +245,7 @@ createServer((req, res) => {
     } else json(405, { error: "method not allowed" });
   } else if (pathOf(req.url) === "/healthz") {
     res.writeHead(200, { "content-type": "application/json" });
-    res.end(JSON.stringify({ ok: true, teller: chain.tellerAddress, merchant: env.MERCHANT_ADDRESS, metrics: teller.metrics }));
+    res.end(JSON.stringify({ ok: true, teller: chain.tellerAddress, merchant: env.MERCHANT_ADDRESS, metrics: teller.metrics, unfinished: teller.unfinished }));
   } else {
     res.writeHead(404).end();
   }

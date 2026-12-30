@@ -84,6 +84,7 @@ export function startWhatsApp(opts: {
   const wa = whatsappClient(opts.cfg, opts.fetchImpl);
   const chatCfg: ChatConfig = { ...opts.chat, merchantChatId: opts.cfg.merchantNumber };
   opts.teller.on("done", (_id: string, job) => {
+    if (job.retryInMs !== undefined) return;
     wa.send(opts.cfg.merchantNumber, jobNotification(job, opts.chat.explorerTx)).catch((e) => opts.log("whatsapp send failed", { error: errMsg(e, 200) }));
   });
 

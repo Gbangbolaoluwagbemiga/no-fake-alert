@@ -48,4 +48,31 @@ describe("Gmail API source", () => {
     expect(got).toEqual([["gmail:m1", eml]]);
     expect(calls.filter((c) => c.includes("oauth2")).length).toBe(1);
   });
+
+  it("reads every page, oldest first, and one unreadable message doesn't hide the rest", async () => {
+    const all = Array.from({ length: 230 }, (_, i) => `m${i}`); // m0 is the newest
+    let broken = true;
+    const fetchImpl = (async (url: string) => {
+      if (url.startsWith("https://oauth2.googleapis.com/token")) return Response.json({ access_token: "at", expires_in: 3600 });
+      const u = new URL(url);
+      if (u.pathname.endsWith("/messages")) {
+        const from = Number(u.searchParams.get("pageToken") ?? 0);
+        const to = from + Number(u.searchParams.get("maxResults"));
+        return Response.json({ messages: all.slice(from, to).map((id) => ({ id })), ...(to < all.length ? { nextPageToken: String(to) } : {}) });
+      }
+      const id = u.pathname.split("/").at(-1)!;
+      if (id === "m200" && broken) return new Response("", { status: 500 });
+      return Response.json({ id, raw: b64url(eml) });
+    }) as unknown as typeof fetch;
+    const got: string[] = [];
+    const w = watchGmail({ clientId: "c", clientSecret: "s", refreshToken: "r", from: ["alerts@testbank.nfa"], pollSecs: 3600 }, (_e, id) => got.push(id), () => {}, fetchImpl);
+    await w.check();
+    expect(got).toHaveLength(229);
+    expect(got[0]).toBe("gmail:m229");
+    expect(got.at(-1)).toBe("gmail:m0");
+    broken = false;
+    expect(await w.check()).toBe(1);
+    expect(got.at(-1)).toBe("gmail:m200");
+    w.close();
+  });
 });

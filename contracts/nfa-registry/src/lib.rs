@@ -39,6 +39,8 @@ pub enum Error {
     InvalidWindow = 5,
     InvalidKindMask = 6,
     DuplicateKey = 7,
+    /// The proposal is older than a revocation of its key or a change of admin.
+    ProposalSuperseded = 8,
 }
 
 #[contracttype]
@@ -75,6 +77,10 @@ enum Key {
     Proposal(u32),
     Bank(Symbol),
     Banks,
+    /// Lowest proposal id that may still run, for one bank's key.
+    Floor(Symbol, BytesN<32>),
+    /// Lowest proposal id that may still run, set when the admin changes.
+    AdminFloor,
 }
 
 #[contractevent(topics = ["key_proposed"])]
@@ -92,6 +98,14 @@ pub struct KeyProposed {
 
 #[contractevent(topics = ["key_added"])]
 pub struct KeyAdded {
+    #[topic]
+    pub bank_id: Symbol,
+    pub proposal_id: u32,
+    pub key_hash: BytesN<32>,
+}
+
+#[contractevent(topics = ["proposal_cancelled"])]
+pub struct ProposalCancelled {
     #[topic]
     pub bank_id: Symbol,
     pub proposal_id: u32,
@@ -133,6 +147,28 @@ fn keys_of(env: &Env, bank_id: &Symbol) -> Vec<KeyEntry> {
     v
 }
 
+/// Proposals numbered below the floor can never run. A revocation or a change of admin raises
+/// it, so an old approval can't undo a later decision once its timelock passes.
+fn raise_floor(env: &Env, key: &Key, floor: u32) {
+    env.storage().persistent().set(key, &floor);
+    env.storage()
+        .persistent()
+        .extend_ttl(key, TTL_THRESHOLD, TTL_EXTEND);
+}
+
+fn next_proposal(env: &Env) -> u32 {
+    env.storage()
+        .instance()
+        .get(&Key::NextProposal)
+        .unwrap_or(0)
+}
+
+fn superseded(env: &Env, key: &Key, proposal_id: u32) -> bool {
+    let admin_floor: u32 = env.storage().instance().get(&Key::AdminFloor).unwrap_or(0);
+    let floor: u32 = env.storage().persistent().get(key).unwrap_or(0);
+    proposal_id < admin_floor.max(floor)
+}
+
 #[contractimpl]
 impl NfaRegistry {
     pub fn __constructor(env: Env, admin: Address, timelock_secs: u64) {
@@ -148,10 +184,15 @@ impl NfaRegistry {
         env.storage().instance().get(&Key::Timelock).unwrap_or(0)
     }
 
+    /// Hands admin rights to `new_admin`. Both must sign. Proposals the old admin left pending can
+    /// no longer run: the new admin proposes again what it wants.
     pub fn transfer_admin(env: Env, new_admin: Address) -> Result<(), Error> {
         require_admin(&env)?;
         new_admin.require_auth();
         env.storage().instance().set(&Key::Admin, &new_admin);
+        env.storage()
+            .instance()
+            .set(&Key::AdminFloor, &next_proposal(&env));
         Ok(())
     }
 
@@ -198,7 +239,28 @@ impl NfaRegistry {
         Ok(id)
     }
 
-    /// Adds a proposed key once its timelock has passed. Anyone may call it.
+    /// Withdraws a pending proposal, immediately. The timelock is only useful if a bad key can be
+    /// stopped while it waits.
+    pub fn cancel_proposal(env: Env, proposal_id: u32) -> Result<(), Error> {
+        require_admin(&env)?;
+        let pkey = Key::Proposal(proposal_id);
+        let p: KeyProposal = env
+            .storage()
+            .persistent()
+            .get(&pkey)
+            .ok_or(Error::UnknownProposal)?;
+        env.storage().persistent().remove(&pkey);
+        ProposalCancelled {
+            bank_id: p.bank_id,
+            proposal_id,
+            key_hash: p.entry.key_hash,
+        }
+        .publish(&env);
+        Ok(())
+    }
+
+    /// Adds a proposed key once its timelock has passed. Anyone may call it, except for a proposal
+    /// that was cancelled or superseded.
     pub fn execute_key(env: Env, proposal_id: u32) -> Result<(), Error> {
         let pkey = Key::Proposal(proposal_id);
         let p: KeyProposal = env
@@ -208,6 +270,10 @@ impl NfaRegistry {
             .ok_or(Error::UnknownProposal)?;
         if env.ledger().timestamp() < p.eta {
             return Err(Error::TimelockNotElapsed);
+        }
+        let floor = Key::Floor(p.bank_id.clone(), p.entry.key_hash.clone());
+        if superseded(&env, &floor, proposal_id) {
+            return Err(Error::ProposalSuperseded);
         }
         let mut keys = keys_of(&env, &p.bank_id);
         if keys.iter().any(|k| {
@@ -245,7 +311,8 @@ impl NfaRegistry {
         Ok(())
     }
 
-    /// Revokes every entry with `key_hash` for `bank_id`, immediately.
+    /// Revokes every entry with `key_hash` for `bank_id`, immediately. Proposals already pending for
+    /// that key can't bring it back: that takes a new proposal.
     pub fn revoke_key(env: Env, bank_id: Symbol, key_hash: BytesN<32>) -> Result<(), Error> {
         require_admin(&env)?;
         let mut keys = keys_of(&env, &bank_id);
@@ -264,6 +331,8 @@ impl NfaRegistry {
         env.storage()
             .persistent()
             .set(&Key::Bank(bank_id.clone()), &keys);
+        let floor = Key::Floor(bank_id.clone(), key_hash.clone());
+        raise_floor(&env, &floor, next_proposal(&env));
         KeyRevoked { bank_id, key_hash }.publish(&env);
         Ok(())
     }

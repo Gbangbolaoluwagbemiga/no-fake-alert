@@ -87,7 +87,7 @@ export function buildApp({ net, desk, sell, rate, push, fund, kyc, diditWebhookS
   // Persist each finished job and count outcomes (off-chain stats, labelled as such in the UI).
   desk.teller.on("done", (_id: string, job: Job) => {
     void store.saveJob({ id: job.id, dealId: job.dealId, outcome: job.outcome, tx: job.tx, steps: job.steps });
-    void store.incr(`alerts.${job.outcome}`);
+    if (job.retryInMs === undefined) void store.incr(`alerts.${job.outcome}`);
     if (job.steps.some((s) => s.step === "dkim" && !s.ok)) void store.incr("alerts.forged_blocked");
     const proved = job.steps.find((s) => s.step === "proved");
     if (proved && proved.step === "proved") void store.incr("prove_ms_total", proved.witnessMs + proved.proveMs), void store.incr("proofs");

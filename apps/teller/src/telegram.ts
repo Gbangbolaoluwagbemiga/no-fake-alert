@@ -40,6 +40,7 @@ export function startTelegram(opts: {
   bot.on("message:photo", (ctx) => ctx.reply(SCREENSHOT_REPLY));
   bot.catch((e) => opts.log("telegram error", { error: String(e.error).slice(0, 200) }));
   opts.teller.on("done", (_id: string, job) => {
+    if (job.retryInMs !== undefined) return;
     void bot.api.sendMessage(opts.cfg.merchantChatId, jobNotification(job, opts.cfg.explorerTx)).catch((e) => opts.log("telegram send failed", { error: errMsg(e, 200) }));
   });
   void bot.start({ onStart: (me) => opts.log("telegram bot up", { bot: me.username }) });

@@ -396,3 +396,22 @@ Every non-obvious choice, with the date, the options considered and why. Newest 
 - **What the link proves:** that the chat opened the code made on that page. It does not prove wallet ownership, for the reasons in D-037: the messages carry only facts already public on-chain, and the bot can't move money. The server answers for a code, never for "who follows this address".
 - **Tests:** 4 more API tests; `apps/web/e2e/telegram.spec.ts` (the bot is stubbed, since a real one needs a person to tap Start).
 - **Lost update found on 2026-12-28:** in a live run the bot sent "released" for deal 114 but never "send exactly ₦…" when it opened. The event was indexed; the bot dropped the update after one failed lookup or send, without logging which. Both are now tried up to 4 times, and an update that is still lost is logged.
+
+## D-053 An outside audit's findings, and what we did (2026-12-30)
+
+An auditor reviewed the source and reported eight findings. We checked each one against the code; all eight had a real basis.
+
+| Finding | What we found | Result |
+|---|---|---|
+| Pending proposals can't be stopped | True. A proposal could also switch a revoked circuit back on, or replace a newer one | `cancel_proposal` on the registry and verifier; a revocation, a newer activation or a change of admin voids older proposals. 9 tests |
+| Teller can lose work | True for the watched folder and for any failed attempt. IMAP and Gmail did recover after a restart, by reading the last 1 to 2 days again | A queue on disk with retries (`apps/teller/src/spool.ts`). Checked by killing a running Teller with `kill -9`: the next run released the deal, once |
+| Webhooks aren't durably at-least-once | True. They were sent after the cursor moved, and given up after three tries | An outbox in Postgres, filled before the cursor moves, retried for about 2 days until a 2xx (or 410) |
+| The webhook address check has a gap | True. We also found one the audit missed: `[::ffff:127.0.0.1]` passed as public | The connection uses the address that was checked (`apps/api/src/webhook-send.ts`) |
+| Name matching accepts a repeated token | True: "ALPHA ALPHA" matched "ALPHA BETA" | Fixed |
+| An alert isn't a transaction | True, by design | Stated in the README's limits |
+| Recipient uniqueness depends on a shared commitment | True, by design. One alert still pays one order | Stated in the README's limits |
+| Gmail reads 25 messages | True | Reads every page, oldest first |
+
+- **Not redeployed:** the contracts can't be upgraded in place, and the escrow, attest, match-fund and arbitration contracts name their verifier and registry for good. Shipping `cancel_proposal` means six new contracts and moving away from the ones that hold the real GTBank and Opay payments. On testnet the admin is ours and no proposal is pending, so the gap can't hurt anyone there. It ships with the next contract release, and is required before mainnet ([MAINNET.md](MAINNET.md)).
+- **Consequence for the admin:** handing the contracts to a new admin voids anything still waiting, so pending changes are proposed again afterwards.
+- **Privacy:** Teller now keeps an unfinished email on the merchant's machine (readable only by that user) and deletes it once it's settled. Only a hash is remembered, for a week. An alert that failed every retry stays in `failed/` until the merchant removes it.

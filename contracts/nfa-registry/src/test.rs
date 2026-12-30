@@ -159,3 +159,53 @@ fn admin_transfer_needs_both_the_old_and_new_admin_to_sign() {
     assert!(signers.contains(&next), "new admin signed");
     assert_eq!(c.admin().unwrap(), next);
 }
+
+#[test]
+fn t13_a_cancelled_key_never_becomes_valid() {
+    let (env, c, _) = setup();
+    let pid = c.propose_key(&symbol_short!("GTBANK"), &entry(&env, 9, 0, 0));
+    c.cancel_proposal(&pid);
+    env.ledger().with_mut(|l| l.timestamp += TIMELOCK);
+    assert_eq!(c.try_execute_key(&pid), Err(Ok(Error::UnknownProposal)));
+    assert!(!valid(&env, &c, 9, 1, 2, 2_000_000, AlertKind::Credit));
+    assert_eq!(c.try_cancel_proposal(&pid), Err(Ok(Error::UnknownProposal)));
+}
+
+#[test]
+fn t13_only_the_admin_can_cancel() {
+    let (env, c, _) = setup();
+    let pid = c.propose_key(&symbol_short!("GTBANK"), &entry(&env, 9, 0, 0));
+    env.set_auths(&[]);
+    assert!(c.try_cancel_proposal(&pid).is_err());
+}
+
+#[test]
+fn t13_a_pending_proposal_cannot_restore_a_revoked_key() {
+    let (env, c, _) = setup();
+    add(&env, &c, entry(&env, 9, 0, 0));
+    let same_key = c.propose_key(&symbol_short!("GTBANK"), &entry(&env, 9, 0, 0));
+    let other_key = c.propose_key(&symbol_short!("GTBANK"), &entry(&env, 10, 0, 0));
+    c.revoke_key(&symbol_short!("GTBANK"), &h(&env, 9));
+    env.ledger().with_mut(|l| l.timestamp += TIMELOCK);
+    assert_eq!(
+        c.try_execute_key(&same_key),
+        Err(Ok(Error::ProposalSuperseded))
+    );
+    assert!(!valid(&env, &c, 9, 1, 2, 2_000_000, AlertKind::Credit));
+    // The bank's replacement key isn't held up by revoking the old one.
+    c.execute_key(&other_key);
+    assert!(valid(&env, &c, 10, 1, 2, 2_000_000, AlertKind::Credit));
+    // Bringing the revoked key back takes a new proposal and a full timelock.
+    add(&env, &c, entry(&env, 9, 0, 0));
+    assert!(valid(&env, &c, 9, 1, 2, 2_000_000, AlertKind::Credit));
+}
+
+#[test]
+fn t13_changing_the_admin_voids_pending_proposals() {
+    let (env, c, _) = setup();
+    let pid = c.propose_key(&symbol_short!("GTBANK"), &entry(&env, 9, 0, 0));
+    c.transfer_admin(&Address::generate(&env));
+    env.ledger().with_mut(|l| l.timestamp += TIMELOCK);
+    assert_eq!(c.try_execute_key(&pid), Err(Ok(Error::ProposalSuperseded)));
+    add(&env, &c, entry(&env, 9, 0, 0));
+}

@@ -62,6 +62,9 @@ export function startIndexer(
   everyMs = 6_000,
   /** Called with each newly stored batch (e.g. push notifications). Errors are logged, never fatal. */
   onEvents?: (events: IndexedEvent[]) => Promise<unknown>,
+  /** Called before the cursor moves past a batch. If it throws, the batch is read again. */
+  beforeSave?: (events: IndexedEvent[]) => Promise<unknown>,
+  decode: typeof decodeEvent = decodeEvent,
 ) {
   const server = new rpc.Server(net.rpcUrl);
   const names: Record<string, string> = {
@@ -85,7 +88,8 @@ export function startIndexer(
       ? { filters, cursor, limit: 200 }
       : { filters, startLedger: (await server.getHealth()).oldestLedger + 10, limit: 200 };
     const res = await server.getEvents(req as Parameters<typeof server.getEvents>[0]);
-    const events = res.events.map((e) => decodeEvent(e as never, names));
+    const events = res.events.map((e) => decode(e as never, names));
+    if (beforeSave && events.length) await beforeSave(events);
     await sink.save(events, res.cursor);
     if (onEvents && events.length) await onEvents(events).catch((e) => log("indexer hook failed", { error: errMsg(e) }));
     if (events.length || !state.indexed) state.indexed = await sink.eventCount();

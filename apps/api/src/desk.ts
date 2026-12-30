@@ -82,6 +82,7 @@ export async function startDesk(env: AppEnv, net: NfaNetwork, ops: StellarOps, l
     rpcChain(net, merchant.publicKey(), env.TELLER_SECRET, { bankId: "TESTBANK", emailHash: emailHash, last4: DESK.last4 }),
     nativeProver(env.BB_PATH, log),
     log,
+    { retryMs: [10_000, 45_000] },
   );
 
   async function findAd(): Promise<AdView | null> {

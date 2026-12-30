@@ -47,7 +47,7 @@ The pinned verifier (Nethermind's `rs-soroban-ultrahonk` at `1b40928`) checks th
 | **Working product (30)** | [/platforms](https://no-fake-alert.vercel.app/platforms): run the five beats yourself, with no wallet and no bank account. [/verify](https://no-fake-alert.vercel.app/verify): prove an alert in your own browser and open the receipt link. `verify-claims` re-checks every tx hash, contract and URL in these docs (it runs in CI) | **Two real banks with on-chain payments (GTBank credit, Opay debit), and Zenith credit in beta.** A real ₦119 GTBank transfer is verified on testnet ([`f48f8dce…4b83`](https://stellar.expert/explorer/testnet/tx/f48f8dceb49974b2ac54f1904038528e7096034f9030f343bdd76f5c430b4b83)) and a real ₦639 transfer released escrowed USDC ([`96226d8b…e26b`](https://stellar.expert/explorer/testnet/tx/96226d8b4b3de23dad9ac21b17efdd0af89169548f4a4e1f570ae245a511e26b)); two real transfers (₦208 and ₦1,025) were proven from both sides, Opay's debit alert and GTBank's credit alert (₦1,025 on the current escrow: [`7b5997f9…656f`](https://stellar.expert/explorer/testnet/tx/7b5997f9ecabca0347a61fbb2aaf62fdd74781bebcefa60138eafb08d6ff656f), [`a774c876…21f1`](https://stellar.expert/explorer/testnet/tx/a774c876ffb5b6329754ba7b1db44e49f50df9680219ac20d44cad27a3ce21f1)). Opay credit and GTBank debit alerts aren't supported yet; other banks still need their alerts checked. The public demo uses TestBank so anyone can run it |
 | **Innovation (25)** | A ZK proof of a DKIM-signed bank email, verified on Soroban through Protocol 25's BN254 host functions. One nullifier set shared across platforms ("never twice"). Teller, the agent that proves alerts while the merchant sleeps and whose key can't move funds | The upstream ZK verifier is unaudited |
 | **Market fit (25)** | The first buyer is named: naira P2P platforms and OTC desks ([docs/BUSINESS.md](docs/BUSINESS.md)). About ₦219 per verified order in network fees. Integration is one API call plus a webhook ([/developers](https://no-fake-alert.vercel.app/developers)). Traders on platforms that haven't integrated use [/verify](https://no-fake-alert.vercel.app/verify) | No platform has agreed to integrate yet, there are no outside users yet, and the pricing is proposed |
-| **Code quality (20)** | 55 threat-model rows, all tested (seven with a stated qualification) and each naming its test, plus one known limit with no defence in code, T56 ([docs/THREAT_MODEL.md](docs/THREAT_MODEL.md)). CI runs fmt, clippy, the contract, circuit and TypeScript tests, `verify-claims`, and a Playwright test against the live site; the other Playwright specs run against production by hand ([PROGRESS.md](PROGRESS.md)). All six deployed contracts pass `gh attestation verify`. SDK, Rust crate and MCP server, each documented and tested | The stellar.expert verified-source badge isn't showing yet |
+| **Code quality (20)** | 57 threat-model rows, all tested (seven with a stated qualification) and each naming its test, plus one known limit with no defence in code, T56 ([docs/THREAT_MODEL.md](docs/THREAT_MODEL.md)). CI runs fmt, clippy, the contract, circuit and TypeScript tests, `verify-claims`, and a Playwright test against the live site; the other Playwright specs run against production by hand ([PROGRESS.md](PROGRESS.md)). All six deployed contracts pass `gh attestation verify`. SDK, Rust crate and MCP server, each documented and tested | The stellar.expert verified-source badge isn't showing yet |
 
 ### Check every claim yourself
 
@@ -61,7 +61,7 @@ The pinned verifier (Nethermind's `rs-soroban-ultrahonk` at `1b40928`) checks th
 | The bank key is in an on-chain registry with a timelock | [`nfa_registry`](https://stellar.expert/explorer/testnet/contract/CCAGVCWZSVJK7HBS7GTKBGEYH22ZTA7TPUHIDMR76KPRQGW4AVCSQZVF) and the change log at [/banks](https://no-fake-alert.vercel.app/banks) |
 | Bigger merchant stake, bigger deal limit (staking tiers), enforced on-chain | `ad_tier` on any ad; a deal over the tier cap is refused with `AboveTierLimit` (#38), then accepted after staking: [tx ca7dea32](https://stellar.expert/explorer/testnet/tx/ca7dea32a9db908b363d7f58bb7fb85624e75f505d8b4dd6f5b99dee87e03e09) → [tx 34da59d8](https://stellar.expert/explorer/testnet/tx/34da59d8a99f7a7f951b81898adf93066699a1ff7ca967d25e7fef24ddf052c4) (`pnpm --filter @nofakealert/scripts e2e:testnet`) |
 | No single key can change bank keys, circuits, arbiters or escrow settings | Every admin is [`GAVA6PZ2…`](https://stellar.expert/explorer/testnet/account/GAVA6PZ2SVXDECRSVCGZ6FUHYTABB3X6HMLUCUIW2DIGSVCDAPFIK6MQ), a 2-of-3 multisig account with its master key disabled. One signature is refused; two are accepted: [tx a1a02eb3](https://stellar.expert/explorer/testnet/tx/a1a02eb3bec653a1f5a01402b594c2f9594fccb7d189f62c995c3182cf0e0d58) |
-| The deployed contracts are exactly this source | `stellar contract fetch --id <contract> -o c.wasm && gh attestation verify c.wasm --repo Gbangbolaoluwagbemiga/no-fake-alert` passes for all six contracts (GitHub build provenance): nfa-escrow and nfa-arbitration from release v0.7.0, nfa-attest from v0.5.0, the other three from v0.4.2. The deployed escrow and arbitration wasm also equal the v0.7.0 release's `SHA256SUMS`. Or `scripts/verify-wasm.sh`, which rebuilds each contract at the tag it was deployed from (`deployments/testnet.json`) and compares SHA-256 with `stellar contract fetch` (run it on Linux x86_64, like CI; on macOS arm64 nfa-attest differs only in function order, D-031). The wasm was built in GitHub Actions ([release workflow](.github/workflows/release-contracts.yml)) |
+| The deployed contracts are exactly the source at their release tags (`main` also has the undeployed `cancel_proposal`, D-053) | `stellar contract fetch --id <contract> -o c.wasm && gh attestation verify c.wasm --repo Gbangbolaoluwagbemiga/no-fake-alert` passes for all six contracts (GitHub build provenance): nfa-escrow and nfa-arbitration from release v0.7.0, nfa-attest from v0.5.0, the other three from v0.4.2. The deployed escrow and arbitration wasm also equal the v0.7.0 release's `SHA256SUMS`. Or `scripts/verify-wasm.sh`, which rebuilds each contract at the tag it was deployed from (`deployments/testnet.json`) and compares SHA-256 with `stellar contract fetch` (run it on Linux x86_64, like CI; on macOS arm64 nfa-attest differs only in function order, D-031). The wasm was built in GitHub Actions ([release workflow](.github/workflows/release-contracts.yml)) |
 | Every hash and contract in these docs is real | `pnpm --filter @nofakealert/scripts verify-claims` checks every transaction hash cited in the docs (all succeeded on testnet), every contract ID and the live URLs. It runs in CI |
 
 **Who pays and why they'd switch:** a naira P2P platform stops paying for fake-alert losses, appeals and manual payment checks with one integration (an API call to open an order, a webhook or one on-chain read to release). Its merchants stop checking alerts by hand. The pricing is proposed, not live, and **no platform has agreed to integrate**: the platforms on /platforms are fictional. See [docs/BUSINESS.md](docs/BUSINESS.md).
@@ -203,8 +203,8 @@ match-fund and TestBank Playwright specs against the local stack all pass.
 
 ```sh
 pnpm install
-pnpm -r test                                    # 346 TypeScript tests (+5 IMAP tests against a real mail server in CI; the SDK's native-proof test needs bb on PATH)
-cd contracts && cargo test --workspace          # 120 contract tests, incl. real-proof tests and property tests
+pnpm -r test                                    # 360 TypeScript tests (+5 IMAP tests against a real mail server in CI; the SDK's native-proof test needs bb on PATH)
+cd contracts && cargo test --workspace          # 129 contract tests, incl. real-proof tests and property tests
 cd circuits && nargo test --workspace           # 63 circuit tests
 E2E_BASE_URL=https://no-fake-alert.vercel.app pnpm --filter @nofakealert/web exec playwright test
                                                 # 43 browser tests: 36 on real testnet (passkeys included), 3 with a stubbed API, 4 page-only
@@ -257,8 +257,8 @@ More in [docs/EVIDENCE.md](docs/EVIDENCE.md).
 
 ## Threat model
 
-55 attacks, each with the tests that defend it, and one known limit with no defence in code (T56), are listed in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
-- **All 55 are tested:** each row names its test, and seven carry a stated qualification. T13's multisig is also shown on-chain (one signature refused, two accepted).
+57 attacks, each with the tests that defend it, and one known limit with no defence in code (T56), are listed in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
+- **All 57 are tested:** each row names its test, and seven carry a stated qualification. T13's multisig is also shown on-chain (one signature refused, two accepted).
 - **T20:** proving is local and the proofs are zero-knowledge (`UltraKeccakZKFlavor`, D-028), so the chain learns only the public outputs. The upstream ZK verifier code is unaudited (below).
 
 Highlights:
@@ -329,6 +329,9 @@ Anyone can check their own bank locally with `nfa template test` ([docs/ADD_A_BA
 - **The demo arbiter** is a key the API holds; a real deployment recruits independent arbiters.
 
 **Limits:**
+- **What "used once" means.** NFA guarantees that one signed bank alert pays one order or deal. It can't promise that about the bank transfer behind it: a bank could send two separately signed emails for one transfer. A second one could only pay another order for the same merchant and the same exact amount, opened before that email was dated; two such orders can't be open at once.
+- **One merchant, two registrations.** Amounts are kept unique per registered recipient: bank, salted hash of the alert address, and last 4 digits. If two platforms register the same merchant with different salts, they count as two recipients and could ask for the same amount. One alert still pays only one of the two orders, so nothing is paid twice; platforms should use the commitment the merchant's Teller gives them.
+- **Cancelling a pending key or circuit change** is in the source and tested, but not in the contracts deployed on testnet, which predate it (D-053). There, a bad proposal can only be revoked after it runs.
 - The registry is trusted but transparent: timelocked additions, events, immediate revoke, and a 2-of-3 multisig admin. On testnet the three signer keys are held by one person; on mainnet they belong to three different people ([docs/MAINNET.md](docs/MAINNET.md)).
 - Auto-release needs email alerts.
 - Bank templates need upkeep when banks change their emails.
@@ -374,4 +377,4 @@ Every package has its own README.
 | `scripts/` | deploy, e2e, toolchain |
 | `docs/` | Documentation |
 
-Built for **Stellar Hacks: Full Orbit** by Gbangbola Oluwagbemiga Philip, founder of SecureFlow (winner, Scaffold Stellar Hackathon 2025). Licence: Apache-2.0.
+Built for **Stellar Hacks: Full Orbit** by Gbangbola Oluwagbemiga Philip, founder of SecureFlow. Licence: Apache-2.0.

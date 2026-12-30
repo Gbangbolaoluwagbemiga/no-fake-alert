@@ -44,6 +44,9 @@ export interface GmailWatcher {
   close(): void;
 }
 
+/** 5,000 alerts in the two days the query covers. */
+const MAX_PAGES = 50;
+
 export function watchGmail(cfg: GmailConfig, submit: (eml: string, id: string) => void, log: Log = () => {}, fetchImpl: Fetch = fetch): GmailWatcher {
   const query = gmailQuery(cfg.from, cfg.newerThanDays);
   const done = new Set<string>();
@@ -72,14 +75,28 @@ export function watchGmail(cfg: GmailConfig, submit: (eml: string, id: string) =
   }
 
   async function run(): Promise<number> {
-    const list = await get<{ messages?: Array<{ id: string }> }>(`/messages?maxResults=25&q=${encodeURIComponent(query)}`);
+    // Gmail lists newest first, a page at a time: read every page, then work oldest first.
+    const ids: string[] = [];
+    let page: string | undefined;
+    for (let i = 0; i < MAX_PAGES; i++) {
+      const list = await get<{ messages?: Array<{ id: string }>; nextPageToken?: string }>(`/messages?maxResults=100&q=${encodeURIComponent(query)}${page ? `&pageToken=${encodeURIComponent(page)}` : ""}`);
+      ids.push(...(list.messages ?? []).map((m) => m.id));
+      page = list.nextPageToken;
+      if (!page) break;
+    }
+    if (page) log("gmail: more alerts than Teller reads; the oldest were skipped", { read: ids.length });
     let n = 0;
-    for (const { id } of list.messages ?? []) {
+    for (const id of ids.reverse()) {
       if (done.has(id)) continue;
-      const m = await get<{ id: string; raw: string }>(`/messages/${encodeURIComponent(id)}?format=raw`);
-      done.add(id);
-      submit(decodeRaw(m.raw), `gmail:${id}`);
-      n++;
+      try {
+        const m = await get<{ id: string; raw: string }>(`/messages/${encodeURIComponent(id)}?format=raw`);
+        submit(decodeRaw(m.raw), `gmail:${id}`);
+        done.add(id); // only once Teller has it
+        n++;
+      } catch (e) {
+        // One unreadable message (deleted, say) must not hide the others; the next check tries it again.
+        log("gmail message failed", { id, error: errMsg(e, 200) });
+      }
     }
     return n;
   }

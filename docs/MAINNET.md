@@ -17,6 +17,7 @@ What the admin **cannot** do, by construction (tests in `contracts/nfa-escrow/sr
 
 What the admin **can** do, and how it's contained:
 - propose bank keys and circuits: timelocked, evented and shown in the public changelog;
+- cancel a pending proposal (`cancel_proposal`, in the source since D-053; mainnet must launch with it);
 - revoke a key or circuit immediately (emergency response if a bank's DKIM key leaks);
 - add or remove arbiters, and allow contracts to consume nullifiers (`set_consumer`).
 

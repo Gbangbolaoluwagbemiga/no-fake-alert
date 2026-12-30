@@ -35,6 +35,10 @@ enum Key {
     Circuit(Symbol),
     Consumer(Address),
     Nullifier(BytesN<32>),
+    /// Lowest proposal id that may still run, for one circuit.
+    Floor(Symbol),
+    /// Lowest proposal id that may still run, set when the admin changes.
+    AdminFloor,
 }
 
 #[contracttype]
@@ -70,6 +74,13 @@ pub struct CircuitRegistered {
     pub circuit_id: Symbol,
     pub proposal_id: u32,
     pub vk_hash: BytesN<32>,
+}
+
+#[contractevent(topics = ["proposal_cancelled"])]
+pub struct ProposalCancelled {
+    #[topic]
+    pub circuit_id: Symbol,
+    pub proposal_id: u32,
 }
 
 #[contractevent(topics = ["circuit_revoked"])]
@@ -149,6 +160,28 @@ fn load_circuit(env: &Env, circuit_id: &Symbol) -> Result<CircuitEntry, Error> {
     Ok(entry)
 }
 
+/// Proposals numbered below the floor can never run. A revocation, a newer activation or a change
+/// of admin raises it, so an old approval can't undo a later decision once its timelock passes.
+fn raise_floor(env: &Env, key: &Key, floor: u32) {
+    env.storage().persistent().set(key, &floor);
+    env.storage()
+        .persistent()
+        .extend_ttl(key, TTL_THRESHOLD, TTL_EXTEND);
+}
+
+fn next_proposal(env: &Env) -> u32 {
+    env.storage()
+        .instance()
+        .get(&Key::NextProposal)
+        .unwrap_or(0)
+}
+
+fn superseded(env: &Env, key: &Key, proposal_id: u32) -> bool {
+    let admin_floor: u32 = env.storage().instance().get(&Key::AdminFloor).unwrap_or(0);
+    let floor: u32 = env.storage().persistent().get(key).unwrap_or(0);
+    proposal_id < admin_floor.max(floor)
+}
+
 #[contractimpl]
 impl NfaVerifier {
     /// `timelock_secs`: delay between proposing and activating a circuit. 48h on mainnet;
@@ -167,11 +200,15 @@ impl NfaVerifier {
         env.storage().instance().get(&Key::Timelock).unwrap_or(0)
     }
 
-    /// Hands admin rights to `new_admin` (e.g. a multisig account). Both must sign.
+    /// Hands admin rights to `new_admin` (e.g. a multisig account). Both must sign. Proposals the
+    /// old admin left pending can no longer run: the new admin proposes again what it wants.
     pub fn transfer_admin(env: Env, new_admin: Address) -> Result<(), Error> {
         require_admin(&env)?;
         new_admin.require_auth();
         env.storage().instance().set(&Key::Admin, &new_admin);
+        env.storage()
+            .instance()
+            .set(&Key::AdminFloor, &next_proposal(&env));
         Ok(())
     }
 
@@ -229,7 +266,27 @@ impl NfaVerifier {
         Ok(id)
     }
 
-    /// Activates a proposal once its timelock has passed. Anyone may call it.
+    /// Withdraws a pending proposal, immediately. The timelock is only useful if a bad change can
+    /// be stopped while it waits.
+    pub fn cancel_proposal(env: Env, proposal_id: u32) -> Result<(), Error> {
+        require_admin(&env)?;
+        let key = Key::Proposal(proposal_id);
+        let p: Proposal = env
+            .storage()
+            .persistent()
+            .get(&key)
+            .ok_or(Error::UnknownProposal)?;
+        env.storage().persistent().remove(&key);
+        ProposalCancelled {
+            circuit_id: p.circuit_id,
+            proposal_id,
+        }
+        .publish(&env);
+        Ok(())
+    }
+
+    /// Activates a proposal once its timelock has passed. Anyone may call it, except for a proposal
+    /// that was cancelled or superseded.
     pub fn execute_circuit(env: Env, proposal_id: u32) -> Result<(), Error> {
         let key = Key::Proposal(proposal_id);
         let p: Proposal = env
@@ -240,7 +297,12 @@ impl NfaVerifier {
         if env.ledger().timestamp() < p.eta {
             return Err(Error::TimelockNotElapsed);
         }
+        let floor = Key::Floor(p.circuit_id.clone());
+        if superseded(&env, &floor, proposal_id) {
+            return Err(Error::ProposalSuperseded);
+        }
         env.storage().persistent().remove(&key);
+        raise_floor(&env, &floor, proposal_id + 1);
         let ckey = Key::Circuit(p.circuit_id.clone());
         env.storage().persistent().set(&ckey, &p.entry);
         env.storage()
@@ -255,7 +317,8 @@ impl NfaVerifier {
         Ok(())
     }
 
-    /// Disables a circuit immediately (e.g. a template bug). Proofs for it are rejected from now on.
+    /// Disables a circuit immediately (e.g. a template bug). Proofs for it are rejected from now on,
+    /// and proposals already pending for it can't switch it back on: that takes a new proposal.
     pub fn revoke_circuit(env: Env, circuit_id: Symbol) -> Result<(), Error> {
         require_admin(&env)?;
         let mut entry = load_circuit(&env, &circuit_id)?;
@@ -263,6 +326,7 @@ impl NfaVerifier {
         env.storage()
             .persistent()
             .set(&Key::Circuit(circuit_id.clone()), &entry);
+        raise_floor(&env, &Key::Floor(circuit_id.clone()), next_proposal(&env));
         CircuitRevoked { circuit_id }.publish(&env);
         Ok(())
     }

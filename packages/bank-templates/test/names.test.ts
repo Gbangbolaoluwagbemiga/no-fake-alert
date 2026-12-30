@@ -14,6 +14,9 @@ describe("KYC name match (T19)", () => {
     expect(compareNames("CHIOMA OKAFOR", "Tunde Adebayo")).toBe("mismatch");
     expect(compareNames("ADEBAYO", "Tunde Adebayo")).toBe("mismatch"); // one token is too weak
     expect(compareNames("ADEBAYO KEMI", "Tunde Adebayo")).toBe("mismatch");
+    // A repeated token doesn't stand in for a missing one, and a name printed twice still matches.
+    expect(compareNames("ADEBAYO ADEBAYO", "Tunde Adebayo")).toBe("mismatch");
+    expect(compareNames("ADEBAYO TUNDE TUNDE", "Tunde Adebayo")).toBe("match");
     expect(compareNames("", "Tunde Adebayo")).toBe("mismatch");
   });
 });

@@ -115,6 +115,8 @@ pub enum VerifierError {
     NotAConsumer = 11,
     NullifierUsed = 12,
     AlreadyInitialized = 13,
+    /// The proposal is older than a revocation, a newer activation or a change of admin.
+    ProposalSuperseded = 14,
 }
 
 #[contractclient(name = "VerifierClient")]

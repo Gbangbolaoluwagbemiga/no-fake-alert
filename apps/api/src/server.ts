@@ -96,7 +96,8 @@ void topUpAll();
 setInterval(() => void topUpAll(), 5 * 60_000).unref();
 
 const telegram = env.TELEGRAM_BOT_TOKEN ? startTelegram({ token: env.TELEGRAM_BOT_TOKEN, net: TESTNET, store, webUrl: env.WEB_URL, log }) : undefined;
-const indexer = startIndexer(TESTNET, store, log, 6_000, (events) => Promise.allSettled([push.notify(events), platforms.onEvents(events), ...(telegram ? [telegram.service.notify(events)] : [])]));
+const indexer = startIndexer(TESTNET, store, log, 6_000, (events) => Promise.allSettled([push.notify(events), platforms.pump(), ...(telegram ? [telegram.service.notify(events)] : [])]), platforms.queue);
+platforms.start();
 const app = buildApp({
   indexer: indexer.state,
   relayer,

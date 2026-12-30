@@ -4,7 +4,7 @@ You are building **No Fake Alert (NFA)** for **Stellar Hacks: Full Orbit** (Dora
 
 > **DECISION (2026-12-10, owner): No Fake Alert is FINAL.** There is no fallback product and no pivot. Every technical obstacle gets solved inside NFA (see Gate 1's escalation ladder). Don't propose building something else.
 
-The owner is Gbangbola Oluwagbemiga Philip, founder of SecureFlow, winner of the Scaffold Stellar Hackathon 2025. They want to **win**, not to ship another average hackathon project. When the build is done, a separate Claude session will review and grade everything in this folder against the judging criteria. Build so that review finds real, working, tested, honest work.
+The owner is Gbangbola Oluwagbemiga Philip, founder of SecureFlow. They want to **win**, not to ship another average hackathon project. When the build is done, a separate Claude session will review and grade everything in this folder against the judging criteria. Build so that review finds real, working, tested, honest work.
 
 ---
 
@@ -687,7 +687,7 @@ Record the results (no private data) in `docs/BANKS.md`. Also find the official 
    - disputes involve a human;
    - testnet only.
 10. SDK, Rust crate and MCP usage.
-11. Built for Stellar Hacks: Full Orbit. Mention the team background (Scaffold Stellar 2025 winner, Lagos community meetup) briefly and factually.
+11. Built for Stellar Hacks: Full Orbit. Mention the team background (founder of SecureFlow, Lagos community meetup) briefly and factually.
 
 ## 10. Demo (write `docs/DEMO.md`; about 3 minutes)
 **Demo rules:**

@@ -97,8 +97,8 @@ export async function watchImap(cfg: ImapConfig, submit: (eml: string, id: strin
       if (done.has(key)) continue;
       const msg = await c.fetchOne(String(uid), { source: true }, { uid: true });
       if (!msg || !msg.source) continue;
-      done.add(key);
       submit(msg.source.toString("utf8"), `imap:${uid}`);
+      done.add(key); // only once Teller has it
       await c.messageFlagsAdd(String(uid), ["\\Seen"], { uid: true });
       n++;
     }

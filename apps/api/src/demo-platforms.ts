@@ -306,7 +306,7 @@ export async function startDemoPlatforms(o: { env: AppEnv; net: NfaNetwork; ops:
         released: d.released ?? null,
         reuse: d.reuse ?? null,
         emails: d.emails,
-        deliveries: o.platforms.deliveries(keys[p].publicKey()).filter((x) => x.orderId === d.orderId),
+        deliveries: (await o.platforms.deliveries(keys[p].publicKey())).filter((x) => x.orderId === d.orderId),
       });
     });
 

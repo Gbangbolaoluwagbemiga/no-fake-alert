@@ -369,3 +369,83 @@ fn gtbank_proof_with_an_edited_amount_is_rejected() {
         Err(Ok(VerifierError::InvalidProof))
     );
 }
+
+fn propose_tb(s: &Setup) -> u32 {
+    s.client.propose_circuit(
+        &symbol_short!("tb_credit"),
+        &symbol_short!("TESTBANK"),
+        &AlertKind::Credit,
+        &BindingMethod::ToAddress,
+        &ProofSystem::UltraHonkKeccakZk,
+        &Bytes::from_slice(&s.env, VK),
+    )
+}
+
+#[test]
+fn t13_a_cancelled_proposal_never_runs() {
+    let s = setup();
+    let pid = propose_tb(&s);
+    s.client.cancel_proposal(&pid);
+    s.env.ledger().with_mut(|l| l.timestamp += TIMELOCK);
+    assert_eq!(
+        s.client.try_execute_circuit(&pid),
+        Err(Ok(VerifierError::UnknownProposal))
+    );
+    assert_eq!(
+        s.client.try_cancel_proposal(&pid),
+        Err(Ok(VerifierError::UnknownProposal))
+    );
+}
+
+#[test]
+fn t13_only_the_admin_can_cancel() {
+    let s = setup();
+    let pid = propose_tb(&s);
+    s.env.set_auths(&[]);
+    assert!(s.client.try_cancel_proposal(&pid).is_err());
+}
+
+#[test]
+fn t13_a_pending_proposal_cannot_undo_a_revocation() {
+    let s = setup();
+    register(&s);
+    let pending = propose_tb(&s);
+    s.client.revoke_circuit(&symbol_short!("tb_credit"));
+    s.env.ledger().with_mut(|l| l.timestamp += TIMELOCK);
+    assert_eq!(
+        s.client.try_execute_circuit(&pending),
+        Err(Ok(VerifierError::ProposalSuperseded))
+    );
+    // Bringing it back takes a new proposal and a full timelock.
+    register(&s);
+    assert_eq!(
+        s.client.circuit(&symbol_short!("tb_credit")).bank_id,
+        symbol_short!("TESTBANK")
+    );
+}
+
+#[test]
+fn t13_an_older_proposal_cannot_replace_a_newer_activation() {
+    let s = setup();
+    let old = propose_tb(&s);
+    let new = propose_tb(&s);
+    s.env.ledger().with_mut(|l| l.timestamp += TIMELOCK);
+    s.client.execute_circuit(&new);
+    assert_eq!(
+        s.client.try_execute_circuit(&old),
+        Err(Ok(VerifierError::ProposalSuperseded))
+    );
+}
+
+#[test]
+fn t13_changing_the_admin_voids_pending_proposals() {
+    let s = setup();
+    let pid = propose_tb(&s);
+    s.client.transfer_admin(&Address::generate(&s.env));
+    s.env.ledger().with_mut(|l| l.timestamp += TIMELOCK);
+    assert_eq!(
+        s.client.try_execute_circuit(&pid),
+        Err(Ok(VerifierError::ProposalSuperseded))
+    );
+    register(&s);
+}

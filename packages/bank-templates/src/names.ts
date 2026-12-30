@@ -31,7 +31,8 @@ export type NameMatch = "match" | "partial" | "mismatch";
  * - `mismatch`: anything else, e.g. a different person's account paid.
  */
 export function compareNames(onAlert: string, verified: string): NameMatch {
-  const a = nameTokens(onAlert);
+  // Sets on both sides: a repeated token must not stand in for a missing one.
+  const a = [...new Set(nameTokens(onAlert))];
   const v = new Set(nameTokens(verified));
   if (a.length === 0 || v.size === 0) return "mismatch";
   const inV = a.filter((t) => v.has(t)).length;
