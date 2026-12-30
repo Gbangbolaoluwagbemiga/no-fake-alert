@@ -10,6 +10,8 @@ const EURC = new Asset("EURC", "GB3Q6QDZYTHWT7E5PVS3W7FUT5GVAFC5KSZFFLPU25GO7VTC
 test("EURC on testnet: take the desk's EURC ad, a forged alert is blocked, the real alert releases EURC", async ({ page }) => {
   const { desk } = (await (await fetch(`${API}/healthz`)).json()) as { desk: { eurcAdId: number | null } };
   test.skip(desk.eurcAdId === null, "the desk holds no EURC (Circle's faucet is a web form)");
+  const ad = await reader().ad(desk.eurcAdId!);
+  test.skip(ad.liquidity < 10_000_000n, "the desk's EURC ad is empty; send testnet EURC from faucet.circle.com to the desk");
 
   const buyer = Keypair.random();
   expect((await fetch(`https://friendbot.stellar.org/?addr=${buyer.publicKey()}`)).ok).toBe(true);
@@ -38,4 +40,10 @@ test("EURC on testnet: take the desk's EURC ad, a forged alert is blocked, the r
   expect((await reader().deal(dealId)).state).toBe(3);
   const paid = (await horizon.loadAccount(buyer.publicKey())).balances.find((b) => "asset_code" in b && b.asset_code === "EURC");
   expect(paid?.balance).toBe("1.0000000");
+
+  // EURC can't be bought on testnet, so give it back: each run would otherwise use up the desk's stock.
+  const giveBack = new TransactionBuilder(await horizon.loadAccount(buyer.publicKey()), { fee: BASE_FEE, networkPassphrase: TESTNET.networkPassphrase })
+    .addOperation(Operation.payment({ destination: ad.merchant, asset: EURC, amount: "1" })).setTimeout(60).build();
+  giveBack.sign(buyer);
+  await horizon.submitTransaction(giveBack);
 });

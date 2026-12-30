@@ -51,7 +51,8 @@ export function SpotTheFake() {
   return (
     <section aria-labelledby="spot-title" data-testid="spot-the-fake" className="relative mx-auto w-full max-w-[560px]">
       <div className="absolute -inset-10 -z-10 rounded-full bg-verified/10 blur-3xl" />
-      <h2 id="spot-title" className="mb-3 font-display text-xl font-semibold sm:text-2xl">One of these is forged. Which do you trust?</h2>
+      <h2 id="spot-title" className="font-display text-xl font-semibold sm:text-2xl">One of these is forged. Which do you trust?</h2>
+      <p className="mb-3 mt-1 text-sm text-muted-foreground">Made-up alerts from TestBank, our fictional bank.</p>
       <div className="grid grid-cols-2 gap-3 sm:gap-4">
         {([0, 1] as const).map((slot) => (
           <AlertCard key={slot} name={slot === 0 ? "A" : "B"} eml={ALERTS[order[slot]]!} verdict={answered ? genuine[slot] : null} checking={phase === "checking"} picked={picked === slot} onPick={() => void check(slot)} />
@@ -79,7 +80,7 @@ export function SpotTheFake() {
                 <span className="flex items-center gap-2"><Loader2 className="size-4 animate-spin" /> Checking the bank&apos;s signature on both…</span>
               ) : (
                 <>
-                  <span>{phase === "failed" ? "The check couldn't load. Please try again." : "Made-up alerts from TestBank, our fictional bank."}</span>
+                  <span>{phase === "failed" ? "The check couldn't load. Please try again." : "Pick one, or see the answer."}</span>
                   <Button variant="ghost" size="sm" onClick={() => void check(null)}>Skip, show me</Button>
                 </>
               )}

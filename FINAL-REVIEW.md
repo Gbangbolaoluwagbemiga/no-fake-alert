@@ -62,7 +62,7 @@ Two proofs of the same kind had very different fees:
 | Same tests on the builder's machine, with those emails | 369 passed, 7 skipped |
 | `verify-claims` | Passes: 190 transactions, 25 contracts, 37 documents, 7 real-bank proofs, governance, 58 threats |
 | Is `verify-claims` able to fail? | Yes. With a wrong naira amount, USDC amount and governance account put in on purpose, it rejected all three |
-| Browser suite on the live site | Being rerun after the changes above. The previous run found the busy-server problem in the first table |
+| Browser suite on the live site | 56 tests: 54 passed, 1 skipped (T19, next row), 1 failed. The failure was the EURC trade: the demo desk had run out of test EURC, which only comes from Circle's web faucet. The test now returns what it uses ([run](https://github.com/Gbangbolaoluwagbemiga/no-fake-alert/actions/runs/52762482605)) |
 | Held payment (T19), on a local stack | Passed. The live site takes only a real ID, so this test can't run there |
 
 Skipped tests need something a clean clone doesn't have, such as a private bank email or a mail server. The README lists them.

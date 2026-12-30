@@ -4,10 +4,12 @@ import EVIDENCE from "../../../deployments/real-bank-evidence.json";
 test("spot the fake: the browser checks both signatures, and exactly one alert is genuine", async ({ page }) => {
   await page.goto("/");
   const game = page.getByTestId("spot-the-fake");
+  await expect(game.getByText("our fictional bank")).toBeVisible();
   for (const answer of ["I trust alert A", "I trust alert B", "Skip, show me"]) {
     await game.getByRole("button", { name: answer }).click();
     await expect(game.getByText("Signature valid")).toHaveCount(1);
     await expect(game.getByText("Signature broken")).toHaveCount(1);
+    await expect(game.getByText("our fictional bank")).toBeVisible();
     await game.getByRole("button", { name: "Again" }).click();
   }
 });
