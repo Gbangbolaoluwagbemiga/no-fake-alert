@@ -20,13 +20,13 @@ Network: **Stellar testnet**. App: https://no-fake-alert.vercel.app. Source: htt
 1. A platform opens an order: `open_order` with its order id, the merchant's bank, recipient (salted inbox hash or account last 4) and naira amount. The contract can add a unique ₦1–₦999 so the amount alone identifies the order.
 2. The buyer pays. The merchant's Teller (any-platform mode) sees the alert, finds the order with `order_for_amount`, proves it locally and calls `submit_proof`, which anyone may call.
 3. The order becomes `Verified`. The platform reads it with `is_verified` or gets a signed `payment_verified` webhook, then releases on its own side.
-4. The alert's nullifier is spent for **every** platform: it can't pay a second order anywhere.
+4. The alert's nullifier is spent for **every** platform that uses NFA: that alert can't pay a second order on any of them.
 
 `nfa_attest` holds no funds and has no admin.
 
 ## Alert receipts for traders on any platform
 
-A trader proves one alert in the browser at `/verify` and shares `/r/<id>`. The receipt page (or `checkReceipt` in the SDK) re-runs `nfa_verifier.verify` and `nfa_registry.is_valid` against Stellar. A receipt spends nothing on-chain: check `sameAlert` for other receipts made from the same alert. TestBank in the browser for now; GTBank (credit) is registered and proves through Teller; a real GTBank transfer is verified on testnet.
+A trader proves one alert in the browser at `/verify` and shares `/r/<id>`. The receipt page (or `checkReceipt` in the SDK) re-runs `nfa_verifier.verify` and `nfa_registry.is_valid` against Stellar. A receipt spends nothing on-chain: check `sameAlert` for other receipts made from the same alert. Banks that prove in the browser: TestBank (demo), GTBank and Zenith (beta) credit alerts, and Opay debit alerts. NFA guarantees one payment per signed alert, not per bank transfer; the bank's signature and NFA's key registry are still trusted.
 
 ## The reference marketplace loop
 

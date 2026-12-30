@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError, neverLoaded } from "@/components/app/load-error";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ConnectButton } from "@/components/app/connect-button";
@@ -123,9 +124,9 @@ export function MarketView() {
         )}
 
         <div className="mt-10 grid gap-4">
-          {ads.isLoading && Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-36 rounded-3xl" />)}
-          {ads.error && <p className="rounded-2xl border border-forged/30 bg-forged/5 p-5 text-sm text-forged">Couldn&apos;t read ads from the chain. Testnet RPC may be slow; retrying.</p>}
-          {!ads.isLoading && list.length === 0 && !ads.error && (
+          {ads.isLoading && !neverLoaded(ads) && Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-36 rounded-3xl" />)}
+          {neverLoaded(ads) && <LoadError what="the ads" onRetry={() => void ads.refetch()} />}
+          {ads.data && list.length === 0 && (
             <div className="rounded-3xl border border-dashed p-12 text-center text-muted-foreground">{t("market.empty")}{!showOffline && " Try showing offline Tellers."}</div>
           )}
           <AnimatePresence>
@@ -142,7 +143,7 @@ export function MarketView() {
                   {isDesk && <div className="absolute -right-20 -top-20 size-56 rounded-full bg-verified/10 blur-3xl" />}
                   <div className="relative grid items-center gap-5 md:grid-cols-[1.4fr_1fr_1fr_1fr_auto]">
                     <div className="flex items-center gap-4">
-                      <div className={cn("flex size-12 items-center justify-center rounded-2xl font-display text-lg font-bold", isDesk ? "bg-verified text-primary-foreground" : "bg-secondary")}>
+                      <div className={cn("flex size-12 shrink-0 items-center justify-center rounded-2xl font-display text-lg font-bold", isDesk ? "bg-verified text-primary-foreground" : "bg-secondary")}>
                         {isCloud ? "CD" : isDesk ? "DD" : ad.merchant.slice(1, 3)}
                       </div>
                       <div>

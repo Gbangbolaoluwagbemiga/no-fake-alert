@@ -20,7 +20,7 @@ Banks such as GTBank, Opay and Zenith sign their alert emails with DKIM. Change 
 2. **Pay.** The buyer makes an ordinary bank transfer. The merchant's bank emails its usual alert.
 3. **Prove.** Teller, the merchant's agent, checks the signature and makes a zero-knowledge proof: this bank credited this exact amount to this merchant, after the order opened.
 4. **Paid.** A Soroban contract verifies the proof and marks the order paid. This took 11 seconds from alert to verified in our [recorded run](https://stellar.expert/explorer/testnet/tx/198eb5692ee81f97114be77b7190d976fb924cf0af1e8131c96badb19c6f0142).
-5. **Never twice.** The alert is now spent. Every platform's next attempt to use it is refused.
+5. **Never twice.** That alert is now spent. Every platform's next attempt to use the same alert is refused.
 
 ![One live run: the forged alert is rejected, the real payment is proven, and reusing the alert on a second platform is refused](https://raw.githubusercontent.com/Gbangbolaoluwagbemiga/no-fake-alert/main/docs/media/platform-order-proven.png)
 
@@ -41,8 +41,8 @@ I made five real naira transfers into a GTBank account. Each was proven from the
 ## Key features
 
 - **Proof of payment for any platform.** A platform keeps its users, order book and escrow. It opens an order through our API and gets an on-chain result plus a signed webhook. The contract that records payments, `nfa_attest`, holds no funds and has no admin.
-- **Protection no single platform can build alone.** Spent alerts are recorded in one place for every platform, so the same alert can't be cashed on a second one.
-- **Teller, an agent that can't steal.** It runs on the merchant's own computer or cloud account, day and night. Its key can't move funds, and no AI model is involved in payment decisions.
+- **Protection no single platform can build alone.** Spent alerts are recorded in one place for every platform, so the same alert can't pay a second order on another one.
+- **Teller, an agent that can't move your money.** It runs on the merchant's own computer or cloud account, day and night. Its key can only report that it's running and flag a payment as not received, and no AI model is involved in payment decisions.
 - **Verify an alert.** A trader on any platform can prove an alert in the browser and share a receipt link. The email never leaves the device.
 - **A complete reference app.** Our USDC marketplace runs the harder cases too: a buyer who paid but wasn't credited, bonded disputes with an arbiter, and late transfers. It has passkey wallets and sponsored fees.
 - **Stolen-account check with real ID.** A buyer verifies once per wallet with Didit (ID document and selfie), and it covers every later deal. I completed a real check on the live site on 2026-12-28. If the naira then comes from an account in someone else's name, Teller holds the trade for the merchant to review. You can also try it with a typed name, which is labelled as a mock.
@@ -52,11 +52,11 @@ I made five real naira transfers into a GTBank account. Each was proven from the
 
 Protocol 25 (X-Ray) added BN254 and Poseidon host functions that "enable efficient on-chain verification of zk-SNARK proofs" ([SDF](https://stellar.org/blog/developers/announcing-stellar-x-ray-protocol-25)). Our verifier uses the BN254 functions. Verifying a proof and releasing USDC takes about 82M CPU instructions, 21% of one transaction's limit.
 
-In our recorded run, opening and proving one order cost 1.403 test XLM, about ₦219 or $0.16 at the 2026-12-21 price. That's an estimate, because storage fees move: the ₦119 proof cost 424.69 test XLM when testnet's storage price spiked, and the ₦938 proof cost 0.15.
+In our recorded run, opening and proving one order cost 1.403 test XLM, about ₦219 or $0.16 at the 2026-12-21 price. Nearly all of that is storage rent, and rent moves. The most recent orders cost about 0.40 test XLM. The ₦119 proof cost 424.69 because testnet was then storing more data than its target size; the ₦938 proof cost 0.15 ([breakdown](https://github.com/Gbangbolaoluwagbemiga/no-fake-alert/blob/main/docs/BENCHMARKS.md#why-one-proof-cost-425-xlm)). We haven't measured mainnet fees.
 
 ## Who it's for
 
-The first customers would be **naira P2P platforms and OTC desks**, which carry the cost of fake alerts in losses, appeals and support. One integration replaces the manual check for all their merchants. We plan to charge per verified order. The pricing is a proposal, not live ([business notes](https://github.com/Gbangbolaoluwagbemiga/no-fake-alert/blob/main/docs/BUSINESS.md)).
+The first customers would be **naira P2P platforms and OTC desks**, which carry the cost of fake alerts in losses, appeals and support. One integration replaces the manual check for all their merchants. We plan to charge per verified order. The pricing is a proposal: it isn't live, and we haven't shown it would be profitable ([business notes](https://github.com/Gbangbolaoluwagbemiga/no-fake-alert/blob/main/docs/BUSINESS.md)).
 
 ## Test it yourself in two minutes
 
@@ -78,16 +78,19 @@ TestBank is a fictional bank with a real signing key in our on-chain registry. T
 ## Tested
 
 - 129 contract tests, 63 circuit tests and 365 TypeScript tests, all run in CI
-- 43 browser tests against the live site, 36 of them on real testnet
+- 50 browser tests, 36 of them on real testnet
 - 58 threats listed: 57 name the test that covers them, and one is a stated limit with no defence in code ([threat model](https://github.com/Gbangbolaoluwagbemiga/no-fake-alert/blob/main/docs/THREAT_MODEL.md))
 - All six deployed contracts match the public source at their release tags, checkable with `gh attestation verify`
-- `verify-claims` re-checks every transaction and contract cited in our docs, and runs in CI
+- `verify-claims` re-checks every transaction and contract cited in our docs, decodes the seven real-bank proofs down to the naira amount, and runs in CI
 
 ## What isn't done yet
 
 - **Testnet only.** We know of no outside users, and no platform has integrated. The two platforms in the demo are fictional, and I made all five real transfers. The [stats page](https://no-fake-alert.vercel.app/stats) counts wallets it doesn't recognise separately. Our browser tests and recordings create new wallets, so they show up there too.
 - **Bank coverage is early.** GTBank credit and Opay debit alerts have paid or claimed on-chain. Zenith credit alerts are in beta: a real alert passes the live verifier, but no real Zenith transfer has paid an order. Access Bank proofs can be tested but can't pay anything yet. Other banks aren't supported.
 - **You still trust some things:** the bank's email signature, and our registry of bank keys. A 2-of-3 multisig behind a timelock controls the registry, and on testnet one person holds all three keys.
+- **"Never twice" covers the alert, not the transfer.** If a bank sent two separately signed emails for one transfer, the second could pay another order, but only one for the same merchant and exact amount that was opened before that email was dated. Two such orders can't be open at once.
+- **Alerts can be lost in one case.** Our hosted Teller has no permanent disk yet, so an alert still waiting there is lost if we redeploy it.
+- **One safety function isn't deployed.** Cancelling a pending bank-key or circuit change is in the source and tested, but not in the live contracts.
 - **A bank can recall a transfer** after it was proven. No code prevents that.
 - **The zero-knowledge verifier code is unaudited.**
 
@@ -101,4 +104,4 @@ TestBank is a fictional bank with a real signing key in our on-chain registry. T
 
 ## Team
 
-Built by Gbangbola Oluwagbemiga Philip, founder of SecureFlow and organiser of a Lagos community meetup.
+Built by Gbangbola Oluwagbemiga Philip, founder of SecureFlow.

@@ -70,7 +70,7 @@ export function useStats() {
   });
   return {
     isLoading: deals.isLoading || ads.isLoading || reps.isLoading,
-    error: deals.error ?? ads.error ?? reps.error,
+    failed: [deals, ads, reps].some((q) => q.data === undefined && q.errorUpdateCount > 0),
     data: deals.data && ads.data && reps.data ? computeStats(deals.data, ads.data, reps.data) : undefined,
   };
 }

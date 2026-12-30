@@ -1,6 +1,21 @@
 {
   "network": "testnet",
-  "admin": "GBNGF5U57EUMA47263FWWDTM2NGZYLF4EXSFXKUHGXL373SF4HC3YYVO",
+  "deployer": "GBNGF5U57EUMA47263FWWDTM2NGZYLF4EXSFXKUHGXL373SF4HC3YYVO",
+  "governance": {
+    "account": "GAVA6PZ2SVXDECRSVCGZ6FUHYTABB3X6HMLUCUIW2DIGSVCDAPFIK6MQ",
+    "policy": "2-of-3 multisig (master key weight 0)",
+    "admin_of": [
+      "verifier",
+      "registry",
+      "escrow",
+      "arbitration"
+    ],
+    "no_admin": [
+      "attest",
+      "match_fund"
+    ],
+    "testnet_note": "one person holds all three signer keys"
+  },
   "usdc": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
   "verifier": "CADD6P54E7J6EUXZKF3MCWZZB5ZH7ZXPS6W252SHMOEZFM6U5RBFEHLD",
   "registry": "CCAGVCWZSVJK7HBS7GTKBGEYH22ZTA7TPUHIDMR76KPRQGW4AVCSQZVF",
@@ -59,5 +74,8 @@
       ]
     }
   },
-  "previous_escrow": "CDPKONTYQTU46NOSPXVDJWS6ASNX5JZFI7VIQI4BTLBFFZSWAQQF4YVP"
+  "previous_escrow": "CDPKONTYQTU46NOSPXVDJWS6ASNX5JZFI7VIQI4BTLBFFZSWAQQF4YVP",
+  "source_only": {
+    "cancel_proposal": "nfa-verifier and nfa-registry: in the source and tested, not in the deployed contracts (D-053)"
+  }
 }

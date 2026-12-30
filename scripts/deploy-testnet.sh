@@ -97,7 +97,7 @@ PREV=$(cat deployments/testnet.json 2>/dev/null || echo '{}')
 # Merge, so ids written by other scripts (e.g. match_fund) survive.
 jq --arg v "$VERIFIER" --arg r "$REGISTRY" --arg e "$ESCROW" --arg a "$ARBITRATION" --arg u "$USDC" \
   --arg eurc "$EURC" --arg admin "$ADMIN" --argjson p "$PROPOSAL" --argjson c "$CIRCUIT_PROPOSALS" --argjson t $TIMELOCK \
-  '. + {network: "testnet", admin: $admin, usdc: $u, eurc: $eurc, verifier: $v, registry: $r, escrow: $e, arbitration: $a,
+  '. + {network: "testnet", deployer: $admin, usdc: $u, eurc: $eurc, verifier: $v, registry: $r, escrow: $e, arbitration: $a,
     timelock_secs: $t, pending: {registry_testbank_proposal: $p, verifier_circuit_proposals: $c}}' <<<"$PREV" > deployments/testnet.json
 cat deployments/testnet.json
 echo "After ${TIMELOCK}s, anyone may activate the pending proposals:"

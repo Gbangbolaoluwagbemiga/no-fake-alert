@@ -1,0 +1,22 @@
+{
+  "note": "The five real naira transfers, all made by the project's builder, and the seven proof transactions they produced. verify-claims decodes each transaction and checks every field here against the ledger.",
+  "transfers": [
+    { "run": "A", "date": "2026-12-22", "naira": 119, "proofs": [
+      { "tx": "f48f8dceb49974b2ac54f1904038528e7096034f9030f343bdd76f5c430b4b83", "bank": "GTBANK", "alert": "credit", "contract": "CDUENQ5PV2FXEGQ5TE4SKNSJWAKNFUMSME2D62MLFACNDAZEIK5TEMMZ", "function": "submit_proof", "circuit": "gtb_credit", "usdc": null, "fee_xlm": "424.6891634" }
+    ] },
+    { "run": "B", "date": "2026-12-22", "naira": 639, "proofs": [
+      { "tx": "96226d8b4b3de23dad9ac21b17efdd0af89169548f4a4e1f570ae245a511e26b", "bank": "GTBANK", "alert": "credit", "contract": "CCNJTA6N7TOYG2BHY72F2DBQZKJZLIMTUHMULSLTS66JBQ7ZPVYFW3Q6", "function": "release_with_proof", "circuit": "gtb_credit", "usdc": "0.1000000", "fee_xlm": "0.4410682" }
+    ] },
+    { "run": "C", "date": "2026-12-26", "naira": 208, "proofs": [
+      { "tx": "1ee14a272cf858030bcb2f011998db8564b1a8da18889bf464f18092808bf01e", "bank": "OPAY", "alert": "debit", "contract": "CDPKONTYQTU46NOSPXVDJWS6ASNX5JZFI7VIQI4BTLBFFZSWAQQF4YVP", "function": "claim_paid", "circuit": "opay_db", "usdc": null, "fee_xlm": "0.0418116" },
+      { "tx": "1e528c54bfc900bb09c73d504303dda590ddf1fae1fc6f7c309c7c6b5d7d4236", "bank": "GTBANK", "alert": "credit", "contract": "CDPKONTYQTU46NOSPXVDJWS6ASNX5JZFI7VIQI4BTLBFFZSWAQQF4YVP", "function": "release_with_proof", "circuit": "gtb_cred2", "usdc": "0.1000000", "fee_xlm": "0.0996649" }
+    ] },
+    { "run": "D", "date": "2026-12-26", "naira": 1025, "proofs": [
+      { "tx": "7b5997f9ecabca0347a61fbb2aaf62fdd74781bebcefa60138eafb08d6ff656f", "bank": "OPAY", "alert": "debit", "contract": "CCBNUX6SELQH5PA2XJXGU7XGV64JBS5KQCZIHSBXTRS4GV77NX6OGEJV", "function": "claim_paid", "circuit": "opay_db", "usdc": null, "fee_xlm": "0.0418203" },
+      { "tx": "a774c876ffb5b6329754ba7b1db44e49f50df9680219ac20d44cad27a3ce21f1", "bank": "GTBANK", "alert": "credit", "contract": "CCBNUX6SELQH5PA2XJXGU7XGV64JBS5KQCZIHSBXTRS4GV77NX6OGEJV", "function": "release_with_proof", "circuit": "gtb_cred2", "usdc": "0.6250000", "fee_xlm": "0.0996758" }
+    ] },
+    { "run": "E", "date": "2026-12-28", "naira": 938, "proofs": [
+      { "tx": "bb4d38d43577cecc25f9e60a91becd0053d7aad74a2973ce66e1c4f5812e087a", "bank": "GTBANK", "alert": "credit", "contract": "CDUENQ5PV2FXEGQ5TE4SKNSJWAKNFUMSME2D62MLFACNDAZEIK5TEMMZ", "function": "submit_proof", "circuit": "gtb_cred2", "usdc": null, "fee_xlm": "0.1534059" }
+    ] }
+  ]
+}

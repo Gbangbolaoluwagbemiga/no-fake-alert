@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { bytesToHex, DEAL_STATE_LABEL, decodeReference, formatAsset, formatDuration, formatNaira, shortAddress, stateName, type DealView } from "@nofakealert/sdk";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError, neverLoaded } from "@/components/app/load-error";
 import { chain, useRecentDeals } from "@/lib/chain";
 import { api } from "@/lib/api";
 import { arbitrationWriter } from "@/lib/actions";
@@ -35,8 +36,9 @@ export function ArbiterView() {
           {demo.data && <span className="rounded-full border border-naira/30 px-3 py-1 text-naira">Demo arbiter {shortAddress(demo.data.demoArbiter)} is hosted by the API (testnet)</span>}
         </div>
         <div className="mt-8 space-y-5">
-          {open.isLoading && <Skeleton className="h-56 rounded-3xl" />}
-          {!open.isLoading && (open.data ?? []).length === 0 && <p className="rounded-3xl border border-dashed p-10 text-center text-muted-foreground">No open disputes right now. Open one from a deal: prove a debit, then let the merchant&apos;s Teller flag it.</p>}
+          {open.isLoading && !neverLoaded(open) && <Skeleton className="h-56 rounded-3xl" />}
+          {neverLoaded(open) && <LoadError what="the open disputes" onRetry={() => void open.refetch()} />}
+          {open.data?.length === 0 && <p className="rounded-3xl border border-dashed p-10 text-center text-muted-foreground">No open disputes right now. Open one from a deal: prove a debit, then let the merchant&apos;s Teller flag it.</p>}
           {(open.data ?? []).map((id) => <DisputeCard key={id.toString()} dealId={id} demoArbiter={demo.data?.demoArbiter} />)}
         </div>
       </div>
@@ -145,8 +147,9 @@ export function DisputesView() {
         <h1 className="font-display text-4xl font-semibold sm:text-5xl">When the money doesn&apos;t land.</h1>
         <p className="mt-3 max-w-3xl text-muted-foreground">Payment claims proven by debit alerts, bonded &ldquo;not received&rdquo; flags, arbiter rulings and late credits. Each row opens the deal&apos;s full timeline.</p>
         <div className="mt-8 overflow-hidden rounded-3xl border bg-card/70">
-          {deals.isLoading && <div className="p-5"><Skeleton className="h-24" /></div>}
-          {!deals.isLoading && list.length === 0 && <p className="p-10 text-center text-muted-foreground">No claims or disputes yet.</p>}
+          {deals.isLoading && !neverLoaded(deals) && <div className="p-5"><Skeleton className="h-24" /></div>}
+          {neverLoaded(deals) && <LoadError what="the disputes" onRetry={() => void deals.refetch()} className="m-5" />}
+          {deals.data && list.length === 0 && <p className="p-10 text-center text-muted-foreground">No claims or disputes yet.</p>}
           {list.map((d) => (
             <Link key={d.id.toString()} href={`/deal/${d.id}`} className="flex flex-wrap items-center gap-4 border-b px-5 py-4 text-sm last:border-0 hover:bg-secondary/50">
               <span className="font-mono">#{d.id.toString()}</span>

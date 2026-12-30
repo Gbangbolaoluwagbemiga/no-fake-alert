@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { FileText, ArrowUpRight, BadgeCheck, Ban, Bot, Clock, Code2, FileCheck2, KeyRound, Landmark, ShieldCheck, Sparkles, Timer } from "lucide-react";
 import { bytesToHex, contractUrl, decodeReference, formatAsset, formatDuration, formatNaira, shortAddress } from "@nofakealert/sdk";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError, neverLoaded } from "@/components/app/load-error";
 import { CopyButton } from "@/components/app/copy";
 import { AnimatedNumber } from "@/components/app/animated-number";
 import { chain, useRecentDeals, useStats } from "@/lib/chain";
@@ -48,10 +49,11 @@ export function ProofsView() {
         <div className="grid grid-cols-[80px_1fr_1fr_1fr_120px] gap-4 border-b px-5 py-3 text-xs uppercase tracking-wider text-muted-foreground max-md:hidden">
           <span>Deal</span><span>Paid (naira)</span><span>Released</span><span>Reference</span><span className="text-right">Opened → released</span>
         </div>
-        {deals.isLoading && <div className="space-y-2 p-5">{Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-12" />)}</div>}
-        {!deals.isLoading && released.length === 0 && <p className="p-10 text-center text-muted-foreground">No proof releases yet.</p>}
+        {deals.isLoading && !neverLoaded(deals) && <div className="space-y-2 p-5">{Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-12" />)}</div>}
+        {neverLoaded(deals) && <LoadError what="the releases" onRetry={() => void deals.refetch()} className="m-5" />}
+        {deals.data && released.length === 0 && <p className="p-10 text-center text-muted-foreground">No proof releases yet.</p>}
         {released.map((d, i) => (
-          <motion.div key={d.id.toString()} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.03 }}>
+          <motion.div key={d.id.toString()} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 10) * 0.03 }}>
             <Link href={`/proof/${d.id}`} className="grid grid-cols-2 items-center gap-4 border-b px-5 py-4 text-sm transition-colors last:border-0 hover:bg-secondary/50 md:grid-cols-[80px_1fr_1fr_1fr_120px]">
               <span className="flex items-center gap-2 font-mono"><BadgeCheck className="size-4 text-verified" /> #{d.id.toString()}</span>
               <span className="font-medium text-naira tabular">{formatNaira(d.naira_kobo)}</span>
@@ -90,13 +92,14 @@ export function BanksView() {
   return (
     <Shell>
       <PageHead eyebrow="Bank key registry" title="Whose signatures count, on-chain.">
-        nfa_registry pins each bank&apos;s DKIM key and both domains. Additions are timelocked (300s on testnet, 48h on mainnet) and emit events; revocation is immediate.
+        nfa_registry pins each bank&apos;s DKIM key and both domains. Additions are timelocked (300 s on testnet; 48 h is planned for mainnet) and emit events; revocation is immediate.
       </PageHead>
 
       <div className="mt-10 grid gap-5 lg:grid-cols-[1.2fr_1fr]">
         <div className="min-w-0 space-y-4">
           <p className="flex items-center gap-2 font-semibold"><KeyRound className="size-4 text-verified" /> Live keys</p>
-          {banks.isLoading && <Skeleton className="h-48 rounded-3xl" />}
+          {banks.isLoading && !neverLoaded(banks) && <Skeleton className="h-48 rounded-3xl" />}
+          {neverLoaded(banks) && <LoadError what="the bank keys" onRetry={() => void banks.refetch()} />}
           {banks.data?.map(({ bank, keys }) =>
             keys.map((k, i) => (
               <motion.div key={`${bank}-${i}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="rounded-3xl border bg-card/70 p-6">
@@ -113,9 +116,9 @@ export function BanksView() {
                     ["dkim_domain_hash", bytesToHex(k.dkim_domain_hash)],
                     ["from_domain_hash", bytesToHex(k.from_domain_hash)],
                   ].map(([a, b]) => (
-                    <div key={a} className="flex items-center gap-3"><dt className="w-32 shrink-0 text-muted-foreground sm:w-36">{a}</dt><dd className="min-w-0 flex-1 truncate">{shortAddress(b!, 12)}</dd><CopyButton value={b!} label={a} className="size-7" /></div>
+                    <div key={a} className="flex items-center gap-3"><dt className="w-32 shrink-0 text-muted-foreground sm:w-36">{a}</dt><dd className="flex min-w-0 flex-1 items-center gap-3"><span className="min-w-0 flex-1 truncate">{shortAddress(b!, 12)}</span><CopyButton value={b!} label={a} className="size-7" /></dd></div>
                   ))}
-                  <div className="flex gap-3"><dt className="w-36 text-muted-foreground">binding</dt><dd>{k.binding === 0 ? "ToAddress (signed To: header)" : "BodyAccount"}</dd></div>
+                  <div className="flex gap-3"><dt className="w-36 text-muted-foreground">binding</dt><dd>{bank === "ZENITH" ? "Holder's name and visible digits (Zenith doesn't sign To:)" : k.binding === 0 ? "ToAddress (signed To: header)" : "BodyAccount"}</dd></div>
                   <div className="flex gap-3"><dt className="w-36 text-muted-foreground">valid</dt><dd>{k.valid_from === 0n ? "from registration" : new Date(Number(k.valid_from) * 1000).toLocaleDateString()} → {k.valid_until === 0n ? "open-ended" : new Date(Number(k.valid_until) * 1000).toLocaleDateString()}</dd></div>
                 </dl>
               </motion.div>
@@ -149,7 +152,7 @@ export function BanksView() {
 /* ---------------- Stats ---------------- */
 
 export function StatsView() {
-  const { data, isLoading } = useStats();
+  const { data, isLoading, failed } = useStats();
   const off = useQuery({ queryKey: ["offchain"], queryFn: api.offchain, refetchInterval: 20_000, retry: 1 });
   const origin = useQuery({ queryKey: ["origin"], queryFn: api.origin, refetchInterval: 60_000, retry: 1 });
   const onchain = [
@@ -166,11 +169,12 @@ export function StatsView() {
         On-chain figures are read from the escrow contract on Stellar testnet, and nearly all of them are our own testing (split below). Off-chain counters come from the hosted Teller and are labelled as such.
       </PageHead>
       <p className="mt-10 mb-4 text-sm font-semibold">On-chain</p>
+      {failed && <LoadError what="the on-chain numbers" className="mb-4" />}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {onchain.map((x, i) => (
           <motion.div key={x.k} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }} className="rounded-3xl border bg-card/70 p-6">
             <x.icon className="size-5 text-verified" />
-            <div className="mt-4 font-display text-4xl font-semibold tabular">{isLoading || x.v === null ? <Skeleton className="h-10 w-24" /> : x.v}</div>
+            <div className="mt-4 font-display text-4xl font-semibold tabular">{x.v ?? (isLoading && !failed ? <Skeleton className="h-10 w-24" /> : "–")}</div>
             <p className="mt-1 text-sm text-muted-foreground">{x.k}</p>
           </motion.div>
         ))}
@@ -199,9 +203,9 @@ export function StatsView() {
       <p className="mb-4 max-w-3xl text-sm text-muted-foreground">So far this is almost all us: our demo desk, our fictional demo platforms and our test scripts. We split it by address so nobody mistakes our own testing for traction.</p>
       <div className="overflow-x-auto rounded-3xl border bg-card/70">
         <table className="w-full text-sm">
-          <thead><tr className="border-b text-left text-muted-foreground"><th className="p-4 font-medium"></th><th className="p-4 font-medium">Ours (demo and tests)</th><th className="p-4 font-medium">Not ours (upper bound)</th></tr></thead>
+          <thead><tr className="border-b text-left text-muted-foreground"><th className="p-4 font-medium"><span className="sr-only">What was counted</span></th><th className="p-4 font-medium">Ours (demo and tests)</th><th className="p-4 font-medium">Not ours (upper bound)</th></tr></thead>
           <tbody>
-            {([["Ads", origin.data?.ads], [`Deals (last ${origin.data?.deals.scanned ?? "…"})`, origin.data?.deals], ["Platform orders (nfa-attest)", origin.data?.platformOrders]] as const).map(([k, v]) => (
+            {([["Ads", origin.data?.ads], [`Deals (last ${origin.data?.deals?.scanned ?? "…"})`, origin.data?.deals], ["Platform orders (nfa-attest)", origin.data?.platformOrders]] as const).map(([k, v]) => (
               <tr key={k} className="border-b last:border-0"><td className="p-4">{k}</td><td className="p-4 tabular">{v ? v.ours : "–"}</td><td className="p-4 tabular">{v ? v.notOurs : "–"}</td></tr>
             ))}
           </tbody>
@@ -351,7 +355,7 @@ function Code({ title, code }: { title: string; code: string }) {
         <span className="font-mono text-xs text-white/50">{title}</span>
         <CopyButton value={code} label={`${title} snippet`} className="size-7 border-white/10 bg-transparent" />
       </div>
-      <pre className="overflow-x-auto p-5 font-mono text-[12px] leading-relaxed text-white/85"><code>{code}</code></pre>
+      <pre tabIndex={0} role="region" aria-label="Code sample" className="overflow-x-auto p-5 font-mono text-[12px] leading-relaxed text-white/85"><code>{code}</code></pre>
     </div>
   );
 }

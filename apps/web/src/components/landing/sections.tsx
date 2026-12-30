@@ -58,7 +58,7 @@ export function Problem() {
                 <p className="font-medium">{l.t}</p>
                 <p className="text-sm text-muted-foreground">{l.d}</p>
               </div>
-              <span className="ml-auto self-center rounded-md border border-forged/40 px-2 py-0.5 font-mono text-[10px] tracking-widest text-forged opacity-60 transition-opacity group-hover:opacity-100">REJECTED</span>
+              <span className="ml-auto self-center rounded-md border border-forged/40 px-2 py-0.5 font-mono text-[10px] tracking-widest text-forged">REJECTED</span>
             </motion.div>
           ))}
         </div>
@@ -85,7 +85,7 @@ const STEPS = [
   {
     icon: Zap,
     title: "Stellar marks the order paid",
-    body: "The contract verifies the proof, checks the bank's key in a public registry and spends the alert, so it can never pay a second order on any platform. The platform gets a signed webhook and releases its own escrow.",
+    body: "The contract verifies the proof, checks the bank's key in a public registry and spends the alert, so that alert can't pay a second order on any platform using NFA. The platform gets a signed webhook and releases its own escrow.",
     visual: "release",
   },
 ] as const;
@@ -127,7 +127,7 @@ function StepVisual({ kind }: { kind: "dkim" | "prove" | "release" }) {
         <p><span className="text-stellar">DKIM-Signature:</span> v=1; a=rsa-sha256;</p>
         <p className="pl-3">d=<span className="text-verified">alerts.testbank.nfa</span>; s=nfa2026;</p>
         <p className="pl-3">h=from:to:subject:date;</p>
-        <p className="pl-3 break-all">b=<motion.span initial={{ opacity: 0.3 }} animate={{ opacity: [0.3, 1, 0.3] }} transition={{ duration: 2.4, repeat: Infinity }}>kX9fQ2mZ1aR8…pL4vT0wE=</motion.span></p>
+        <p className="pl-3 break-all">b=<motion.span initial={{ opacity: 0.85 }} animate={{ opacity: [0.85, 1, 0.85] }} transition={{ duration: 2.4, repeat: Infinity }}>kX9fQ2mZ1aR8…pL4vT0wE=</motion.span></p>
         <p className="mt-1"><span className="text-stellar">Subject:</span> Credit: NGN 50,190.00 to ****3456</p>
       </div>
     );
@@ -182,7 +182,7 @@ export function ForPlatforms() {
   const points = [
     { icon: Lock, t: "You keep your escrow and your users", d: "NFA only answers one question: did this naira really arrive? Releasing stays yours." },
     { icon: ShieldCheck, t: "One alert pays one order, on every platform", d: "Each alert is spent on-chain. A scammer can't show the same real alert on two platforms." },
-    { icon: Fingerprint, t: "Nothing to trust", d: "nfa_attest holds no funds and has no admin. Built from a tagged release in GitHub Actions and attested." },
+    { icon: Fingerprint, t: "Check the answer yourself", d: "Payment results are on-chain, in a contract with no funds and no admin. You still trust the bank's email signature and our registry of bank keys." },
   ];
   return (
     <section id="platforms" className="mx-auto max-w-7xl px-4 py-24 sm:px-6">
@@ -210,9 +210,9 @@ export function ForPlatforms() {
         <motion.div {...fadeUp} transition={{ ...fadeUp.transition, delay: 0.1 }} className="overflow-hidden rounded-3xl border border-border/70 bg-[oklch(0.11_0.01_170)] shadow-2xl">
           <div className="flex items-center gap-1.5 border-b border-white/5 px-4 py-3">
             <span className="size-2.5 rounded-full bg-forged/70" /><span className="size-2.5 rounded-full bg-naira/70" /><span className="size-2.5 rounded-full bg-verified/70" />
-            <span className="ml-3 font-mono text-[11px] text-white/40">your-platform.ts</span>
+            <span className="ml-3 font-mono text-[11px] text-white/60">your-platform.ts</span>
           </div>
-          <pre className="overflow-x-auto p-5 font-mono text-[12.5px] leading-relaxed text-white/85"><code>{PLATFORM_TS}</code></pre>
+          <pre tabIndex={0} role="region" aria-label="Code sample" className="overflow-x-auto p-5 font-mono text-[12.5px] leading-relaxed text-white/85"><code>{PLATFORM_TS}</code></pre>
         </motion.div>
       </div>
     </section>
@@ -331,8 +331,8 @@ export function ThreatWall() {
   const tested = THREATS.filter((t) => t.status === "tested").length;
   return (
     <section className="mx-auto max-w-7xl px-4 py-24 sm:px-6">
-      <SectionHeading eyebrow="Threat model" title={<>{THREATS.length} attacks. <span className="text-verified">{tested}</span> with passing tests.</>}>
-        Each row in the threat model names the test that defends it. Passing tests aren&apos;t an audit: this is testnet, and the verifier&apos;s zero-knowledge code is unaudited.
+      <SectionHeading eyebrow="Threat model" title={<>{THREATS.length} threats. <span className="text-verified">{tested}</span> with passing tests.</>}>
+        Each tested row in the threat model names its test. One has no defence in code: a bank recalling a payment after it was proven. Passing tests aren&apos;t an audit: this is testnet, and the verifier&apos;s zero-knowledge code is unaudited.
       </SectionHeading>
       <div className="flex flex-wrap justify-center gap-2">
         {THREATS.map((t, i) => (
@@ -340,13 +340,13 @@ export function ThreatWall() {
             <TooltipTrigger asChild>
               <motion.button initial={{ opacity: 0, scale: 0.9 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true }} transition={{ delay: i * 0.015 }}
                 className={cn("flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs transition-colors",
-                  t.status === "tested" ? "border-verified/30 bg-verified/8 hover:bg-verified/15" : t.status === "partial" ? "border-naira/30 bg-naira/8 hover:bg-naira/15" : "border-border bg-muted/40 hover:bg-muted")}>
+                  t.status === "tested" ? "border-verified/30 bg-verified/8 hover:bg-verified/15" : "border-naira/30 bg-naira/8 hover:bg-naira/15")}>
                 <span className="font-mono text-[10px] text-muted-foreground">{t.id}</span>
                 <span>{t.attack}</span>
-                <span className={cn("size-1.5 rounded-full", t.status === "tested" ? "bg-verified" : t.status === "partial" ? "bg-naira" : "bg-muted-foreground")} />
+                <span className={cn("size-1.5 rounded-full", t.status === "tested" ? "bg-verified" : "bg-naira")} />
               </motion.button>
             </TooltipTrigger>
-            <TooltipContent className="max-w-64"><p className="font-medium">{t.defence}</p><p className="mt-1 opacity-70">Status: {t.status}</p></TooltipContent>
+            <TooltipContent className="max-w-64"><p className="font-medium">{t.defence}</p><p className="mt-1 opacity-70">Status: {t.status === "limit" ? "known limit, no defence in code" : t.status}</p></TooltipContent>
           </Tooltip>
         ))}
       </div>
@@ -394,9 +394,9 @@ export function Developers() {
         <motion.div {...fadeUp} transition={{ ...fadeUp.transition, delay: 0.1 }} className="overflow-hidden rounded-3xl border border-border/70 bg-[oklch(0.11_0.01_170)] shadow-2xl">
           <div className="flex items-center gap-1.5 border-b border-white/5 px-4 py-3">
             <span className="size-2.5 rounded-full bg-forged/70" /><span className="size-2.5 rounded-full bg-naira/70" /><span className="size-2.5 rounded-full bg-verified/70" />
-            <span className="ml-3 font-mono text-[11px] text-white/40">milestone.rs</span>
+            <span className="ml-3 font-mono text-[11px] text-white/60">milestone.rs</span>
           </div>
-          <pre className="overflow-x-auto p-5 font-mono text-[12.5px] leading-relaxed text-white/85"><code>{RUST}</code></pre>
+          <pre tabIndex={0} role="region" aria-label="Code sample" className="overflow-x-auto p-5 font-mono text-[12.5px] leading-relaxed text-white/85"><code>{RUST}</code></pre>
         </motion.div>
       </div>
     </section>

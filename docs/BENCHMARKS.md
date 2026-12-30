@@ -76,6 +76,39 @@ A circuit four times larger costs only ~4% more to verify: UltraHonk verificatio
 
 Activating a verification key on testnet is the expensive part now: `execute_key` for GTBank cost 341.7 XLM and `execute_circuit` ~1,700 XLM, almost all of it rent for the new persistent entries (D-033).
 
+### Why one proof cost 425 XLM
+
+Two GTBank proofs called the same contract function, six days apart:
+
+| | ₦119 proof, 2026-12-22 18:30 UTC | ₦938 proof, 2026-12-28 10:32 UTC |
+|---|---|---|
+| Transaction | [`f48f8dce…4b83`](https://stellar.expert/explorer/testnet/tx/f48f8dceb49974b2ac54f1904038528e7096034f9030f343bdd76f5c430b4b83) | [`bb4d38d4…087a`](https://stellar.expert/explorer/testnet/tx/bb4d38d43577cecc25f9e60a91becd0053d7aad74a2973ce66e1c4f5812e087a) |
+| Fee charged | 424.6891634 XLM | 0.1534059 XLM |
+| **of which storage rent** | **424.6813890 XLM** | **0.1456410 XLM** |
+| everything else | 0.0077744 XLM | 0.0077649 XLM |
+| CPU instructions declared | 131,884,749 | 131,901,938 |
+| Bytes written declared | 1,672 | 1,672 |
+| Contract data stored by testnet at that ledger | 7.227 GB | 8.909 GB |
+
+**Established from the ledger:** the whole difference is storage rent. The work and the bytes written were the same. The rent figure is `rent_fee_charged` in each transaction's ledger metadata.
+
+**What raised the rent:** Stellar charges much steeper rent once stored contract data passes a target size. Testnet's target was 7 GB, and 7.227 GB was stored when the ₦119 proof ran. At 18:40:07 UTC, ten minutes later, ledger 6388230 raised the target to 9 GB. That is the only network upgrade in the 506 ledgers between this proof and the ₦639 one at 19:12, whose rent was 0.4329907 XLM although slightly more data was stored by then (7.246 GB).
+
+**What we infer:** that crossing the target caused the high rent. It fits the network's published fee settings and the drop after the change, but the ledger records the amount charged, not a reason. Rent uses an average of recent sizes, and we didn't recompute the exact rate.
+
+**How to repeat it:** Horizon and RPC no longer hold this metadata for the older transaction. It is in the public Stellar ledger archive, `s3://aws-public-blockchain/v1.1/stellar/ledgers/testnet/2025-12-18/`, ledgers 6388112, 6388230, 6388617 and 6486061; `stellar xdr decode --type LedgerCloseMetaBatch` reads them.
+
+### Recent platform orders
+
+The 25 most recent of each event on `nfa_attest`, up to 2026-12-30 11:32 UTC (TestBank and demo orders):
+
+| Call | Lowest | Median | Highest |
+|---|---|---|---|
+| `open_order` | 0.202 XLM | 0.238 XLM | 0.273 XLM |
+| `submit_proof` | 0.159 XLM | 0.166 XLM | 0.194 XLM |
+
+The order recorded on 2026-12-17 cost 0.828 + 0.575 = 1.403 XLM. Mainnet has its own rent settings, and we haven't measured it.
+
 Release v4, scripted E2E (`e2e:testnet`, local native proving): **14 s** from signing the alert to the confirmed release. Alert to release on the hosted desk (Railway, native bb), zero-knowledge: **9.2–12.2 s** from the alert arriving to the release submitted, of which witness 1.3–2.2 s and native proving 2.9–4.9 s (v3 deals 0, 2 and 4; `GET /jobs/:id` on the API). Non-ZK it was 8.5 s (deal 8). Alert to release in the scripted E2E, non-ZK: **19 s**, including witness generation (1.4 s), native proving (2.3 s) and two RPC round trips (`pnpm --filter @nofakealert/scripts e2e:testnet`).
 
 ## Contract sizes (release wasm, `stellar contract build`, v3)

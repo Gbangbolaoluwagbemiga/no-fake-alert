@@ -1,5 +1,6 @@
 /** Mirrors docs/THREAT_MODEL.md. Status is the honest one from that file. */
-export type ThreatStatus = "tested" | "partial" | "pending";
+/** `limit`: nothing in the code defends against it. verify-claims fails if this list and the document drift apart. */
+export type ThreatStatus = "tested" | "limit";
 
 export interface Threat {
   id: string;
@@ -63,4 +64,8 @@ export const THREATS: Threat[] = [
   { id: "T51", attack: "Forged Teller message", defence: "Teller's requests are signed with the ad's on-chain key.", status: "tested" },
   { id: "T52", attack: "Opening a cloud Teller's link page", defence: "It needs the merchant's own long token; otherwise 404.", status: "tested" },
   { id: "T53", attack: "One payment counted twice", defence: "Teller flags a claim whose credit already paid something else.", status: "tested" },
+  { id: "T55", attack: "Deals opened and never paid", defence: "Our fee relayer lets one address hold 3 unpaid deals. Someone paying their own fees can open more; the funds return to the ad after the deadline.", status: "tested" },
+  { id: "T56", attack: "Bank recalls a proven payment", defence: "Nothing in the code can stop this. The name check, merchant limits and reputation only lower the risk.", status: "limit" },
+  { id: "T57", attack: "Webhook aimed at a private machine", defence: "The address is checked again on the connection itself, and redirects aren't followed.", status: "tested" },
+  { id: "T58", attack: "Alert or webhook lost in a restart", defence: "Teller and the API save them first, then retry. A cloud Teller needs a permanent disk for this to survive a redeploy.", status: "tested" },
 ];

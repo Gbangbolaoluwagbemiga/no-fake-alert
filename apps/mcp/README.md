@@ -41,7 +41,7 @@ Optional env: `NFA_API_URL` (where receipt bytes are fetched from; default the h
 
 ## Tests
 
-`pnpm --filter @nofakealert/mcp test`: 18 tests. Three run live against testnet:
+`pnpm --filter @nofakealert/mcp test`: 20 tests. Three run live against testnet:
 - the stdio server starts and lists real ads;
 - `order_status` reads an order that a proof verified;
 - `check_receipt` proves the TestBank fixture locally, has the real verifier accept it, then sees it rejected with one public input changed.

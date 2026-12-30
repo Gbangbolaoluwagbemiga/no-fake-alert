@@ -72,7 +72,7 @@ export function PlatformsView() {
 
         <h2 className="mt-14 font-display text-3xl font-semibold">Try it: two platforms, one merchant</h2>
         <p className="mt-2 max-w-3xl text-muted-foreground">
-          Both fictional platforms list the same merchants. Each merchant runs Teller in any-platform mode: one Teller proves that merchant&apos;s payments on every platform, so neither platform runs anything to check naira. Pick a merchant, open an order, send a forged alert, then pay from your TestBank account and watch the platform&apos;s webhook arrive. Then try to reuse that alert on the other platform. Have a real bank account? <a className="text-verified underline-offset-4 hover:underline" href="#own-bank">Use your own instead</a>.
+          Both fictional platforms list the same merchants. Each merchant runs Teller in any-platform mode: one Teller proves that merchant&apos;s payments on every platform, so neither platform runs anything to check naira. Pick a merchant, open an order, send a forged alert, then pay from your TestBank account and watch the platform&apos;s webhook arrive. Then try to reuse that alert on the other platform. Have a real bank account? <a className="text-verified underline underline-offset-4" href="#own-bank">Use your own instead</a>.
         </p>
         {info.isError && <p className="mt-6 rounded-3xl border border-dashed p-8 text-muted-foreground">The platform demo isn&apos;t reachable right now: {(info.error as Error).message}</p>}
         {info.isLoading && <Skeleton className="mt-6 h-80 rounded-3xl" />}
@@ -103,12 +103,12 @@ export function PlatformsView() {
               <h3 className="font-display text-xl font-semibold">The whole integration</h3>
               <Button variant="ghost" size="sm" onClick={() => { void navigator.clipboard.writeText(SNIPPET); toast.success("Copied"); }}><CopyIcon className="size-4" /> Copy</Button>
             </div>
-            <pre className="mt-4 overflow-x-auto rounded-2xl bg-secondary p-4 text-xs leading-relaxed"><code>{SNIPPET}</code></pre>
+            <pre tabIndex={0} role="region" aria-label="Code sample" className="mt-4 overflow-x-auto rounded-2xl bg-secondary p-4 text-xs leading-relaxed"><code>{SNIPPET}</code></pre>
           </div>
           <div className="min-w-0 space-y-4">
             <Why icon={Repeat2} title="One alert, one order, on every platform" body="Each proven alert's nullifier is spent in a set shared by every NFA app. A genuine ₦50,000 alert that paid an order on one platform is refused on every other one, and by the escrow and the match fund." />
             <Why icon={ShieldCheck} title="No steering between platforms" body="While one platform has an order open to a merchant for ₦50,248, no platform can open another one for the same merchant and amount. An alert can't be pointed at a look-alike order." />
-            <Why icon={BadgeCheck} title="Nothing to trust, including us" body="The contract holds no funds and has no admin. The webhook only tells you to look: is_verified() on-chain is the answer, readable by anyone." />
+            <Why icon={BadgeCheck} title="What you check, and what you still trust" body="is_verified() on-chain is the answer, readable by anyone; our webhook only tells you to look. nfa_attest holds no funds and has no admin. You still trust the bank's email signature and our registry of bank keys, which a 2-of-3 multisig changes behind a timelock. On testnet one person holds all three keys." />
             <div className="rounded-3xl border bg-card/70 p-5 text-sm">
               <p className="font-semibold">API (no key needed on testnet)</p>
               <ul className="mt-2 space-y-1 font-mono text-xs text-muted-foreground">

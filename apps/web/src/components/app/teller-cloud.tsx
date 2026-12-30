@@ -108,7 +108,7 @@ export function TellerCloud({ address, profile, adIds, bank, busy, run, submit }
           <p className="mb-2 font-medium">2 · Your variables</p>
           <div className="relative overflow-hidden rounded-2xl bg-[oklch(0.11_0.01_170)]">
             <div className="absolute right-2 top-2"><CopyButton value={vars} label="Teller variables" className="size-7 border-white/10 bg-transparent" /></div>
-            <pre className="overflow-x-auto p-4 pr-12 font-mono text-[11px] leading-relaxed text-white/80">{vars}</pre>
+            <pre tabIndex={0} role="region" aria-label="Teller settings" className="overflow-x-auto p-4 pr-12 font-mono text-[11px] leading-relaxed text-white/80">{vars}</pre>
           </div>
           <p className="mt-1.5 text-[11px] text-muted-foreground">IMAP_PASS: in Gmail, Google Account → Security → App passwords. Best on an inbox that only receives bank alerts (a forwarding rule).</p>
         </li>

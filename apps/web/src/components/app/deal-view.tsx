@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { neverLoaded } from "@/components/app/load-error";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import {
@@ -82,7 +83,8 @@ export function DealView({ id }: { id: string }) {
   };
 
   if (dealId === null) return <Centered>That isn&apos;t a deal number.</Centered>;
-  if (deal.error) return <Centered>Couldn&apos;t load deal #{id}. It may not exist yet, or testnet is slow.</Centered>;
+  // Only when nothing was ever loaded: one failed refresh mustn't blank a live deal.
+  if (neverLoaded(deal)) return <Centered>Couldn&apos;t load deal #{id}. It may not exist yet, or Stellar testnet isn&apos;t answering. <button type="button" className="underline underline-offset-4" onClick={() => void deal.refetch()}>Try again</button></Centered>;
 
   return (
     <div className="relative">
@@ -284,13 +286,18 @@ function Timeline({ deal, job, fakes }: { deal: NonNullable<ReturnType<typeof us
   const now = useNow(running);
   const elapsed = received ? ((submitted?.at ?? (running ? now : received.at)) - received.at) / 1000 : null;
 
+  // Teller's step record is kept for a while only; the chain is what lasts. A release with a spent
+  // alert and no payment claim can only have come from a proven credit alert.
+  const over = deal.state >= 3 && !received;
+  const proven = over && released && deal.nullifiers.length > 0 && deal.paid_claimed_at === 0n;
+  const past = (waiting: string) => (proven ? "Confirmed by the proof on Stellar." : over ? "No record is kept for this step." : waiting);
   const phase = (done: boolean, active: boolean): Phase => (done ? "done" : active ? "active" : "idle");
   const items: Array<{ icon: typeof Lock; title: string; body: React.ReactNode; p: Phase }> = [
     { icon: Lock, title: `${assetSymbol(TESTNET, deal.asset)} locked in escrow`, body: `${formatAsset(deal.amount)} ${assetSymbol(TESTNET, deal.asset)} reserved for this deal on Stellar.`, p: "done" },
-    { icon: Inbox, title: "Bank alert arrives", body: received ? "The merchant's Teller received the bank's email." : "Waiting for your transfer's alert at the merchant's inbox…", p: phase(!!received, !received && deal.state === 0) },
-    { icon: ShieldCheck, title: "Bank signature checked", body: dkim ? (dkim.ok ? "DKIM signature valid: the bank really sent this." : dkim.reason) : "The DKIM signature must match every signed header.", p: dkim ? (dkim.ok ? "done" : "bad") : phase(false, !!received) },
-    { icon: Search, title: "Matched to this deal", body: matched ? `Exactly ${formatNaira(deal.naira_kobo)} to the right account, after the deal opened.` : stop ? stop.reason : "Unique amount, recipient and time must all match.", p: matched ? "done" : stop ? "bad" : phase(false, !!dkim?.ok) },
-    { icon: Cpu, title: isNameHold(job) ? "Held: the sender's name doesn't match" : "Proof of the alert", body: isNameHold(job) ? "The payment came from an account in another name, a common stolen-account scam. No proof was made and nothing was released." : proved ? `Proved in ${((proved.witnessMs + proved.proveMs) / 1000).toFixed(1)}s. Only the proof and its outputs (amount, reference, recipient hash, time) leave the inbox.` : matched && stop ? `Teller couldn't finish: ${stop.reason}` : proving ? "Proving the alert on the merchant's machine; the email isn't sent anywhere…" : "Generated locally by Teller.", p: proved ? "done" : matched && stop ? "bad" : phase(false, !!proving) },
+    { icon: Inbox, title: "Bank alert arrives", body: received ? "The merchant's Teller received the bank's email." : past("Waiting for your transfer's alert at the merchant's inbox…"), p: phase(!!received || proven, !received && deal.state === 0) },
+    { icon: ShieldCheck, title: "Bank signature checked", body: dkim ? (dkim.ok ? "DKIM signature valid: the bank really sent this." : dkim.reason) : past("The DKIM signature must match every signed header."), p: dkim ? (dkim.ok ? "done" : "bad") : phase(proven, !!received) },
+    { icon: Search, title: "Matched to this deal", body: matched ? `Exactly ${formatNaira(deal.naira_kobo)} to the right account, after the deal opened.` : stop ? stop.reason : past("Unique amount, recipient and time must all match."), p: matched ? "done" : stop ? "bad" : phase(proven, !!dkim?.ok) },
+    { icon: Cpu, title: isNameHold(job) ? "Held: the sender's name doesn't match" : "Proof of the alert", body: isNameHold(job) ? "The payment came from an account in another name, a common stolen-account scam. No proof was made and nothing was released." : proved ? `Proved in ${((proved.witnessMs + proved.proveMs) / 1000).toFixed(1)}s. Only the proof and its outputs (amount, reference, recipient hash, time) leave the inbox.` : matched && stop ? `Teller couldn't finish: ${stop.reason}` : proving ? "Proving the alert on the merchant's machine; the email isn't sent anywhere…" : past("Generated locally by Teller."), p: proved ? "done" : matched && stop ? "bad" : phase(proven, !!proving) },
     { icon: BadgeCheck, title: `Verified on Stellar, ${assetSymbol(TESTNET, deal.asset)} released`, body: released ? <>Released to the buyer.{submitted && <> <a className="inline-flex items-center gap-0.5 text-verified underline-offset-4 hover:underline" href={txUrl(NET, submitted.tx)} target="_blank" rel="noreferrer">View tx <ArrowUpRight className="size-3" /></a></>}</> : "The escrow checks the proof, the bank key in the registry and the nullifier.", p: phase(released, !!proved || (!!submitted && !released)) },
   ];
 

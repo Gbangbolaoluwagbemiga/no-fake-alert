@@ -76,6 +76,30 @@ docker run -d --restart unless-stopped --env-file .env.teller -p 8788:8788 nfa-t
   It forwards you to @noFakeAlertBot; tap **Start**. Without the right token the endpoint answers
   404. The link only routes Teller's messages to your chat; it gives no control over funds.
 
+## Keep unfinished alerts across redeploys
+
+Teller writes each alert to a folder (`QUEUE_DIR`) before it accepts it, and deletes it once it's finished. After a crash or restart it carries on with whatever is there. That only works if the folder itself survives.
+
+| What happens | No permanent disk | With one |
+|---|---|---|
+| Teller's process stops and restarts in the same container | Kept | Kept |
+| The container is replaced (every redeploy) | **Unfinished alerts sent over HTTP are lost.** Mailbox alerts (IMAP, Gmail) are read again from the last 1 to 2 days | Kept |
+
+**What it needs:**
+- one small volume, for example mounted at `/data`, and `QUEUE_DIR=/data/queue`;
+- one running copy of Teller: Railway doesn't allow replicas on a service with a volume, and its redeploys then have a short gap;
+- care with the volume: it holds bank alert emails until they're finished, and failed ones until you clear them.
+
+**What it costs on Railway** (its [published prices](https://docs.railway.com/reference/pricing/plans), read on 2026-12-30): $0.15 per GB per month, billed for the space used. An alert is at most 256 KiB, so the queue should stay far below 1 GB, which would be under $0.15 a month on top of your plan. The Free and Trial plans allow 0.5 GB. Other hosts have their own prices.
+
+**The hosted NFA Cloud Desk doesn't have a volume yet** (checked 2026-12-30), so an unfinished TestBank alert there is lost on a redeploy.
+
+**Tested on 2026-12-30** with the real image in local Docker, not on Railway. A TestBank alert was sent while the container had no network, then the container was destroyed and a new one started:
+- with a volume, the new container logged `resuming unfinished alerts`, processed the alert (held: no order was waiting for it) and emptied the queue;
+- without one, the alert was gone.
+
+A payment release after a restart was tested separately, by killing Teller as a local process (D-053).
+
 ## The HTTP inbox (TestBank, your own tooling)
 
 A cloud Teller normally reads your bank alerts over IMAP. It also takes an alert over HTTP:

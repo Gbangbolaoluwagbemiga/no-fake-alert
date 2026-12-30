@@ -76,7 +76,8 @@ Today nothing in No Fake Alert is post-quantum secure end to end, and the README
   a write's rent. Before mainnet, size it against real rent prices (a shorter extension plus a
   periodic extender for live ads and open deals costs less; nullifiers must stay restorable, and
   an archived one still blocks reuse because reading it fails until it's restored). On testnet
-  in December 2026 this rent made one order cost hundreds of XLM (D-035).
+  in December 2026 this rent made one order cost hundreds of XLM (D-035,
+  [breakdown](BENCHMARKS.md#why-one-proof-cost-425-xlm)). Measure mainnet fees before setting any price.
 - Publish reproducible wasm builds and their hashes for every release, and verify them on-chain.
 
 ## 6. Legal framing (not legal advice)

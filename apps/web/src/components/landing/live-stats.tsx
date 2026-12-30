@@ -14,14 +14,14 @@ import { AnimatedNumber } from "@/components/app/animated-number";
  * the escrow. All of it is our own test activity so far; the footer says so and links to /stats.
  */
 export function LiveStats() {
-  const { data, isLoading } = useStats();
+  const { data, isLoading, failed } = useStats();
   const origin = useQuery({ queryKey: ["origin"], queryFn: api.origin, refetchInterval: 60_000, retry: 1 });
   const off = useQuery({ queryKey: ["offchain"], queryFn: api.offchain, refetchInterval: 60_000, retry: 1 });
   const items = [
-    { label: "Platform orders proven paid (on-chain)", value: origin.data ? <AnimatedNumber value={origin.data.platformProofs} /> : null, loading: origin.isLoading },
-    { label: "Alert receipts published (API count)", value: off.data ? <AnimatedNumber value={off.data.receipts ?? 0} /> : null, loading: off.isLoading },
-    { label: "Forged alerts stopped (counted off-chain)", value: off.data ? <AnimatedNumber value={off.data.forgedBlocked} /> : null, loading: off.isLoading },
-    { label: "Reference-market trades proven (on-chain)", value: data ? <AnimatedNumber value={data.verified} /> : null, loading: isLoading },
+    { label: "Platform orders proven paid (on-chain)", value: origin.data ? <AnimatedNumber value={origin.data.platformProofs} /> : null, loading: origin.isLoading && !origin.errorUpdateCount },
+    { label: "Alert receipts published (API count)", value: off.data ? <AnimatedNumber value={off.data.receipts ?? 0} /> : null, loading: off.isLoading && !off.errorUpdateCount },
+    { label: "Forged alerts stopped (counted off-chain)", value: off.data ? <AnimatedNumber value={off.data.forgedBlocked} /> : null, loading: off.isLoading && !off.errorUpdateCount },
+    { label: "Reference-market trades proven (on-chain)", value: data ? <AnimatedNumber value={data.verified} /> : null, loading: isLoading && !failed },
   ];
   return (
     <div className="relative overflow-hidden rounded-3xl border border-border/70 bg-card/50">
@@ -36,7 +36,7 @@ export function LiveStats() {
         {items.map((it, i) => (
           <motion.div key={it.label} initial={{ opacity: 0, y: 10 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.08 }} className="px-5 py-6">
             <div className="font-display text-3xl font-semibold tabular sm:text-4xl">
-              {it.loading || it.value === null ? <Skeleton className="h-9 w-20" /> : it.value}
+              {it.value ?? (it.loading ? <Skeleton className="h-9 w-20" /> : <span title="Can't be loaded right now">–</span>)}
             </div>
             <p className="mt-1 text-xs text-muted-foreground">{it.label}</p>
           </motion.div>

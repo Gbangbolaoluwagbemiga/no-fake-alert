@@ -62,7 +62,7 @@ export function BankEmail({ eml, tampered, amountKobo, merchant }: { eml: string
               <span><strong>{dkim.data.ok ? "TestBank's signature is valid." : "The signature is broken."}</strong> {dkim.data.reason} Checked in your browser.</span>
             </p>
           )}
-          {raw && <pre className="mt-3 max-h-56 overflow-auto rounded-xl bg-secondary p-3 font-mono text-[10.5px] leading-relaxed">{eml}</pre>}
+          {raw && <pre tabIndex={0} role="region" aria-label="Full email source" className="mt-3 max-h-56 overflow-auto rounded-xl bg-secondary p-3 font-mono text-[10.5px] leading-relaxed">{eml}</pre>}
           <div className="mt-2 flex flex-wrap gap-1">
             <Button variant="ghost" size="sm" onClick={() => setRaw(!raw)}>{raw ? "Hide the source" : "Show the source"}</Button>
             <Button variant="ghost" size="sm" onClick={download}><Download className="size-4" /> Download .eml</Button>

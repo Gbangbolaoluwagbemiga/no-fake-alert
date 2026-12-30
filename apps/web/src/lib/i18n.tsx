@@ -36,7 +36,7 @@ const en = {
   "market.kicker": "Reference app · testnet",
   "market.title.buy": "Buy USDC. Pay naira. Get proof.",
   "market.title.sell": "Sell USDC. Get naira. Keep control.",
-  "market.sub.buy": "Every ad is backed by USDC already locked in the escrow. You send naira; the merchant's bank alert is proven on Stellar and the USDC is released to you. Nobody can fake it.",
+  "market.sub.buy": "Every ad is backed by USDC already locked in the escrow. You send naira; the merchant's bank alert is proven on Stellar and the USDC is released to you. An edited or forged alert fails the check.",
   "market.sub.sell": "You lock USDC in the escrow; the merchant pays naira to your account and must prove the debit on-chain. You release when the money lands. If you say it didn't, the merchant has to win before an arbiter.",
   "market.tab.buy": "Buy USDC",
   "market.tab.sell": "Sell USDC",
@@ -87,7 +87,7 @@ const pcm: Partial<Record<Key, string>> = {
 
   "market.title.buy": "Buy USDC. Pay naira. Collect proof.",
   "market.title.sell": "Sell USDC. Collect naira. Your money still dey your hand.",
-  "market.sub.buy": "Every ad get USDC wey don lock for escrow already. You send naira; Stellar go check di merchant bank alert, then release di USDC give you. Nobody fit fake am.",
+  "market.sub.buy": "Every ad get USDC wey don lock for escrow already. You send naira; Stellar go check di merchant bank alert, then release di USDC give you. Alert wey dem edit or forge no go pass di check.",
   "market.sub.sell": "You go lock USDC for escrow; di merchant go pay naira enter your account and prove di debit for chain. When di money land, you release am. If you talk say e no land, di merchant must win am for arbiter front.",
   "market.search": "Find merchant",
   "market.live": "Only Teller wey dey online",

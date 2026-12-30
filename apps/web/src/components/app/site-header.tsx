@@ -76,7 +76,7 @@ export function SiteHeader() {
     <header className="glass sticky top-0 z-50 border-b border-border/60">
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-6 px-4 sm:px-6">
         <Link href="/" aria-label="No Fake Alert home"><Logo /></Link>
-        <nav className="hidden items-center gap-1 md:flex">
+        <nav className="hidden items-center gap-1 whitespace-nowrap lg:flex" aria-label="Main">
           {NAV.map((n) => {
             const active = path.startsWith(n.href);
             return (
@@ -99,7 +99,7 @@ export function SiteHeader() {
           {inReference && <ConnectButton />}
           <Sheet>
             <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className="md:hidden" aria-label="Menu"><Menu /></Button>
+              <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Menu"><Menu /></Button>
             </SheetTrigger>
             <SheetContent side="right" className="w-72">
               <SheetHeader><SheetTitle><Logo /></SheetTitle></SheetHeader>

@@ -39,7 +39,7 @@ export function AlertReceipt({ id }: { id: string }) {
   if (q.error || !q.data)
     return (
       <Wrap>
-        <div className="rounded-3xl border border-forged/40 bg-forged/8 p-8"><p className="font-semibold text-forged">No such receipt.</p><p className="mt-1 text-sm text-muted-foreground">{(q.error as Error | null)?.message === "No such receipt." ? "Check the link you were sent. A receipt link that doesn't open proves nothing, so don't release anything." : (q.error as Error | null)?.message}</p></div>
+        <div className="rounded-3xl border border-forged/40 bg-forged/8 p-8"><p className="font-semibold text-forged">{(q.error as Error | null)?.message === "No such receipt." ? "No such receipt." : "This receipt couldn't be checked."}</p><p className="mt-1 text-sm text-muted-foreground">{(q.error as Error | null)?.message === "No such receipt." ? "Check the link you were sent. A receipt link that doesn't open proves nothing, so don't release anything." : `${(q.error as Error | null)?.message ?? "Please try again."} Until it can be checked, don't release anything.`}</p></div>
       </Wrap>
     );
 

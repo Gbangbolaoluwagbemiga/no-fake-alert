@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError, neverLoaded } from "@/components/app/load-error";
 import { ConnectButton } from "@/components/app/connect-button";
 import { TelegramButton } from "@/components/app/telegram-connect";
 import { CopyButton } from "@/components/app/copy";
@@ -120,8 +121,9 @@ function Dashboard({ address }: { address: string }) {
           <div className="space-y-6">
             <section className="rounded-3xl border bg-card/70 p-6">
               <p className="mb-4 flex items-center gap-2 font-semibold"><Store className="size-4 text-verified" /> Your ads</p>
-              {ads.isLoading && <Skeleton className="h-24" />}
-              {!ads.isLoading && mine.length === 0 && <p className="text-sm text-muted-foreground">No ads yet. Create one to start selling USDC.</p>}
+              {ads.isLoading && !neverLoaded(ads) && <Skeleton className="h-24" />}
+              {neverLoaded(ads) && <LoadError what="your ads" onRetry={() => void ads.refetch()} />}
+              {ads.data && mine.length === 0 && <p className="text-sm text-muted-foreground">No ads yet. Create one to start selling USDC.</p>}
               <div className="space-y-3">
                 {mine.map((a) => (
                   <div key={a.id} className="flex flex-wrap items-center gap-4 rounded-2xl border bg-background/50 p-4">
@@ -139,7 +141,8 @@ function Dashboard({ address }: { address: string }) {
                 ))}
               </div>
             </section>
-            <OpenDeals deals={deals.data ?? []} loading={deals.isLoading} profile={profile} busy={busy} run={run} submit={w.submit} />
+            {neverLoaded(deals) && <LoadError what="your deals" onRetry={() => void deals.refetch()} />}
+            <OpenDeals deals={deals.data ?? []} loading={!deals.data} profile={profile} busy={busy} run={run} submit={w.submit} />
           </div>
         </div>
       </div>
@@ -200,7 +203,7 @@ function CrossChainDeposit({ address }: { address: string }) {
           ["minFinalityThreshold", "2000"],
           ["hookData (your wallet)", hook],
         ].map(([k, v]) => (
-          <div key={k} className="flex items-start gap-2"><dt className="w-48 shrink-0 text-muted-foreground">{k}</dt><dd className="min-w-0 flex-1 break-all">{v}</dd><CopyButton value={v!} /></div>
+          <div key={k} className="flex items-start gap-2"><dt className="w-48 shrink-0 text-muted-foreground">{k}</dt><dd className="flex min-w-0 flex-1 items-start gap-2 break-all"><span className="min-w-0 flex-1">{v}</span><CopyButton value={v!} /></dd></div>
         ))}
       </dl>
       <div className="flex gap-2">
@@ -389,7 +392,7 @@ function TellerSetup({ address, profile, adIds, busy, run, submit }: { address: 
       ) : (
         <div className="relative overflow-hidden rounded-2xl bg-[oklch(0.11_0.01_170)]">
           <div className="absolute right-2 top-2"><CopyButton value={env} label="Teller command" className="size-7 border-white/10 bg-transparent" /></div>
-          <pre className="overflow-x-auto p-4 pr-12 font-mono text-[11px] leading-relaxed text-white/80"><Terminal className="mb-2 size-4 text-white/40" />{env}</pre>
+          <pre tabIndex={0} role="region" aria-label="Teller settings" className="overflow-x-auto p-4 pr-12 font-mono text-[11px] leading-relaxed text-white/80"><Terminal className="mb-2 size-4 text-white/40" />{env}</pre>
         </div>
       )}
       <TellerPulse merchant={address} />

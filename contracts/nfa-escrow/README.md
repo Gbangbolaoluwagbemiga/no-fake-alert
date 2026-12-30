@@ -20,7 +20,7 @@ Both directions run on one engine: the contract knows only the **locker** (holds
 and the **payer** (sends naira). The naira recipient is stored per deal (T34).
 
 ```sh
-cargo test -p nfa-escrow                                       # 51 tests, incl. one real UltraHonk proof
+cargo test -p nfa-escrow                                       # 64 tests, incl. one real UltraHonk proof
 NFA_FUZZ_CASES=2000 cargo test --release -p nfa-escrow props   # deep property run
 ```
 

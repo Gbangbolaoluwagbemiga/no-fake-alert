@@ -28,8 +28,8 @@ For AI coding agents (and humans) working in this repo. `CLAUDE.md` is the produ
 ## Test everything
 
 ```sh
-cd contracts && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test --workspace
-cd circuits && nargo test --workspace
+(cd contracts && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test --workspace)
+(cd circuits && nargo compile --workspace && nargo test --workspace)   # compile first: the TypeScript prover tests load circuits/target
 pnpm -r typecheck && pnpm -r test
 pnpm --filter @nofakealert/web e2e                                         # Playwright on real testnet, against localhost:3000
 E2E_BASE_URL=https://no-fake-alert.vercel.app pnpm --filter @nofakealert/web e2e  # against production

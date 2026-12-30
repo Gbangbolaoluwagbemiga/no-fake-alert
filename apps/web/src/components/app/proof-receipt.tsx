@@ -7,6 +7,7 @@ import { ArrowUpRight, BadgeCheck, Check, Download, EyeOff, Printer, ShieldCheck
 import { TESTNET, assetSymbol, bytesToHex, decodeReference, formatAsset, formatDuration, formatNaira, shortAddress, stateName, txUrl } from "@nofakealert/sdk";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError, neverLoaded } from "@/components/app/load-error";
 import { CopyButton } from "@/components/app/copy";
 import { LogoMark } from "@/components/logo";
 import { chain, useDeal, useReleaseTx } from "@/lib/chain";
@@ -15,6 +16,7 @@ import { NET } from "@/lib/config";
 import { receiptPdf } from "@/lib/receipt-pdf";
 
 const hex = (b: Uint8Array) => bytesToHex(b);
+const creditCircuit = (bankId: string) => (bankId === "GTBANK" ? NET.circuits.gtbankCredit : NET.circuits.testbankCredit);
 
 export function ProofReceipt({ id }: { id: string }) {
   const dealId = /^\d+$/.test(id) ? BigInt(id) : null;
@@ -26,6 +28,7 @@ export function ProofReceipt({ id }: { id: string }) {
   const releaseTx = useReleaseTx(d, job?.tx);
 
   if (dealId === null) return <p className="p-10 text-center text-muted-foreground">Not a deal number.</p>;
+  if (neverLoaded(deal)) return <div className="mx-auto max-w-3xl px-4 py-12"><LoadError what="this receipt" detail="The deal may not exist, or Stellar testnet isn't answering." onRetry={() => void deal.refetch()} /></div>;
   if (!d) return <div className="mx-auto max-w-3xl px-4 py-12"><Skeleton className="h-[640px] rounded-3xl" /></div>;
 
   const proved = job?.steps.find((s) => s.step === "proved") as { witnessMs: number; proveMs: number } | undefined;
@@ -57,7 +60,7 @@ export function ProofReceipt({ id }: { id: string }) {
                   dealId: id, usdc: formatAsset(d.amount), asset: assetSymbol(TESTNET, d.asset), nairaKobo: d.naira_kobo,
                   bank: d.recipient.bank_id === "TESTBANK" ? "TestBank (fictional test bank), key in the on-chain registry" : d.recipient.bank_id,
                   last4: String(d.recipient.last4).padStart(4, "0"), reference: decodeReference(d.reference), payer: d.payer,
-                  releaseTx: releaseTx ?? null, nullifier, circuit: `${NET.circuits.testbankCredit} (UltraHonk, nfa_verifier)`, escrow: NET.contracts.escrow,
+                  releaseTx: releaseTx ?? null, nullifier, circuit: `${creditCircuit(d.recipient.bank_id)} (UltraHonk, nfa_verifier)`, escrow: NET.contracts.escrow,
                   releasedAfter: d.settled_at > 0n ? formatDuration(Number(d.settled_at - d.created_at)) : null,
                   url: `${window.location.origin}/proof/${id}`, explorerTx: releaseTx ? txUrl(NET, releaseTx) : null,
                 });
@@ -114,7 +117,7 @@ export function ProofReceipt({ id }: { id: string }) {
           <section className="space-y-3 border-t bg-background/40 p-7 font-mono text-xs sm:p-9">
             <Field k="Release tx" v={releaseTx ? <a className="inline-flex items-center gap-1 text-verified hover:underline" href={txUrl(NET, releaseTx)} target="_blank" rel="noreferrer">{shortAddress(releaseTx, 10)} <ArrowUpRight className="size-3" /></a> : released ? "looking up the DealReleased event…" : "not released"} copy={releaseTx ?? undefined} />
             <Field k="Nullifier" v={nullifier ? shortAddress(nullifier, 12) : "–"} copy={nullifier ?? undefined} />
-            <Field k="Circuit" v={`${NET.circuits.testbankCredit} (UltraHonk, verified by nfa_verifier)`} />
+            <Field k="Circuit" v={`${creditCircuit(d.recipient.bank_id)} (UltraHonk, verified by nfa_verifier)`} />
             <Field k="Bank key" v={key ? `${shortAddress(hex(key.key_hash), 10)} · RSA-${key.key_bits} · s=${key.selector}` : "–"} copy={key ? hex(key.key_hash) : undefined} />
             <Field k="Escrow" v={<a className="hover:underline" href={`${NET.explorer}/contract/${NET.contracts.escrow}`} target="_blank" rel="noreferrer">{shortAddress(NET.contracts.escrow, 10)}</a>} />
             {proved && <Field k="Proving" v={`${((proved.witnessMs + proved.proveMs) / 1000).toFixed(1)}s natively by the merchant's Teller`} />}

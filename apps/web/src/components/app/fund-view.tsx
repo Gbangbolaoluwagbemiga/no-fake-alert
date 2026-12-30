@@ -10,6 +10,7 @@ import { contractUrl, decodeReference, formatAsset, formatNaira, shortAddress, t
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError, neverLoaded } from "@/components/app/load-error";
 import { ConnectButton } from "@/components/app/connect-button";
 import { api } from "@/lib/api";
 import { chain } from "@/lib/chain";
@@ -68,7 +69,8 @@ export function FundView() {
         <div className="mt-8 grid gap-6 lg:grid-cols-[1.1fr_1fr]">
           <div className="space-y-6">
             {info.isError && <p className="rounded-3xl border border-dashed p-8 text-muted-foreground">The match fund demo isn&apos;t reachable right now: {(info.error as Error).message}</p>}
-            {(info.isLoading || (id !== null && !c)) && <Skeleton className="h-64 rounded-3xl" />}
+            {neverLoaded(campaign) && <LoadError what="the campaign" onRetry={() => void campaign.refetch()} />}
+            {(info.isLoading || (id !== null && !c && !neverLoaded(campaign))) && <Skeleton className="h-64 rounded-3xl" />}
             {info.data && !info.data.ready && <p className="rounded-3xl border border-dashed p-8 text-muted-foreground">The demo sponsor is setting up a campaign{info.data.error ? `: ${info.data.error}` : "…"}</p>}
             {c && info.data && (
               <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="rounded-3xl border bg-card/70 p-6">
@@ -84,7 +86,7 @@ export function FundView() {
                   <Stat label="Naira proven" value={formatNaira(c.naira_total_kobo)} />
                   <Stat label="Donations" value={String(c.donations)} />
                 </div>
-                <div className="mt-5 h-2 overflow-hidden rounded-full bg-secondary" aria-label={`${pct}% of the match budget used`}>
+                <div className="mt-5 h-2 overflow-hidden rounded-full bg-secondary" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Number(pct)} aria-label="Match budget used">
                   <motion.div className="h-full bg-verified" initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ duration: 0.8 }} />
                 </div>
                 <p className="mt-2 text-xs text-muted-foreground">
@@ -95,7 +97,8 @@ export function FundView() {
             )}
             <div className="rounded-3xl border bg-card/70 p-6">
               <h3 className="mb-3 flex items-center gap-2 font-semibold"><Sparkles className="size-4 text-verified" /> Recent proven donations</h3>
-              {(recent.data ?? []).length === 0 && <p className="text-sm text-muted-foreground">None yet. Be the first.</p>}
+              {neverLoaded(recent) && <LoadError what="recent donations" onRetry={() => void recent.refetch()} />}
+              {recent.data?.length === 0 && <p className="text-sm text-muted-foreground">None yet. Be the first.</p>}
               <ul className="divide-y text-sm">
                 {(recent.data ?? []).map((p) => (
                   <li key={p.id.toString()} className="flex items-center justify-between py-2">
@@ -107,7 +110,7 @@ export function FundView() {
             </div>
             <details className="rounded-3xl border bg-card/70 p-6">
               <summary className="cursor-pointer font-semibold">The whole integration (Rust, contracts/nfa-match-fund)</summary>
-              <pre className="mt-4 overflow-x-auto rounded-2xl bg-secondary p-4 text-xs leading-relaxed"><code>{RUST}</code></pre>
+              <pre tabIndex={0} role="region" aria-label="Code sample" className="mt-4 overflow-x-auto rounded-2xl bg-secondary p-4 text-xs leading-relaxed"><code>{RUST}</code></pre>
             </details>
           </div>
           {info.data && id !== null && <Donate campaignId={id} school={info.data.school} />}

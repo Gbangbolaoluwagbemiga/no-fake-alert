@@ -146,7 +146,7 @@ export function TestBankView() {
                     </div>
                   </TabsContent>
                   <TabsContent value="raw" className="mt-4">
-                    <pre className="max-h-64 overflow-auto rounded-xl bg-background/70 p-4 font-mono text-[10.5px] leading-relaxed text-muted-foreground">
+                    <pre tabIndex={0} role="region" aria-label="Full email source" className="max-h-64 overflow-auto rounded-xl bg-background/70 p-4 font-mono text-[10.5px] leading-relaxed text-muted-foreground">
                       {eml.split(/\r?\n/).slice(0, 14).map((l, i) => (
                         <div key={i} className={cn(l.startsWith("DKIM-Signature") && "text-stellar", l.startsWith("Subject") && "text-foreground")}>{l.length > 140 ? `${l.slice(0, 140)}…` : l}</div>
                       ))}

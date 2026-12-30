@@ -2,6 +2,22 @@
 
 Every claim here can be checked on [stellar.expert (testnet)](https://stellar.expert/explorer/testnet). Only transaction hashes and public proof outputs appear here. No real bank email, account number or name is ever committed.
 
+## Real bank transfers at a glance
+
+Five real naira transfers, seven proof transactions. The project's builder made all five, to their own GTBank account, so they show the system works with real bank emails; they don't show use by customers.
+
+| Run | Date | Sent | Alert proven | Contract call | Result on-chain | Fee (XLM) | Transaction |
+|---|---|---|---|---|---|---|---|
+| A | 2026-12-22 | ₦119 | GTBank credit | `submit_proof` | platform order marked paid | 424.6891634 | [`f48f8dce…4b83`](https://stellar.expert/explorer/testnet/tx/f48f8dceb49974b2ac54f1904038528e7096034f9030f343bdd76f5c430b4b83) |
+| B | 2026-12-22 | ₦639 | GTBank credit | `release_with_proof` | escrow released 0.1 USDC to the buyer | 0.4410682 | [`96226d8b…e26b`](https://stellar.expert/explorer/testnet/tx/96226d8b4b3de23dad9ac21b17efdd0af89169548f4a4e1f570ae245a511e26b) |
+| C | 2026-12-26 | ₦208 | Opay debit | `claim_paid` | deal marked `PaidClaimed` (no USDC moves yet) | 0.0418116 | [`1ee14a27…f01e`](https://stellar.expert/explorer/testnet/tx/1ee14a272cf858030bcb2f011998db8564b1a8da18889bf464f18092808bf01e) |
+| C | 2026-12-26 | ₦208 | GTBank credit | `release_with_proof` | escrow released 0.1 USDC to the buyer | 0.0996649 | [`1e528c54…4236`](https://stellar.expert/explorer/testnet/tx/1e528c54bfc900bb09c73d504303dda590ddf1fae1fc6f7c309c7c6b5d7d4236) |
+| D | 2026-12-26 | ₦1,025 | Opay debit | `claim_paid` | deal marked `PaidClaimed` (no USDC moves yet) | 0.0418203 | [`7b5997f9…656f`](https://stellar.expert/explorer/testnet/tx/7b5997f9ecabca0347a61fbb2aaf62fdd74781bebcefa60138eafb08d6ff656f) |
+| D | 2026-12-26 | ₦1,025 | GTBank credit | `release_with_proof` | escrow released 0.625 USDC to the buyer | 0.0996758 | [`a774c876…21f1`](https://stellar.expert/explorer/testnet/tx/a774c876ffb5b6329754ba7b1db44e49f50df9680219ac20d44cad27a3ce21f1) |
+| E | 2026-12-28 | ₦938 | GTBank credit | `submit_proof` | platform order marked paid | 0.1534059 | [`bb4d38d4…087a`](https://stellar.expert/explorer/testnet/tx/bb4d38d43577cecc25f9e60a91becd0053d7aad74a2973ce66e1c4f5812e087a) |
+
+`pnpm --filter @nofakealert/scripts verify-claims` decodes each of the seven and checks the contract, function, circuit, alert type, exact naira amount, USDC moved and fee against [`deployments/real-bank-evidence.json`](../deployments/real-bank-evidence.json). What the chain can't show is that the naira itself moved: that rests on the bank's signature. Why run A's fee is so high: [BENCHMARKS](BENCHMARKS.md#why-one-proof-cost-425-xlm).
+
 ## Contracts (Stellar testnet)
 
 Current ids are in [`deployments/testnet.json`](../deployments/testnet.json).
