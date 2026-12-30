@@ -52,3 +52,18 @@ export function sealPaths(seed: string, density = 0.4) {
     return { d, ink: r.ink };
   });
 }
+
+/** A closed path around one ring of petals, `lines` interwoven waves deep, centred in a 32 × 32 box. */
+export function rosette(lobes: number, lines: number, inner: number, outer: number) {
+  const ring: Ring = { inner, outer, lobes, detail: 1, mix: 0, lines, spin: 0, ink: "verified" };
+  const steps = lobes * 28;
+  let d = "";
+  for (let j = 0; j < lines; j++) {
+    for (let i = 0; i < steps; i++) {
+      const a = (i / steps) * Math.PI * 2, q = sealRadius(ring, j, a) * 16;
+      d += `${i ? "L" : "M"}${(16 + Math.cos(a) * q).toFixed(2)} ${(16 + Math.sin(a) * q).toFixed(2)}`;
+    }
+    d += "Z";
+  }
+  return d;
+}

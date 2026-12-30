@@ -116,6 +116,7 @@ Every non-obvious choice, with the date, the options considered and why. Newest 
 - **Verified live:** `pnpm --filter @nofakealert/api e2e:sell` against a local API on testnet passed in 91 s. Deal 6: the desk proved its debit (tx [`ba4b8b4e…`](https://stellar.expert/explorer/testnet/tx/ba4b8b4ed56d5afc090c5f3ec32738d028af28bba80a3285b04838839bf7c840)) and the seller's own credit proof released it (tx [`1f912293…`](https://stellar.expert/explorer/testnet/tx/1f912293ea679c4caeded5f52af322b1a7fd19121855ebc258dde1d811252275)). Deal 7: the seller flagged with a bond (tx [`0c173485…`](https://stellar.expert/explorer/testnet/tx/0c173485db6e2c8979dc89d17122046f998df3cf6e6730e5a322da85da35dc85)) and the desk matched it (2 USDC each side). Deal 5 was left unanswered: after the 15-minute window the desk called `finalize_default` (tx [`5862b02e…`](https://stellar.expert/explorer/testnet/tx/5862b02e3542f92cf60919daa8916aebf2c13f8653651216f7207c3db81a4e43)). The browser flow (`apps/web/e2e/sell.spec.ts`) also passes against a local stack.
 
 ## D-026 Pidgin English, and a PWA (2026-12-16)
+- **Pidgin was removed on 2026-12-30 (D-058).** The notes on it below are kept as history.
 - **i18n:** a small in-house dictionary (`apps/web/src/lib/i18n.tsx`) rather than a framework.
   - **Covered:** the header, landing hero, market, buy/sell dialogs and the deal page's pay panel, which is the path a first-time buyer walks. Other screens fall back to English per string, never to a raw key.
   - **Persistence:** the choice is stored on the device. The server always renders English, and the saved choice applies after hydration (`useSyncExternalStore`), so there is no mismatch.
@@ -452,3 +453,9 @@ An auditor reviewed the source and reported eight findings. We checked each one 
 - **Seals.** Each proof has an engraved seal, like a banknote's, drawn from its transaction hash or the bank's signature (`apps/web/src/lib/seal.ts`). It's an identity mark, not a security check.
 - **Less text.** Eleven sections became nine, and claims that repeated each other are gone. One old line said contracts accept transfers "without trusting anyone", which D-054 had missed: people trust the bank's signature and our key registry.
 - **Phones.** Checked at eleven screen sizes, from 320 to 2,560 px. The phone test now also runs at 320 px and catches boxes cut off at the edge, which page width alone doesn't show. It found a header 16 px too wide on the smallest phones.
+
+## D-058 English only, and the seal as the logo (2026-12-30)
+
+- **Pidgin is gone (owner's decision).** It covered only part of the site, and the site now speaks to a global audience (D-057). This overrides item 6 of section 4.10 in CLAUDE.md. The dictionary, the language button and their test were removed, and the English text is back in the pages.
+- **The logo is the home page's seal,** cut down to one ring of petals so it stays sharp at 28 px, with simpler cuts for the browser tab. `rosette` in `apps/web/src/lib/seal.ts` draws it, and the app icons use the same path.
+- **Two layout bugs that only GitHub's fonts showed.** The live suite found the header 11 px too wide on a 1,024 px screen, and a code tab 9 px over the edge on a 320 px phone. Removing the language button fixed the first; a shorter label fixed the second.

@@ -25,4 +25,4 @@ E2E_BASE_URL=https://no-fake-alert.vercel.app pnpm --filter @nofakealert/web exe
 
 There are 15 Playwright tests (11 spec files) on real testnet: buy, mobile, passkey, merchant (through the onboarding wizard),
 onboarding refusals (wrong inbox, edited alert, not an email), two dispute flows, TestBank (T1/T3 and T20), the match fund, sell,
-the PDF receipt, PWA (manifest, offline, push key) and Pidgin.
+the PDF receipt, and the PWA (manifest, offline, push key).

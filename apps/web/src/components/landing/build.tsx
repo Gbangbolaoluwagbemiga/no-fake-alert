@@ -61,7 +61,7 @@ export function Build() {
         <Tabs defaultValue="typescript" className="min-w-0 gap-0 overflow-hidden rounded-md bg-[oklch(0.17_0.014_170)] ring-1 ring-white/10">
           <TabsList className="!h-14 w-full justify-start gap-1 rounded-none border-b border-white/10 bg-transparent px-3">
             {(["typescript", "rust", "mcp"] as const).map((k) => (
-              <TabsTrigger key={k} value={k} className="!h-11 flex-none px-3 text-white/75 hover:text-white data-[state=active]:bg-white/12 data-[state=active]:text-white dark:text-white/75 dark:data-[state=active]:bg-white/12 dark:data-[state=active]:text-white">{{ typescript: "TypeScript", rust: "Rust", mcp: "AI agents (MCP)" }[k]}</TabsTrigger>
+              <TabsTrigger key={k} value={k} className="!h-11 flex-none px-2.5 sm:px-3 text-white/75 hover:text-white data-[state=active]:bg-white/12 data-[state=active]:text-white dark:text-white/75 dark:data-[state=active]:bg-white/12 dark:data-[state=active]:text-white">{{ typescript: "TypeScript", rust: "Rust", mcp: "AI agents" }[k]}</TabsTrigger>
             ))}
           </TabsList>
           {(Object.keys(CODE) as Array<keyof typeof CODE>).map((k) => (
