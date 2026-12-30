@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { motion, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
 import { BadgeCheck, Loader2, RotateCcw, ShieldX } from "lucide-react";
 import DEMO from "@/lib/demo-alert.json";
 import { cn } from "@/lib/utils";
@@ -39,16 +40,21 @@ export function LiveAlert() {
 
   const restore = () => { setAmount(SIGNED); setAttempt((n) => n + 1); input.current?.focus(); };
   const broken = check === "broken";
+  // Scrolling away turns the seal and opens it up, on top of its own slow spin.
+  const still = useReducedMotion();
+  const { scrollY } = useScroll();
+  const rotate = useSpring(useTransform(scrollY, [0, 1000], still ? [0, 0] : [0, 80]), { stiffness: 80, damping: 22 });
+  const scale = useTransform(scrollY, [0, 900], still ? [1, 1] : [1, 1.4]);
   return (
     <div className="relative mx-auto w-full max-w-[620px] lg:max-w-none" data-testid="live-alert">
-      <LiveSeal seed={SIGNATURE} broken={broken} className="absolute left-1/2 top-1/2 w-[145%] max-w-none -translate-x-1/2 -translate-y-1/2 min-[480px]:w-[600px] lg:w-[128%] xl:w-[150%]" />
+      <motion.div style={{ rotate, scale }} className="absolute left-1/2 top-1/2 w-[145%] max-w-none -translate-x-1/2 -translate-y-1/2 min-[480px]:w-[600px] lg:w-[128%] xl:w-[150%]"><LiveSeal seed={SIGNATURE} broken={broken} className="w-full" /></motion.div>
       <div className="relative mx-auto w-full max-w-[400px] overflow-hidden rounded-md bg-[oklch(0.985_0.004_160)] text-[oklch(0.2_0.02_165)] shadow-[0_40px_90px_-30px_rgb(0_0_0/0.65)] ring-1 ring-black/10">
-        <dl className="space-y-1 border-b border-black/10 px-5 py-4 text-[13px] sm:px-6">
+        <dl className="space-y-1 border-b border-black/10 px-5 py-3 text-[13px] sm:px-6 sm:py-4">
           <Row k="From">alerts@testbank.nfa</Row>
           <Row k="To">merchant@example.com</Row>
           <Row k="Subject">Credit alert</Row>
         </dl>
-        <div className="px-5 pb-6 pt-5 sm:px-6">
+        <div className="px-5 pb-4 pt-4 sm:px-6 sm:pb-6 sm:pt-5">
           <label htmlFor="alert-amount" className="text-[13px] text-[oklch(0.45_0.02_165)]">Amount received. <span className="font-medium text-[oklch(0.2_0.02_165)]">Try changing it.</span></label>
           <div className={cn("mt-1 flex items-baseline gap-2 border-b-2 border-dashed pb-1 transition-colors focus-within:border-solid", broken ? "border-[oklch(0.52_0.21_25)]" : "border-black/30 focus-within:border-[oklch(0.45_0.13_158)]")}>
             <span className="font-display text-lg font-medium">NGN</span>
@@ -56,13 +62,13 @@ export function LiveAlert() {
               onChange={(e) => setAmount(e.target.value.replace(/[^\d.,]/g, ""))}
               className="w-full min-w-0 bg-transparent font-display text-[2.1rem] font-semibold leading-tight tabular tracking-tight outline-none sm:text-[2.5rem]" />
           </div>
-          <dl className="mt-4 space-y-1 text-[13px]">
+          <dl className="mt-3 space-y-1 text-[13px] sm:mt-4">
             <Row k="Account">****3456</Row>
-            <Row k="Sender">ADA OKAFOR</Row>
-            <Row k="Reference">NFA-7F3K2Q</Row>
+            <Row k="Sender" extra>ADA OKAFOR</Row>
+            <Row k="Reference" extra>NFA-7F3K2Q</Row>
           </dl>
         </div>
-        <div aria-live="polite" className={cn("flex min-h-[92px] items-center gap-3 px-5 py-4 text-white transition-colors duration-300 sm:px-6", broken ? "bg-[oklch(0.46_0.19_25)]" : "bg-[oklch(0.36_0.09_160)]")}>
+        <div aria-live="polite" className={cn("flex min-h-[76px] items-center gap-3 px-5 py-3 text-white transition-colors duration-300 sm:min-h-[92px] sm:px-6 sm:py-4", broken ? "bg-[oklch(0.46_0.19_25)]" : "bg-[oklch(0.36_0.09_160)]")}>
           {check === "checking" ? <Loader2 className="size-6 shrink-0 animate-spin" /> : check === "valid" ? <BadgeCheck className="size-6 shrink-0" /> : <ShieldX className="size-6 shrink-0" />}
           <div className="min-w-0 flex-1">
             <p className="font-medium leading-snug">{{ checking: "Checking the signature…", valid: "Signature valid", broken: "Signature broken", failed: "The check couldn't load" }[check]}</p>
@@ -80,6 +86,7 @@ export function LiveAlert() {
   );
 }
 
-function Row({ k, children }: { k: string; children: React.ReactNode }) {
-  return <div className="flex gap-3"><dt className="w-[4.6rem] shrink-0 text-[oklch(0.45_0.02_165)]">{k}</dt><dd className="min-w-0 truncate font-medium">{children}</dd></div>;
+/** `extra` rows are dropped on phones, so the signature result shows without scrolling. */
+function Row({ k, children, extra }: { k: string; children: React.ReactNode; extra?: boolean }) {
+  return <div className={cn("flex gap-3", extra && "max-sm:hidden")}><dt className="w-[4.6rem] shrink-0 text-[oklch(0.45_0.02_165)]">{k}</dt><dd className="min-w-0 truncate font-medium">{children}</dd></div>;
 }

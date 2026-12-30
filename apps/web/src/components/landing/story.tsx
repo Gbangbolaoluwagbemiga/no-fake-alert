@@ -5,6 +5,7 @@ import { motion } from "motion/react";
 import { Check } from "lucide-react";
 import DEMO from "@/lib/demo-alert.json";
 import { cn } from "@/lib/utils";
+import { Reveal } from "./scroll";
 import { SealMark } from "./seal";
 
 /** One email, followed from the bank to Stellar. The picture stays put while the three steps scroll past it. */
@@ -62,21 +63,27 @@ function Sheet({ stage }: { stage: number }) {
   );
 }
 
+/** On a phone each step has its own sheet, which changes from the step before as it comes into view. */
+function PhoneSheet({ stage }: { stage: number }) {
+  const [now, setNow] = useState(Math.max(0, stage - 1));
+  return <motion.div onViewportEnter={() => setNow(stage)} viewport={{ once: true, amount: 0.6 }}><Sheet stage={now} /></motion.div>;
+}
+
 export function Story() {
   const [stage, setStage] = useState(0);
   return (
     <section id="how" className="mx-auto max-w-7xl scroll-mt-20 px-4 py-24 sm:px-6 lg:pb-0">
-      <h2 className="max-w-[14em] text-balance font-display text-4xl font-medium leading-[1.02] sm:text-6xl">From a bank&apos;s email to an on-chain fact</h2>
+      <Reveal><h2 className="max-w-[14em] text-balance font-display text-[1.9rem] font-medium leading-[1.08] sm:text-[2.75rem]">From a bank&apos;s email to an on-chain fact</h2></Reveal>
       <div className="mt-14 grid gap-x-16 lg:mt-0 lg:grid-cols-2">
         <ol className="space-y-20 lg:space-y-0">
           {STEPS.map((s, i) => (
             <motion.li key={s.t} onViewportEnter={() => setStage(i)} viewport={{ margin: "-49% 0px -49% 0px" }} className="lg:flex lg:min-h-[62vh] lg:flex-col lg:justify-center">
               <div>
                 <p className="font-mono text-sm text-verified">{i + 1} of 3</p>
-                <h3 className="mt-3 font-display text-3xl font-medium sm:text-4xl">{s.t}</h3>
+                <h3 className="mt-3 font-display text-2xl font-medium sm:text-3xl">{s.t}</h3>
                 <p className="mt-4 max-w-md text-pretty text-lg leading-relaxed text-muted-foreground">{s.d}</p>
               </div>
-              <div className="mt-8 lg:hidden"><Sheet stage={i} /></div>
+              <div className="mt-8 lg:hidden"><PhoneSheet stage={i} /></div>
             </motion.li>
           ))}
         </ol>

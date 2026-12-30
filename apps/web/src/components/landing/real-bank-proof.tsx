@@ -4,6 +4,7 @@ import { ArrowUpRight, ChevronDown } from "lucide-react";
 import { contractUrl, shortAddress, txUrl } from "@nofakealert/sdk";
 import EVIDENCE from "../../../../../deployments/real-bank-evidence.json";
 import { NET } from "@/lib/config";
+import { Reveal, Roll } from "./scroll";
 import { SealMark } from "./seal";
 
 /**
@@ -23,16 +24,16 @@ export function RealBankProof() {
   return (
     <section id="real-bank" className="mx-auto max-w-7xl scroll-mt-20 px-4 py-20 sm:px-6">
       <div className="grid items-end gap-x-16 gap-y-6 lg:grid-cols-2">
-        <h2 className="text-balance font-display text-4xl font-medium leading-[1.02] sm:text-6xl">Proven with real money from real banks</h2>
+        <Reveal><h2 className="text-balance font-display text-[1.9rem] font-medium leading-[1.08] sm:text-[2.75rem]">Proven with real money from real banks</h2></Reveal>
         <p className="max-w-lg text-pretty text-lg leading-relaxed text-muted-foreground">The project&apos;s builder made {EVIDENCE.transfers.length} real naira transfers, and Stellar testnet accepted {proofs} proofs of the banks&apos; own signed alerts. Each seal is drawn from its transaction. The naira was real; the USDC is test money.</p>
       </div>
       <div className="mt-12 divide-y border-y">
         {EVIDENCE.transfers.map((t) => (
           <details key={t.run} data-testid="real-transfer" className="group">
             <summary className="flex cursor-pointer list-none items-center gap-x-5 py-5 transition-colors hover:bg-secondary/40 sm:gap-x-8 [&::-webkit-details-marker]:hidden">
-              <SealMark seed={t.proofs[0]!.tx} className="size-16 shrink-0 sm:size-20" />
+              <Roll className="size-16 sm:size-20"><SealMark seed={t.proofs[0]!.tx} className="w-full" /></Roll>
               <span className="grid min-w-0 flex-1 items-baseline gap-x-8 gap-y-0.5 sm:grid-cols-[9rem_11rem_1fr_auto]">
-                <span className="font-display text-2xl font-medium tabular sm:text-3xl">₦{t.naira.toLocaleString("en-NG")}</span>
+                <span className="font-display text-xl font-medium tabular sm:text-2xl">₦{t.naira.toLocaleString("en-NG")}</span>
                 <span className="font-medium">{banks(t)}</span>
                 <span className="text-sm text-muted-foreground sm:text-base">{result(t)}</span>
                 <span className="text-sm text-muted-foreground">{day(t.date)}</span>

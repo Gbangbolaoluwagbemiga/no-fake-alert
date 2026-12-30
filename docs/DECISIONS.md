@@ -459,3 +459,10 @@ An auditor reviewed the source and reported eight findings. We checked each one 
 - **Pidgin is gone (owner's decision).** It covered only part of the site, and the site now speaks to a global audience (D-057). This overrides item 6 of section 4.10 in CLAUDE.md. The dictionary, the language button and their test were removed, and the English text is back in the pages.
 - **The logo is the home page's seal,** cut down to one ring of petals so it stays sharp at 28 px, with simpler cuts for the browser tab. `rosette` in `apps/web/src/lib/seal.ts` draws it, and the app icons use the same path.
 - **Two layout bugs that only GitHub's fonts showed.** The live suite found the header 11 px too wide on a 1,024 px screen, and a code tab 9 px over the edge on a 320 px phone. Removing the language button fixed the first; a shorter label fixed the second.
+
+## D-059 The problem comes back to the home page, and scrolling tells part of it (2026-12-30)
+
+- **Why.** A review of the new page found it explained the method without showing why it matters. "You've just received 500,000. Or have you?" now sits above the headline, and a short section lists what traders accept as proof today.
+- **Every attack has a name again.** Choosing a square shows the attack and what stops it. Names used to appear only when a mouse hovered, so phones never showed them.
+- **Phones.** The whole alert, including the signature result, fits the first screen of a 390 × 844 phone.
+- **Motion follows the scroll.** The seal turns and opens, each weak proof is struck out as it passes, and each bank seal rolls. With reduced motion switched on, everything is shown still.

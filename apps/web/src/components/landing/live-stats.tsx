@@ -28,7 +28,7 @@ export function LiveStats() {
         <div className="grid grid-cols-2 gap-x-6 gap-y-8 py-10 md:grid-cols-4">
           {items.map((it) => (
             <div key={it.label}>
-              <div className="font-display text-4xl font-medium tabular sm:text-5xl">
+              <div className="font-display text-3xl font-medium tabular sm:text-4xl">
                 {it.value ?? (it.loading ? <Skeleton className="h-10 w-24" /> : <span title="Can't be loaded right now">–</span>)}
               </div>
               <p className="mt-2 max-w-[16em] text-sm text-muted-foreground">{it.label}</p>

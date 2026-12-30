@@ -33,6 +33,15 @@ test("the home page lists every real transfer with its transactions", async ({ p
   for (const { tx } of EVIDENCE.transfers.flatMap((t) => t.proofs)) await expect(page.locator(`a[href*="${tx}"]`)).toHaveCount(1);
 });
 
+test("the home page names every attack: tap a square to see what stops it", async ({ page }) => {
+  await page.goto("/");
+  const shown = page.getByTestId("threat");
+  await expect(shown).toContainText("One digit edited");
+  await page.getByRole("button", { name: /^T7:/ }).click();
+  await expect(shown).toContainText("Same email, two deals");
+  await expect(shown).toContainText("each alert settles once");
+});
+
 // The page once asked Stellar's public server for every recent deal, over 2,000 requests in 40
 // seconds, and the number it wanted never arrived.
 test("the home page loads its on-chain number without flooding Stellar", async ({ page }) => {
