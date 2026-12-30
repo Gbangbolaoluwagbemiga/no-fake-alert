@@ -24,7 +24,7 @@ Banks such as GTBank, Opay and Zenith sign their alert emails with DKIM. Change 
 
 ![One live run: the forged alert is rejected, the real payment is proven, and reusing the alert on a second platform is refused](https://raw.githubusercontent.com/Gbangbolaoluwagbemiga/no-fake-alert/main/docs/media/platform-order-proven.png)
 
-The picture is one live run on our two fictional demo platforms. The shared demo server is slower than our recorded run: here the proof alone took 31 seconds.
+The picture is one live run on our two fictional demo platforms. The proof itself took 3.2 seconds here. The shared demo server can take longer when it is busy.
 
 The amount, the bank, the account's last 4 digits and the time are public. The email itself, the sender's name and the balance aren't.
 
