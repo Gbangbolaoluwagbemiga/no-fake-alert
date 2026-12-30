@@ -108,7 +108,7 @@ test("cloud desk: the alert goes to a Teller running as its own service, which p
 
 test("@mobile landing and market render on a phone", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Or have you?");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Make bank transfers provable.");
   await page.goto("/market");
   await expect(page.getByText("NFA Demo Desk").first()).toBeVisible({ timeout: 30_000 });
   // The desk stakes at least 20 USDC of bond reserve: the on-chain tier (ad_tier) shows as "Verified".

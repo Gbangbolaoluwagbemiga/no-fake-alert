@@ -106,10 +106,10 @@ export function MarketView() {
               ))}
             </div>
           </div>
-          <div className="flex gap-2">
-            <div className="relative">
+          <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+            <div className="relative min-w-40 flex-1 sm:flex-none">
               <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("market.search")} className="w-48 pl-9" />
+              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("market.search")} className="w-full pl-9 sm:w-48" />
             </div>
             <Button variant={showOffline ? "default" : "outline"} onClick={() => setShowOffline((v) => !v)} className="gap-2" aria-pressed={showOffline}><Bot /> {showOffline ? t("market.offline") : t("market.live")}</Button>
           </div>

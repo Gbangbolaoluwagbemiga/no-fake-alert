@@ -6,12 +6,12 @@ import { contractUrl } from "@nofakealert/sdk";
 export function SiteFooter() {
   const c = NET.contracts;
   return (
-    <footer className="mt-24 border-t border-border/60">
+    <footer className="border-t border-border/60">
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1.3fr_1fr_1fr_1fr]">
         <div className="space-y-3">
           <div className="flex items-center gap-2"><LogoMark /><span className="font-display text-lg font-semibold">No Fake Alert</span></div>
           <p className="max-w-sm text-sm text-muted-foreground">
-            Every naira payment, provable. Built for Stellar Hacks: Full Orbit. Testnet only: TestBank is a fictional bank and holds no real money.
+            Bank transfers, made provable. Built for Stellar Hacks: Full Orbit. Testnet only: TestBank is a fictional bank and holds no real money.
           </p>
         </div>
         <div className="space-y-2 text-sm">

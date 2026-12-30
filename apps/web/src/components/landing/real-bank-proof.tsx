@@ -4,7 +4,7 @@ import { ArrowUpRight, ChevronDown } from "lucide-react";
 import { contractUrl, shortAddress, txUrl } from "@nofakealert/sdk";
 import EVIDENCE from "../../../../../deployments/real-bank-evidence.json";
 import { NET } from "@/lib/config";
-import { SectionHeading } from "./sections";
+import { SealMark } from "./seal";
 
 /**
  * The five real naira transfers and their seven proofs, from deployments/real-bank-evidence.json.
@@ -22,22 +22,26 @@ export function RealBankProof() {
   const proofs = EVIDENCE.transfers.reduce((n, t) => n + t.proofs.length, 0);
   return (
     <section id="real-bank" className="mx-auto max-w-7xl scroll-mt-20 px-4 py-20 sm:px-6">
-      <SectionHeading eyebrow="Real banks · real naira" title="Real transfers you can check.">
-        The project&apos;s builder made {EVIDENCE.transfers.length} real naira transfers. Stellar testnet accepted {proofs} proofs of the banks&apos; own signed alerts. The naira was real; the USDC is test money.
-      </SectionHeading>
-      <div className="mx-auto max-w-4xl divide-y rounded-3xl border bg-card/70">
+      <div className="grid items-end gap-x-16 gap-y-6 lg:grid-cols-2">
+        <h2 className="text-balance font-display text-4xl font-medium leading-[1.02] sm:text-6xl">Proven with real money from real banks</h2>
+        <p className="max-w-lg text-pretty text-lg leading-relaxed text-muted-foreground">The project&apos;s builder made {EVIDENCE.transfers.length} real naira transfers, and Stellar testnet accepted {proofs} proofs of the banks&apos; own signed alerts. Each seal is drawn from its transaction. The naira was real; the USDC is test money.</p>
+      </div>
+      <div className="mt-12 divide-y border-y">
         {EVIDENCE.transfers.map((t) => (
           <details key={t.run} data-testid="real-transfer" className="group">
-            <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-5 gap-y-1 px-5 py-4 transition-colors hover:bg-secondary/50 [&::-webkit-details-marker]:hidden">
-              <span className="w-24 font-display text-2xl font-semibold tabular text-naira">₦{t.naira.toLocaleString("en-NG")}</span>
-              <span className="w-36 font-medium">{banks(t)}</span>
-              <span className="order-last w-full text-sm text-muted-foreground sm:order-none sm:w-auto sm:flex-1">{result(t)}</span>
-              <span className="ml-auto text-xs text-muted-foreground">{day(t.date)}</span>
-              <ChevronDown aria-hidden className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
+            <summary className="flex cursor-pointer list-none items-center gap-x-5 py-5 transition-colors hover:bg-secondary/40 sm:gap-x-8 [&::-webkit-details-marker]:hidden">
+              <SealMark seed={t.proofs[0]!.tx} className="size-16 shrink-0 sm:size-20" />
+              <span className="grid min-w-0 flex-1 items-baseline gap-x-8 gap-y-0.5 sm:grid-cols-[9rem_11rem_1fr_auto]">
+                <span className="font-display text-2xl font-medium tabular sm:text-3xl">₦{t.naira.toLocaleString("en-NG")}</span>
+                <span className="font-medium">{banks(t)}</span>
+                <span className="text-sm text-muted-foreground sm:text-base">{result(t)}</span>
+                <span className="text-sm text-muted-foreground">{day(t.date)}</span>
+              </span>
+              <ChevronDown aria-hidden className="size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
             </summary>
-            <ul className="space-y-3 px-5 pb-5">
+            <ul className="grid gap-3 pb-6 md:grid-cols-2">
               {t.proofs.map((p) => (
-                <li key={p.tx} className="rounded-2xl bg-secondary/60 p-4 text-sm">
+                <li key={p.tx} className="rounded-md bg-secondary/60 p-4 text-sm">
                   <p className="font-medium">{BANK[p.bank] ?? p.bank} {p.alert} alert: {lower(DID[p.function] ?? p.function)}{p.usdc ? ` (${Number(p.usdc)} test USDC)` : ""}</p>
                   <p className="mt-1 text-xs text-muted-foreground">Circuit <span className="font-mono">{p.circuit}</span> · call <span className="font-mono">{p.function}</span> · fee {Number(p.fee_xlm).toFixed(p.fee_xlm.startsWith("0.0") ? 3 : 2)} XLM</p>
                   <p className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs">
@@ -50,7 +54,7 @@ export function RealBankProof() {
           </details>
         ))}
       </div>
-      <p className="mx-auto mt-4 max-w-4xl text-xs text-muted-foreground">The first proof cost 425 XLM because testnet&apos;s storage rent was unusually high that day; the next cost 0.44.</p>
+      <p className="mt-4 text-sm text-muted-foreground">The first proof cost 425 XLM because testnet&apos;s storage rent was unusually high that day; the next cost 0.44.</p>
     </section>
   );
 }

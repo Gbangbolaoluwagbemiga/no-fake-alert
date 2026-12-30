@@ -75,13 +75,13 @@ export function FundView() {
             {c && info.data && (
               <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="rounded-3xl border bg-card/70 p-6">
                 <div className="flex items-start gap-3">
-                  <School className="mt-1 size-6 text-naira" />
+                  <School className="shrink-0 mt-1 size-6 text-naira" />
                   <div>
                     <h2 className="font-display text-2xl font-semibold">{c.title}</h2>
                     <p className="text-sm text-muted-foreground">Beneficiary {info.data.school.name} · {info.data.school.bank} · Stellar {shortAddress(c.beneficiary)}</p>
                   </div>
                 </div>
-                <div className="mt-6 grid grid-cols-3 gap-4 text-center">
+                <div className="mt-6 grid sm:grid-cols-3 gap-4 text-center">
                   <Stat label="USDC matched" value={formatAsset(c.matched_total)} />
                   <Stat label="Naira proven" value={formatNaira(c.naira_total_kobo)} />
                   <Stat label="Donations" value={String(c.donations)} />
@@ -122,9 +122,9 @@ export function FundView() {
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-2xl bg-secondary/60 p-3">
-      <div className="font-display text-xl font-semibold tabular">{value}</div>
+    <div className="flex min-w-0 items-baseline justify-between gap-3 rounded-2xl bg-secondary/60 px-4 py-2.5 sm:flex-col-reverse sm:items-center sm:justify-end sm:gap-0 sm:p-3">
       <div className="text-[11px] uppercase tracking-wider text-muted-foreground">{label}</div>
+      <div className="font-display text-base font-semibold tabular sm:text-xl">{value}</div>
     </div>
   );
 }

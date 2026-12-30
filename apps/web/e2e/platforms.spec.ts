@@ -20,7 +20,7 @@ async function topUp(page: import("@playwright/test").Page) {
 }
 test("platforms: order → forged alert refused → proven payment → signed webhook → reuse refused on another platform", async ({ page }) => {
   await page.goto("/platforms");
-  await expect(page.getByRole("heading", { name: /Proof of naira payment, for every P2P platform/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Proof of payment, for every P2P platform/ })).toBeVisible();
   const card = page.getByTestId("platform-card-a");
   await card.getByTestId("merchant-a-desk").click();
 

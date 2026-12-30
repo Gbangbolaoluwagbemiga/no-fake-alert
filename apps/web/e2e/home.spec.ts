@@ -1,27 +1,30 @@
 import { expect, test } from "@playwright/test";
 import EVIDENCE from "../../../deployments/real-bank-evidence.json";
 
-test("spot the fake: the browser checks both signatures, and exactly one alert is genuine", async ({ page }) => {
+test("the home page alert: the browser checks the bank's signature after every edit", async ({ page }) => {
   await page.goto("/");
-  const game = page.getByTestId("spot-the-fake");
-  await expect(game.getByText("our fictional bank")).toBeVisible();
-  for (const answer of ["I trust alert A", "I trust alert B", "Skip, show me"]) {
-    await game.getByRole("button", { name: answer }).click();
-    await expect(game.getByText("Signature valid")).toHaveCount(1);
-    await expect(game.getByText("Signature broken")).toHaveCount(1);
-    await expect(game.getByText("our fictional bank")).toBeVisible();
-    await game.getByRole("button", { name: "Again" }).click();
-  }
+  const alert = page.getByTestId("live-alert");
+  const amount = alert.getByLabel(/Amount received/);
+  await expect(alert.getByText("Signature valid")).toBeVisible();
+  await expect(alert.getByText("our fictional bank")).toBeVisible();
+  await amount.fill("500,001.00");
+  await expect(alert.getByText("Signature broken")).toBeVisible();
+  // Typing the signed amount back makes it valid again, so the answer comes from the check, not from "was it touched".
+  await amount.fill("500,000.00");
+  await expect(alert.getByText("Signature valid")).toBeVisible();
+  await amount.fill("5");
+  await alert.getByRole("button", { name: "Undo" }).click();
+  await expect(amount).toHaveValue("500,000.00");
+  await expect(alert.getByText("Signature valid")).toBeVisible();
 });
 
-test("spot the fake: the stamps come from the check, so without the bank's key nothing is called genuine", async ({ browser }) => {
+test("the home page alert: without the bank's key nothing is called valid", async ({ browser }) => {
   // The offline cache answers before page.route can, so it is off here.
   const page = await browser.newPage({ serviceWorkers: "block" });
   await page.route("**/circuits/testbank-nfa2026.pem", (r) => r.fulfill({ status: 404 }));
   await page.goto("/");
-  await page.getByRole("button", { name: "Skip, show me" }).click();
-  await expect(page.getByText("The check couldn't load. Please try again.")).toBeVisible();
-  await expect(page.getByText("GENUINE")).toHaveCount(0);
+  await expect(page.getByText("The check couldn't load")).toBeVisible();
+  await expect(page.getByText("Signature valid")).toHaveCount(0);
 });
 
 test("the home page lists every real transfer with its transactions", async ({ page }) => {

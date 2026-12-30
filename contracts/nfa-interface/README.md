@@ -1,6 +1,6 @@
 # nfa-interface
 
-Accept a Nigerian bank transfer in your Soroban contract without trusting anyone.
+Accept a Nigerian bank transfer in your Soroban contract, proven by the bank's own signed email.
 
 `verify_naira_payment()` checks a proof of a bank's DKIM-signed alert email against what
 your contract expects: bank, alert kind, exact amount in kobo, who was paid, when, and the

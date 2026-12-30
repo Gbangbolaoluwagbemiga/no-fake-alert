@@ -1,1 +1,1 @@
-No Fake Alert: fake alerts end here. Proof of naira payment, checked on Stellar.
+No Fake Alert: make bank transfers provable. Zero-knowledge proof of payment from the bank's own signed email, on Stellar.

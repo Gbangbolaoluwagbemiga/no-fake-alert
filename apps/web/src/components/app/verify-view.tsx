@@ -162,7 +162,7 @@ export function VerifyView() {
           <p className="mt-3 flex items-center gap-2 text-sm text-muted-foreground"><EyeOff className="size-4 text-verified" /> The email never leaves this device. Only the proof is published.</p>
         </div>
 
-        <div className="mt-10 grid gap-6 lg:grid-cols-[0.95fr_1.05fr]">
+        <div className="mt-10 grid gap-6 *:min-w-0 lg:grid-cols-[0.95fr_1.05fr]">
           {/* 1. The alert */}
           <div className="h-fit rounded-3xl border bg-card/80 p-6">
             <p className="mb-4 flex items-center gap-2 font-semibold"><Mail className="size-4 text-verified" /> 1 · Your bank alert</p>
@@ -192,7 +192,7 @@ export function VerifyView() {
                   <span className="flex items-center gap-2"><MailWarning className="size-4 text-forged" /> Fake it: edit one digit after signing</span>
                   <Switch checked={demo.tamper} onCheckedChange={(v) => setDemo({ ...demo, tamper: v })} />
                 </label>
-                <Button className="w-full gap-2" onClick={makeDemo} disabled={making}>{making ? <Loader2 className="animate-spin" /> : <Mail />} Create a demo alert (no upload needed)</Button>
+                <Button className="h-auto min-h-9 w-full gap-2 whitespace-normal py-2" onClick={makeDemo} disabled={making}>{making ? <Loader2 className="animate-spin" /> : <Mail />} Create a demo alert (no upload needed)</Button>
               </TabsContent>
               <TabsContent value="upload" className="mt-4 space-y-3">
                 <label className="flex cursor-pointer flex-col items-center gap-2 rounded-2xl border border-dashed p-6 text-center text-sm text-muted-foreground hover:bg-muted/40">

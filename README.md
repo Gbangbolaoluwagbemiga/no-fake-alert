@@ -1,12 +1,10 @@
 # No Fake Alert
 
-**Fake alerts end here.**
+**Make bank transfers provable.**
 
-You've just received ₦500,000. Or have you?
+A payment screenshot can be edited and a bank SMS can be spoofed, so sellers end up guessing whether a customer has paid. No Fake Alert turns the email a bank already signs into a zero-knowledge proof, checked by a contract on Stellar. It starts with naira, and the method isn't tied to one country. The email stays private, and one signed alert can pay only one order, across every platform that uses it.
 
-A payment screenshot can be edited and a bank SMS can be spoofed, so merchants end up guessing whether a customer has paid. No Fake Alert turns the bank's own signed email into a zero-knowledge proof, checked on Stellar. The email stays private, and one signed alert can pay only one order, across every platform that uses it.
-
-**[Try the live demo](https://no-fake-alert.vercel.app/platforms)** (no wallet, no Nigerian bank account) · [Spot the fake](https://no-fake-alert.vercel.app) · [Watch the video](https://youtu.be/AHwyT0pPZfc) · [Real bank proofs](#real-banks-real-naira) · [Run it yourself](#run-it-yourself)
+**[Try the live demo](https://no-fake-alert.vercel.app/platforms)** (no wallet, no Nigerian bank account) · [Try to forge an alert](https://no-fake-alert.vercel.app) · [Watch the video](https://youtu.be/AHwyT0pPZfc) · [Real bank proofs](#real-banks-real-naira) · [Run it yourself](#run-it-yourself)
 
 ![A forged alert is rejected, the real payment is proven, and reusing the alert on a second platform is refused](docs/media/platform-order-proven.png)
 
@@ -239,7 +237,7 @@ pnpm -r test                                    # 366 TypeScript tests pass, 8 a
 (cd circuits && nargo test --workspace)         # 63 circuit tests
 pnpm --filter @nofakealert/web exec playwright install chromium
 E2E_BASE_URL=https://no-fake-alert.vercel.app pnpm --filter @nofakealert/web exec playwright test
-                                                # 56 browser tests: 36 on real testnet (passkeys included), 3 with a stubbed API, 17 page or API checks
+                                                # 58 browser tests: 36 on real testnet (passkeys included), 3 with a stubbed API, 19 page or API checks
 ```
 
 **Why the TypeScript totals differ.** The tests are the same; some need something your machine may not have.
@@ -372,7 +370,7 @@ Anyone can check their own bank locally with `nfa template test` ([docs/ADD_A_BA
 - the CBN indicative rate;
 - merchant onboarding: ads unlock only after one alert is proven end to end in the browser (D-027);
 - the PDF proof receipt, the installable PWA with per-deal push, and English/Pidgin UI;
-- 56 browser tests: 36 drive all of this on testnet (one, the held payment, needs the local stack because the hosted site takes only a real ID), three use a stubbed API (one stands in for the Telegram bot, one for Didit), and 17 are page or API checks: that the hosted site refuses a typed name, that Spot the fake really checks both signatures, that a receipt Stellar can't check is never called fake, an accessibility scan at four screen sizes (and in both themes on desktop), checks that an outage never looks like an empty list and that a bad reply never takes down the whole page, and checks that emails claiming to be from Opay or Zenith are refused without the bank's signature, that an edited Access-style alert reads as forged, and that an unsupported bank's alert can be checked but never proven.
+- 58 browser tests: 36 drive all of this on testnet (one, the held payment, needs the local stack because the hosted site takes only a real ID), three use a stubbed API (one stands in for the Telegram bot, one for Didit), and 19 are page or API checks: that the hosted site refuses a typed name, that the home page's editable alert really checks the bank's signature after every edit, that a receipt Stellar can't check is never called fake, an accessibility scan at four screen sizes (and in both themes on desktop), checks that an outage never looks like an empty list and that a bad reply never takes down the whole page, and checks that emails claiming to be from Opay or Zenith are refused without the bank's signature, that an edited Access-style alert reads as forged, and that an unsupported bank's alert can be checked but never proven.
 
 **Mocked or demo-only:**
 - **TestBank** is fictional. Its signing key is a public test key (D-006): anyone can sign TestBank alerts, and that's the point of a test bank. Buyer payments on the deal and Fund pages come out of a TestBank account with faucet test naira (₦200,000 per top-up, up to ₦1,000,000; D-039), but the alert generators on /testbank and /verify still sign alerts without a balance, for trying your own Teller or the prover.

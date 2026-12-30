@@ -47,7 +47,7 @@ export function PlatformsView() {
       <div className="bg-aurora absolute inset-x-0 top-0 -z-10 h-96" />
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14">
         <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-verified"><Network className="size-4" /> For P2P platforms, OTC desks and wallets</p>
-        <h1 className="max-w-4xl font-display text-4xl font-semibold leading-tight sm:text-6xl">Proof of naira payment, for every P2P platform.</h1>
+        <h1 className="max-w-4xl font-display text-4xl font-semibold leading-[1.04] sm:text-6xl">Proof of payment, for every P2P platform.</h1>
         <p className="mt-3 max-w-3xl text-muted-foreground sm:text-lg">Try it now: open an order, send a forged alert, then pay for real. The two platforms and TestBank are <strong>fictional</strong>; the proofs run on Stellar testnet. <a className="text-verified underline underline-offset-4" href="#own-bank">Use your own bank</a></p>
         <ol aria-label="The demo in five steps" className="mt-5 flex flex-wrap gap-x-2 gap-y-1.5 text-xs font-medium sm:text-sm">
           {["Open", "Pay", "Prove", "Paid", "Reuse refused"].map((s, i) => (

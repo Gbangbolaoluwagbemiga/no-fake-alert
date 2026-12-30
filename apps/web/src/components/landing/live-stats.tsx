@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { motion } from "motion/react";
 import { useQuery } from "@tanstack/react-query";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTotals } from "@/lib/chain";
@@ -24,28 +23,23 @@ export function LiveStats() {
     { label: "Reference-market trades proven (on-chain)", value: data ? <AnimatedNumber value={data.verified} /> : null, loading: isLoading && !failed },
   ];
   return (
-    <div className="relative overflow-hidden rounded-3xl border border-border/70 bg-card/50">
-      <div className="flex items-center justify-between gap-3 border-b border-border/60 px-5 py-3 text-xs text-muted-foreground">
-        <span className="flex items-center gap-2">
-          <span className="relative flex size-2"><span className="absolute inline-flex size-full animate-ping rounded-full bg-verified opacity-60" /><span className="relative inline-flex size-2 rounded-full bg-verified" /></span>
-          Live from Stellar testnet and our API, never typed in
-        </span>
-        <span className="hidden font-mono sm:inline">nfa_attest · nfa_escrow</span>
-      </div>
-      <div className="grid grid-cols-2 divide-border/60 md:grid-cols-4 md:divide-x">
-        {items.map((it, i) => (
-          <motion.div key={it.label} initial={{ opacity: 0, y: 10 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.08 }} className="px-5 py-6">
-            <div className="font-display text-3xl font-semibold tabular sm:text-4xl">
-              {it.value ?? (it.loading ? <Skeleton className="h-9 w-20" /> : <span title="Can't be loaded right now">–</span>)}
+    <section aria-label="Live numbers" className="border-y">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-8 py-10 md:grid-cols-4">
+          {items.map((it) => (
+            <div key={it.label}>
+              <div className="font-display text-4xl font-medium tabular sm:text-5xl">
+                {it.value ?? (it.loading ? <Skeleton className="h-10 w-24" /> : <span title="Can't be loaded right now">–</span>)}
+              </div>
+              <p className="mt-2 max-w-[16em] text-sm text-muted-foreground">{it.label}</p>
             </div>
-            <p className="mt-1 text-xs text-muted-foreground">{it.label}</p>
-          </motion.div>
-        ))}
+          ))}
+        </div>
+        <p className="border-t py-4 text-sm text-muted-foreground">
+          Read live from Stellar testnet and our API. It&apos;s all our own test activity so far.{" "}
+          <Link href="/stats" className="underline underline-offset-4 hover:text-foreground">See who made each number</Link>
+        </p>
       </div>
-      <p className="border-t border-border/60 px-5 py-2.5 text-[11px] text-muted-foreground">
-        So far this is our own test activity: demo desk, fictional demo platforms and test scripts. No platform has integrated yet.{" "}
-        <Link href="/stats" className="underline underline-offset-2 hover:text-foreground">See who made each number</Link>
-      </p>
-    </div>
+    </section>
   );
 }

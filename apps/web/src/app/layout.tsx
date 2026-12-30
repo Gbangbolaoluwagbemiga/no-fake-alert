@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque, Geist, Geist_Mono } from "next/font/google";
+import { Geist, Geist_Mono, Host_Grotesk } from "next/font/google";
 import { Providers } from "@/components/providers";
 import { SiteHeader } from "@/components/app/site-header";
 import { SiteFooter } from "@/components/app/site-footer";
@@ -8,14 +8,14 @@ import "./globals.css";
 
 const sans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const mono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
-const display = Bricolage_Grotesque({ variable: "--font-display", subsets: ["latin"], axes: ["opsz", "wdth"] });
+const display = Host_Grotesk({ variable: "--font-display", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: "No Fake Alert: fake alerts end here", template: "%s · No Fake Alert" },
   description:
-    "Proof of naira payment for every P2P platform: an order is marked paid only when a zero-knowledge proof of the bank's own DKIM-signed alert email verifies on Stellar. No screenshots, no spoofed SMS, no shared bank logins.",
-  openGraph: { title: "No Fake Alert", description: "Fake alerts end here. Proof of naira payment for every P2P platform, on Stellar.", type: "website" },
+    "Turn the email a bank already signs into a zero-knowledge proof that a payment arrived, checked by a contract on Stellar. The email never leaves your device. Live on testnet, starting with naira.",
+  openGraph: { title: "No Fake Alert", description: "Make bank transfers provable. Zero-knowledge proof of payment from the bank's own signed email, on Stellar.", type: "website" },
   // The preview image is opengraph-image.png in this folder; Next adds it to every page.
   twitter: { card: "summary_large_image" },
   applicationName: "No Fake Alert",

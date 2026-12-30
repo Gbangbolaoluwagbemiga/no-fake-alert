@@ -14,8 +14,8 @@ export function LogoMark({ className }: { className?: string }) {
 export function Logo({ className }: { className?: string }) {
   return (
     <span className={cn("flex items-center gap-2", className)}>
-      <LogoMark />
-      <span className="font-display text-[1.05rem] font-semibold tracking-tight">
+      <LogoMark className="shrink-0" />
+      <span className="whitespace-nowrap font-display text-[1.05rem] font-semibold tracking-tight max-[359px]:text-[0.95rem]">
         No Fake <span className="text-verified">Alert</span>
       </span>
     </span>

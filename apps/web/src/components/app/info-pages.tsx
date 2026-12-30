@@ -4,7 +4,7 @@ import Link from "next/link";
 import { motion } from "motion/react";
 import { useQuery } from "@tanstack/react-query";
 import { FileText, ArrowUpRight, BadgeCheck, Ban, Bot, Clock, Code2, FileCheck2, KeyRound, Landmark, ShieldCheck, Sparkles, Timer } from "lucide-react";
-import { bytesToHex, contractUrl, decodeReference, formatAsset, formatDuration, formatNaira, shortAddress } from "@nofakealert/sdk";
+import { assetSymbol, bytesToHex, contractUrl, decodeReference, formatAsset, formatDuration, formatNaira, shortAddress } from "@nofakealert/sdk";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LoadError, neverLoaded } from "@/components/app/load-error";
 import { CopyButton } from "@/components/app/copy";
@@ -54,12 +54,12 @@ export function ProofsView() {
         {deals.data && released.length === 0 && <p className="p-10 text-center text-muted-foreground">No proof releases yet.</p>}
         {released.map((d, i) => (
           <motion.div key={d.id.toString()} initial={{ y: 6 }} animate={{ y: 0 }} transition={{ delay: Math.min(i, 10) * 0.03 }}>
-            <Link href={`/proof/${d.id}`} className="grid grid-cols-2 items-center gap-4 border-b px-5 py-4 text-sm transition-colors last:border-0 hover:bg-secondary/50 md:grid-cols-[80px_1fr_1fr_1fr_120px]">
+            <Link href={`/proof/${d.id}`} className="grid grid-cols-2 items-center gap-x-4 gap-y-1.5 border-b px-5 py-4 text-sm transition-colors last:border-0 hover:bg-secondary/50 md:grid-cols-[80px_1fr_1fr_1fr_120px]">
               <span className="flex items-center gap-2 font-mono"><BadgeCheck className="size-4 text-verified" /> #{d.id.toString()}</span>
               <span className="font-medium text-naira tabular">{formatNaira(d.naira_kobo)}</span>
-              <span className="tabular">{formatAsset(d.amount)} USDC</span>
+              <span className="tabular">{formatAsset(d.amount)} {assetSymbol(NET, d.asset)}</span>
               <span className="font-mono text-muted-foreground">{decodeReference(d.reference) ?? "–"}</span>
-              <span className="text-right text-muted-foreground tabular">{d.settled_at > 0n ? formatDuration(Number(d.settled_at - d.created_at)) : "–"}</span>
+              <span className="text-muted-foreground tabular max-md:col-span-2 max-md:text-xs md:text-right">{d.settled_at > 0n && <span className="md:hidden">Opened to released: </span>}{d.settled_at > 0n ? formatDuration(Number(d.settled_at - d.created_at)) : "–"}</span>
             </Link>
           </motion.div>
         ))}
@@ -285,7 +285,7 @@ export function DevelopersView() {
   return (
     <Shell>
       <PageHead eyebrow="Developers" title={<>Accept naira, <span className="text-gradient">with proof.</span></>}>
-        Any P2P platform can get proof that naira arrived, and any Stellar contract can accept a Nigerian bank transfer, without trusting anyone. Contracts, SDK and API are open source and live on testnet.
+        Any P2P platform can get proof that naira arrived, and any Stellar contract can accept a Nigerian bank transfer, checked against the bank&apos;s own signature. Contracts, SDK and API are open source and live on testnet.
       </PageHead>
       <div className="mt-10 grid gap-4 md:grid-cols-3">
         {items.map((x) => (

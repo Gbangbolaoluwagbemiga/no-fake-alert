@@ -26,10 +26,8 @@ const en = {
   "nav.arbiter": "Arbiter",
   "lang.label": "Language",
 
-  "hero.badge": "Fake alerts end here.",
-  "hero.title": "You've just received ₦500,000.",
-  "hero.question": "Or have you?",
-  "hero.sub": "A screenshot is not a payment. No Fake Alert turns the bank's own signed email into a proof anyone can check on Stellar. The email stays private, and one alert can pay only one order.",
+  "hero.title": "Make bank transfers provable.",
+  "hero.sub": "No Fake Alert turns the email a bank already signs into a zero-knowledge proof that a payment arrived. Any Stellar contract can check it. The email never leaves your device.",
 
   "market.kicker": "Reference app · testnet",
   "market.title.buy": "Buy USDC. Pay naira. Get proof.",
@@ -76,10 +74,8 @@ const pcm: Partial<Record<Key, string>> = {
   "nav.banks": "Bank dem",
   "lang.label": "Language",
 
-  "hero.badge": "Fake alert don end.",
-  "hero.title": "₦500,000 don enter your account.",
-  "hero.question": "Abi e never enter?",
-  "hero.sub": "Screenshot no be payment. No Fake Alert dey turn di bank im own signed email to proof wey anybody fit check for Stellar. Di email stay private, and one alert fit pay only one order.",
+  "hero.title": "Make bank transfer get proof.",
+  "hero.sub": "No Fake Alert dey turn di email wey bank don already sign to proof say money don land. Any Stellar contract fit check am. Di email no dey comot from your device.",
 
   "market.title.buy": "Buy USDC. Pay naira. Collect proof.",
   "market.title.sell": "Sell USDC. Collect naira. Your money still dey your hand.",
