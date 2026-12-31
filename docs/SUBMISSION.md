@@ -4,6 +4,8 @@
 
 **Try it now, with no wallet and no Nigerian bank account:** https://no-fake-alert.vercel.app/platforms (Stellar testnet)
 
+**Watch the 4-minute video:** https://youtu.be/mi5sQTShSVU
+
 ![No Fake Alert home page: an alert whose bank signature the browser checks as you edit it](https://raw.githubusercontent.com/Gbangbolaoluwagbemiga/no-fake-alert/main/docs/media/landing.png)
 
 ## The problem
@@ -78,7 +80,7 @@ TestBank is a fictional bank with a real signing key in our on-chain registry. T
 ## Tested
 
 - 129 contract tests, 63 circuit tests and 371 TypeScript tests, all run in CI
-- 57 browser tests, 36 of them on real testnet
+- 58 browser tests, 36 of them on real testnet
 - 58 threats listed: 57 name the test that covers them, and one is a stated limit with no defence in code ([threat model](https://github.com/Gbangbolaoluwagbemiga/no-fake-alert/blob/main/docs/THREAT_MODEL.md))
 - All six deployed contracts match the public source at their release tags, checkable with `gh attestation verify`
 - `verify-claims` re-checks every transaction and contract cited in our docs, decodes the seven real-bank proofs down to the naira amount, and runs in CI

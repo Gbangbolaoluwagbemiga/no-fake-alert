@@ -33,6 +33,14 @@ test("the home page lists every real transfer with its transactions", async ({ p
   for (const { tx } of EVIDENCE.transfers.flatMap((t) => t.proofs)) await expect(page.locator(`a[href*="${tx}"]`)).toHaveCount(1);
 });
 
+test("the home page's first screen links straight to the real transfers", async ({ page }) => {
+  await page.goto("/");
+  const link = page.getByRole("link", { name: `${EVIDENCE.transfers.length} real bank transfers` });
+  await expect(link).toBeInViewport();
+  await link.click();
+  await expect(page.getByRole("heading", { name: "Proven with real money from real banks" })).toBeInViewport();
+});
+
 test("the home page names every attack: tap a square to see what stops it", async ({ page }) => {
   await page.goto("/");
   const shown = page.getByTestId("threat");

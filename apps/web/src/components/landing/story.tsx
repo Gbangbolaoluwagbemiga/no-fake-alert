@@ -11,7 +11,7 @@ import { SealMark } from "./seal";
 /** One email, followed from the bank to Stellar. The picture stays put while the three steps scroll past it. */
 const STEPS = [
   { t: "The bank signs the email", d: "Bank mail servers sign their email with DKIM, the standard used worldwide to stop forged mail. Change one character and the signature no longer matches." },
-  { t: "Your device makes the proof", d: "A Noir circuit checks that signature and reveals only what the payment needs: the amount, who was paid, when, and a few hashes. Everything else stays on the device." },
+  { t: "A proof is made from it", d: "A Noir circuit checks that signature and reveals only what the payment needs: the amount, who was paid, when, and a few hashes. The rest of the email is never published." },
   { t: "Stellar settles on it", d: "A Soroban contract verifies the proof, checks the bank's key against an on-chain registry, and marks the alert as spent. The same alert can't pay twice, on any platform that uses it." },
 ];
 const SIGNATURE = /b=([A-Za-z0-9+/=]{40,})/.exec(DEMO.eml)![1]!;

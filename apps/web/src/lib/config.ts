@@ -5,7 +5,7 @@ export const NET = TESTNET;
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8787").replace(/\/$/, "");
 export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 export const REPO_URL = "https://github.com/Gbangbolaoluwagbemiga/no-fake-alert";
-export const VIDEO_URL = "https://youtu.be/AHwyT0pPZfc";
+export const VIDEO_URL = "https://youtu.be/mi5sQTShSVU";
 
 /** Smart Account Kit testnet deployment (stellar-accounts v0.8.0) and our fee relayer (apps/api /relayer, T22). */
 export const PASSKEY = {

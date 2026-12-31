@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: "No Fake Alert: fake alerts end here", template: "%s · No Fake Alert" },
   description:
-    "Turn the email a bank already signs into a zero-knowledge proof that a payment arrived, checked by a contract on Stellar. The email never leaves your device. Live on testnet, starting with naira.",
+    "Turn the email a bank already signs into a zero-knowledge proof that a payment arrived, checked by a contract on Stellar. The email is never published. Live on testnet, starting with naira.",
   openGraph: { title: "No Fake Alert", description: "Make bank transfers provable. Zero-knowledge proof of payment from the bank's own signed email, on Stellar.", type: "website" },
   // The preview image is opengraph-image.png in this folder; Next adds it to every page.
   twitter: { card: "summary_large_image" },
