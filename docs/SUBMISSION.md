@@ -1,109 +1,113 @@
 # No Fake Alert
 
-**Fake bank alerts end here.** No Fake Alert (NFA) turns a bank's own signed email into a zero-knowledge proof that a naira payment arrived, and verifies it on Stellar. One alert pays one order, across every platform that uses it.
+**Make bank transfers provable.**
 
-**Try it now, with no wallet and no Nigerian bank account:** https://no-fake-alert.vercel.app/platforms (Stellar testnet)
+A payment screenshot can be edited. No Fake Alert (NFA) turns a supported bank's digitally signed alert email into a zero-knowledge proof that a Stellar contract can verify without ever seeing the email. The same signed alert can't pay two orders, even on different platforms using NFA.
 
-**Watch the 4-minute video:** https://youtu.be/mi5sQTShSVU
+Our first version proves naira payments in Nigeria, and it's live on Stellar testnet.
+
+**I made five real naira transfers. Stellar testnet verified seven proofs from the banks' signed alerts. All USDC in the demo is test money.**
+
+You can try the demo with no wallet and no Nigerian bank account.
 
 ![No Fake Alert home page: an alert whose bank signature the browser checks as you edit it](https://raw.githubusercontent.com/Gbangbolaoluwagbemiga/no-fake-alert/main/docs/media/landing.png)
 
 ## The problem
 
-Binance ended its naira services in March 2024. Naira and USDC now change hands between strangers on smaller P2P platforms, OTC desks, Telegram and WhatsApp. Too often the merchant decides whether to release by looking at a screenshot or an SMS, and both are easy to fake. Nigerians call this scam the "fake alert".
+A merchant sees a screenshot saying a buyer has paid. If the merchant releases funds and the screenshot was fake, the buyer walks away with both sides of the trade. In Nigeria, traders call this a "fake alert" scam.
 
-In a test-trading study by Breet, "over 45 percent" of traders were sent a fake screenshot ([BusinessDay](https://businessday.ng/bd-weekender/article/the-common-problems-with-p2p-inside-breets-new-report-on-nigerias-crypto-cashout-reality/)). Breet sells a competing service and gives no sample size, so we treat the figure as indicative.
+[Binance discontinued naira services in March 2024](https://www.binance.com/en-NG/support/announcement/detail/f9857dc2fea4448ba1fb8815d87d8144). Our first intended customers are Nigerian peer-to-peer trading platforms and over-the-counter desks that need a reliable way to check payments.
+
+In a test-trading study by Breet, "over 45 percent" of traders were sent a fake screenshot ([BusinessDay](https://businessday.ng/bd-weekender/article/the-common-problems-with-p2p-inside-breets-new-report-on-nigerias-crypto-cashout-reality/)). Breet sells a competing service. The article gives no sample size, so this figure describes the study alone.
 
 ## How it works
 
-Banks such as GTBank, Opay and Zenith sign their alert emails with DKIM. Change one digit and the signature breaks.
+Banks such as GTBank, OPay and Zenith sign their alert emails with DKIM. Changing a digit in the signed amount invalidates the signature.
 
-1. **Open.** A platform opens an order. The contract picks a unique naira amount.
+1. **Open.** A platform opens an order. In the demo, the contract picks an amount that no other open NFA platform order for that recipient uses.
 2. **Pay.** The buyer makes an ordinary bank transfer. The merchant's bank emails its usual alert.
-3. **Prove.** Teller, the merchant's agent, checks the signature and makes a zero-knowledge proof: this bank credited this exact amount to this merchant, after the order opened.
-4. **Paid.** A Soroban contract verifies the proof and marks the order paid. This took 11 seconds from alert to verified in our [recorded run](https://stellar.expert/explorer/testnet/tx/198eb5692ee81f97114be77b7190d976fb924cf0af1e8131c96badb19c6f0142).
-5. **Never twice.** That alert is now spent. Every platform's next attempt to use the same alert is refused.
+3. **Prove.** Teller, the merchant's agent, checks the signature and creates a zero-knowledge proof that the bank reported a credit to the merchant for the exact amount at or after the order opened.
+4. **Paid.** A Soroban contract verifies the proof and marks the order paid. Our [local timer](https://github.com/Gbangbolaoluwagbemiga/no-fake-alert/blob/main/scripts/e2e-attest.ts#L97-L119) measured 11 seconds from signing the TestBank alert to receiving confirmation in one [recorded run](https://stellar.expert/explorer/testnet/tx/198eb5692ee81f97114be77b7190d976fb924cf0af1e8131c96badb19c6f0142).
+5. **Block reuse.** The contract records the signed alert as spent. It rejects any attempt to use that alert for a second order on the same platform or another one using NFA.
 
-![One live run: the forged alert is rejected, the real payment is proven, and reusing the alert on a second platform is refused](https://raw.githubusercontent.com/Gbangbolaoluwagbemiga/no-fake-alert/main/docs/media/platform-order-proven.png)
+![One live run: the forged alert is rejected, the TestBank payment is proven, and reusing the alert on a second platform is refused](https://raw.githubusercontent.com/Gbangbolaoluwagbemiga/no-fake-alert/main/docs/media/platform-order-proven.png)
 
-The picture is one live run on our two fictional demo platforms. The proof itself took 3.2 seconds here. The shared demo server can take longer when it is busy.
+The screenshot shows a separate run on two fictional platforms using TestBank. Generating the proof alone took 3.2 seconds in this run. The shared demo server can take longer when it is busy.
 
-The amount, the bank, the account's last 4 digits and the time are public. The email itself, the sender's name and the balance aren't.
+Public inputs include the amount, bank identifier, last four account digits and alert time. The proof keeps the email body, sender's name and balance private.
 
 ## Proven with real banks
 
-I made five real naira transfers into a GTBank account. Each was proven from the banks' own signed emails and verified on Stellar testnet.
+I made five real naira transfers into a GTBank account. Two transfers produced proofs from both banks, which is why Stellar testnet verified seven proofs in total. The USDC released from escrow was test money.
 
 - **₦119:** GTBank's credit alert paid a platform order ([f48f8dce](https://stellar.expert/explorer/testnet/tx/f48f8dceb49974b2ac54f1904038528e7096034f9030f343bdd76f5c430b4b83))
-- **₦639:** Teller released escrowed USDC, 19 seconds after it received the alert, with no manual approval ([96226d8b](https://stellar.expert/explorer/testnet/tx/96226d8b4b3de23dad9ac21b17efdd0af89169548f4a4e1f570ae245a511e26b))
-- **₦208:** Proven from both sides: Opay's debit alert, then GTBank's credit alert ([1ee14a27](https://stellar.expert/explorer/testnet/tx/1ee14a272cf858030bcb2f011998db8564b1a8da18889bf464f18092808bf01e), [1e528c54](https://stellar.expert/explorer/testnet/tx/1e528c54bfc900bb09c73d504303dda590ddf1fae1fc6f7c309c7c6b5d7d4236))
-- **₦1,025:** Both sides again, on the current escrow ([7b5997f9](https://stellar.expert/explorer/testnet/tx/7b5997f9ecabca0347a61fbb2aaf62fdd74781bebcefa60138eafb08d6ff656f), [a774c876](https://stellar.expert/explorer/testnet/tx/a774c876ffb5b6329754ba7b1db44e49f50df9680219ac20d44cad27a3ce21f1))
+- **₦639:** An earlier escrow contract released 0.1 test USDC. We recorded 19 seconds from the alert file arriving to Teller submitting the release call ([96226d8b](https://stellar.expert/explorer/testnet/tx/96226d8b4b3de23dad9ac21b17efdd0af89169548f4a4e1f570ae245a511e26b))
+- **₦208:** An earlier escrow contract verified OPay's debit alert and then GTBank's credit alert ([1ee14a27](https://stellar.expert/explorer/testnet/tx/1ee14a272cf858030bcb2f011998db8564b1a8da18889bf464f18092808bf01e), [1e528c54](https://stellar.expert/explorer/testnet/tx/1e528c54bfc900bb09c73d504303dda590ddf1fae1fc6f7c309c7c6b5d7d4236))
+- **₦1,025:** The OPay debit proof recorded a claim. The GTBank credit proof triggered the current escrow contract to release 0.625 test USDC ([7b5997f9](https://stellar.expert/explorer/testnet/tx/7b5997f9ecabca0347a61fbb2aaf62fdd74781bebcefa60138eafb08d6ff656f), [a774c876](https://stellar.expert/explorer/testnet/tx/a774c876ffb5b6329754ba7b1db44e49f50df9680219ac20d44cad27a3ce21f1))
 - **₦938:** GTBank's credit alert paid an order on the live /platforms page ([bb4d38d4](https://stellar.expert/explorer/testnet/tx/bb4d38d43577cecc25f9e60a91becd0053d7aad74a2973ce66e1c4f5812e087a))
+
+## Nigeria first, with room to expand
+
+We started with naira to address the fake alerts reported by Nigerian traders. Merchants anywhere can face the same problem when they rely on screenshots. DKIM is a worldwide email standard, so other banks could use the same approach if they sign enough payment details. Adding one means checking a real alert, building a circuit for its format and registering the bank's key ([how to add a bank](https://github.com/Gbangbolaoluwagbemiga/no-fake-alert/blob/main/docs/ADD_A_BANK.md)). A new currency would also need its own amount limits, because today's are set for naira. Every bank we support today is Nigerian.
 
 ## Key features
 
 - **Proof of payment for any platform.** A platform keeps its users, order book and escrow. It opens an order through our API and gets an on-chain result plus a signed webhook. The contract that records payments, `nfa_attest`, holds no funds and has no admin.
-- **Protection no single platform can build alone.** Spent alerts are recorded in one place for every platform, so the same alert can't pay a second order on another one.
-- **Teller, an agent that can't move your money.** It runs on the merchant's own computer or cloud account, day and night. Its key can only report that it's running and flag a payment as not received, and no AI model is involved in payment decisions.
+- **Cross-platform protection against alert reuse.** All platforms using NFA share one on-chain record of spent alerts. Once an alert pays an order, the contract refuses it on every platform using NFA.
+- **Teller, the merchant's agent.** It runs on the merchant's computer or cloud account. Its key can report uptime and flag missing credits. Flagging a dispute can commit part of the merchant's reserved bond. The key alone cannot release escrow or choose who gets paid. No AI model makes payment decisions.
 - **Verify an alert.** A trader on any platform can prove an alert in the browser and share a receipt link. The email never leaves the device.
 - **A complete reference app.** Our USDC marketplace runs the harder cases too: a buyer who paid but wasn't credited, bonded disputes with an arbiter, and late transfers. It has passkey wallets and sponsored fees.
-- **Stolen-account check with real ID.** A buyer verifies once per wallet with Didit (ID document and selfie), and it covers every later deal. I completed a real check on the live site on 2026-12-28. If the naira then comes from an account in someone else's name, Teller holds the trade for the merchant to review.
+- **Optional identity check.** I completed a Didit identity check on the live site on December 28. In the reference marketplace, the TestBank desk checks the alert's sender against the buyer's verified name when available and holds mismatches for review. The current GTBank parser does not extract the sender's name.
 - **Built for other developers.** There is a TypeScript SDK, a Rust crate, an MCP server and a checkout widget. A second app, the Naira Match Fund, already uses the same proof.
 
 ## Why Stellar
 
-Protocol 25 (X-Ray) added BN254 and Poseidon host functions that "enable efficient on-chain verification of zk-SNARK proofs" ([SDF](https://stellar.org/blog/developers/announcing-stellar-x-ray-protocol-25)). Our verifier uses the BN254 functions. Verifying a proof and releasing USDC takes about 82M CPU instructions, 21% of one transaction's limit.
+Protocol 25 (X-Ray) added BN254 and Poseidon host functions that "enable efficient on-chain verification of zk-SNARK proofs" ([SDF](https://stellar.org/blog/developers/announcing-stellar-x-ray-protocol-25)). Our verifier uses the BN254 functions. In a TestBank benchmark on the Soroban test host, proof verification and escrow release used 82.27 million CPU instructions, about 21% of the 400 million transaction limit we measured.
 
-In our recorded run, opening and proving one order cost 1.403 test XLM, about ₦219 or $0.16 at the 2026-12-21 price. Nearly all of that is storage rent, and rent moves. The most recent orders cost about 0.40 test XLM. The ₦119 proof cost 424.69 because testnet was then storing more data than its target size; the ₦938 proof cost 0.15 ([breakdown](https://github.com/Gbangbolaoluwagbemiga/no-fake-alert/blob/main/docs/BENCHMARKS.md#why-one-proof-cost-425-xlm)). We haven't measured mainnet fees.
+Our December 17 [order opening](https://stellar.expert/explorer/testnet/tx/85fdb05d9e425e2ecd5c8dd82920661e6aa97d3d85ff0e8fa1da604594b9fd04) and proof together cost 1.403 test XLM. In a December 30 sample of 25 calls of each type, the median fee was 0.238 test XLM to open and 0.166 to prove. Storage rent varied sharply. The ₦119 proof cost 424.69 test XLM and the ₦938 proof cost 0.15. Our [fee breakdown](https://github.com/Gbangbolaoluwagbemiga/no-fake-alert/blob/main/docs/BENCHMARKS.md#why-one-proof-cost-425-xlm) explains why we suspect a storage pricing threshold. We haven't measured mainnet fees.
 
 ## Who it's for
 
-The first customers would be **naira P2P platforms and OTC desks**, which carry the cost of fake alerts in losses, appeals and support. One integration replaces the manual check for all their merchants. We plan to charge per verified order. The pricing is a proposal: it isn't live, and we haven't shown it would be profitable ([business notes](https://github.com/Gbangbolaoluwagbemiga/no-fake-alert/blob/main/docs/BUSINESS.md)).
+The first customers would be **naira P2P platforms and OTC desks**, which carry the cost of fake alerts in losses, appeals and support. A platform could integrate once and automate checks for its merchants. We plan to test a fee per verified order. We haven't launched pricing or established profitability ([business notes](https://github.com/Gbangbolaoluwagbemiga/no-fake-alert/blob/main/docs/BUSINESS.md)).
 
-## Test it yourself in two minutes
+## Try the demo in about two minutes
 
 1. Open [/platforms](https://no-fake-alert.vercel.app/platforms) and press **Get ₦200,000 test naira**.
 2. On Demo Platform A, press **Open order**.
 3. Press **Send a forged alert**. Teller rejects it, and nothing reaches the chain.
-4. Press **Send ₦… from TestBank**. The real alert is proven and the order turns paid.
-5. Press **Reuse the alert on Demo Platform B**. The contract refuses it.
+4. Press **Send ₦… from TestBank**. Teller proves the signed TestBank alert and the order is marked paid.
+5. Press **Reuse the alert on Demo Platform B**. The demo opens a second order, simulates the refused proof submission, then attempts to cancel the order. The refusal itself costs no transaction fee.
 
-TestBank is a fictional bank with a real signing key in our on-chain registry. The signature check and the proof are real; the naira is test money.
+TestBank is a fictional bank with a real signing key in our on-chain registry. The signature check and the proof are real. The demo uses test naira.
 
 ## Tech stack
 
 - **Proofs:** Noir 1.0.0 and Barretenberg 6.1.0 (UltraHonk, zero-knowledge), verified on-chain with Nethermind's `rs-soroban-ultrahonk`
 - **Contracts:** six Soroban contracts in Rust, soroban-sdk 30
 - **App:** Next.js, TypeScript, Postgres, passkey smart accounts, sponsored fees
-- **Run it locally:** `docker compose up`, with no secrets needed
+- **Run it locally:** `docker compose up`, with no personal credentials needed for the default demo. It connects to Stellar testnet
 
 ## Tested
 
-- 129 contract tests, 63 circuit tests and 371 TypeScript tests, all run in CI
-- 58 browser tests, 36 of them on real testnet
-- 58 threats listed: 57 name the test that covers them, and one is a stated limit with no defence in code ([threat model](https://github.com/Gbangbolaoluwagbemiga/no-fake-alert/blob/main/docs/THREAT_MODEL.md))
-- All six deployed contracts match the public source at their release tags, checkable with `gh attestation verify`
-- `verify-claims` re-checks every transaction and contract cited in our docs, decodes the seven real-bank proofs down to the naira amount, and runs in CI
+- [CI](https://github.com/Gbangbolaoluwagbemiga/no-fake-alert/actions/runs/52940694721) passed 129 contract tests, 63 circuit tests and 371 TypeScript tests. Three additional TypeScript cases were skipped.
+- The [full browser run](https://github.com/Gbangbolaoluwagbemiga/no-fake-alert/actions/runs/52940864725) passed 57 of 58 cases. The hosted run skips one name-check test that needs the local setup.
+- The [threat model](https://github.com/Gbangbolaoluwagbemiga/no-fake-alert/blob/main/docs/THREAT_MODEL.md) maps 58 threats. It lists tests for 57 and documents the remaining risk of bank recalls.
+- All six deployed Wasm files match their published [release checksums](https://github.com/Gbangbolaoluwagbemiga/no-fake-alert/releases). GitHub attestations verify build provenance for the repository.
+- [The CI checker](https://github.com/Gbangbolaoluwagbemiga/no-fake-alert/blob/main/scripts/verify-claims.ts) checks cited transaction success and contract existence. For all seven bank proofs it also checks the contract, function, circuit, alert type, amount, test USDC movement and fee.
 
 ## What isn't done yet
 
-- **Testnet only.** We know of no outside users, and no platform has integrated. The two platforms in the demo are fictional, and I made all five real transfers. The [stats page](https://no-fake-alert.vercel.app/stats) counts wallets it doesn't recognise separately. Our browser tests and recordings create new wallets, so they show up there too.
-- **Bank coverage is early.** GTBank credit and Opay debit alerts have paid or claimed on-chain. Zenith credit alerts are in beta: a real alert passes the live verifier, but no real Zenith transfer has paid an order. Access Bank proofs can be tested but can't pay anything yet. Other banks aren't supported.
-- **You still trust some things:** the bank's email signature, and our registry of bank keys. A 2-of-3 multisig behind a timelock controls the registry, and on testnet one person holds all three keys.
-- **"Never twice" covers the alert, not the transfer.** If a bank sent two separately signed emails for one transfer, the second could pay another order, but only one for the same merchant and exact amount that was opened before that email was dated. Two such orders can't be open at once.
-- **Alerts can be lost in one case.** Our hosted Teller has no permanent disk yet, so an alert still waiting there is lost if we redeploy it.
-- **One safety function isn't deployed.** Cancelling a pending bank-key or circuit change is in the source and tested, but not in the live contracts.
-- **A bank can recall a transfer** after it was proven. No code prevents that.
-- **The zero-knowledge verifier code is unaudited.**
+- **Testnet only.** Both demo platforms are fictional. No external platform has integrated, and we know of no outside users. The [stats page](https://no-fake-alert.vercel.app/stats) can include wallets created by our tests and recordings.
+- **Bank coverage.** GTBank credit alerts have paid orders. OPay debit alerts have supported payment claims. Zenith credit verification is in beta, and Access Bank proofs are test-only. Other banks are unsupported.
+- **Trust and control.** NFA relies on bank signatures and a registry of bank keys. A timelocked 2-of-3 multisig controls the registry. On testnet, one person holds all three keys.
+- **Alert reuse.** The guarantee applies to each signed alert. If a bank issues two separately signed alerts for one transfer, the second could match another eligible order for the same merchant and amount opened before that alert was dated. Two such orders cannot be open at once.
+- **Hosted Teller.** A redeploy can lose pending alerts because the hosted service has no persistent disk.
+- **Pending changes.** The source includes tested code to cancel pending bank-key or circuit changes. The deployed contracts lack that function.
+- **Bank recalls.** A bank can reverse a transfer after verification. NFA cannot prevent that.
+- **Audit status.** The [upstream OpenZeppelin audit](https://github.com/NethermindEth/rs-soroban-ultrahonk/tree/main/audits) covered commit `661db07`. The [verifier revision we use](https://github.com/Gbangbolaoluwagbemiga/no-fake-alert/blob/main/contracts/Cargo.toml), `1b40928`, came later and falls outside that audit.
 
-## Links
+## Read more
 
-- Live app: https://no-fake-alert.vercel.app
-- Code: https://github.com/Gbangbolaoluwagbemiga/no-fake-alert
-- Every transaction: [EVIDENCE.md](https://github.com/Gbangbolaoluwagbemiga/no-fake-alert/blob/main/docs/EVIDENCE.md)
+- Transaction evidence: [EVIDENCE.md](https://github.com/Gbangbolaoluwagbemiga/no-fake-alert/blob/main/docs/EVIDENCE.md)
 - How it's built: [ARCHITECTURE.md](https://github.com/Gbangbolaoluwagbemiga/no-fake-alert/blob/main/docs/ARCHITECTURE.md)
 - Bank support: [BANKS.md](https://github.com/Gbangbolaoluwagbemiga/no-fake-alert/blob/main/docs/BANKS.md)
-
-## Team
-
-Built by Gbangbola Oluwagbemiga Philip, founder of SecureFlow.
