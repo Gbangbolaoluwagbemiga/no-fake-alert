@@ -17,7 +17,7 @@ jobs:
         group:
           - { name: deals, specs: "deal eurc sell" }
           - { name: disputes and merchants, specs: "dispute merchant fund passkey name-check" }
-          - { name: platforms and pages, specs: "platforms verify testbank agents mobile-width onboarding pwa receipt telegram id-check accessibility outage home.spec" }
+          - { name: platforms and pages, specs: "platforms verify testbank agents mobile-width onboarding pwa receipt telegram id-check accessibility outage sponsor-limit home.spec" }
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
