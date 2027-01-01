@@ -39,6 +39,7 @@ export function ConnectButton({ size = "sm" }: { size?: "sm" | "default" | "lg" 
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [telegram, setTelegram] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
 
   if (w.status === "connected" && w.address) {
     return (
@@ -77,8 +78,11 @@ export function ConnectButton({ size = "sm" }: { size?: "sm" | "default" | "lg" 
   }
 
   const busy = w.status === "connecting" || w.status === "loading";
+  // Shown in the dialog, not as a toast: a toast is gone in 4 seconds, and a refusal such as
+  // "Sponsorship limit reached. Try again in 1500s." then looks like a sign-in that hangs.
   const run = async (fn: () => Promise<void>, ok: string) => {
-    try { await fn(); toast.success(ok); setOpen(false); } catch (e) { toast.error((e as Error).message); }
+    setProblem(null);
+    try { await fn(); toast.success(ok); setOpen(false); } catch (e) { setProblem((e as Error).message); }
   };
 
   return (
@@ -86,7 +90,7 @@ export function ConnectButton({ size = "sm" }: { size?: "sm" | "default" | "lg" 
       <Button size={size} onClick={() => setOpen(true)} disabled={w.status === "loading"} className="gap-2">
         {busy ? <Loader2 className="animate-spin" /> : <Fingerprint />} Sign in
       </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) setProblem(null); }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <div className="mb-2 flex size-12 items-center justify-center rounded-2xl bg-verified/12 text-verified ring-1 ring-verified/30">
@@ -106,6 +110,7 @@ export function ConnectButton({ size = "sm" }: { size?: "sm" | "default" | "lg" 
             <Button variant="outline" className="w-full gap-2" size="lg" disabled={busy} onClick={() => run(w.connect, "Signed in")}>
               <Fingerprint /> I already have one
             </Button>
+            {problem && <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm">{problem}</p>}
           </div>
           <p className="text-[11px] leading-relaxed text-muted-foreground">
             Uses Stellar&apos;s Smart Account Kit with OpenZeppelin smart accounts. Testnet only. No real money.
